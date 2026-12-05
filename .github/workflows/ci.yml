@@ -128,3 +128,65 @@ jobs:
           VXA_WORKER_DIR: ${{ github.workspace }}/worker
           VXA_PYTHON: ${{ github.workspace }}/worker/.venv/bin/python
         run: scripts/thin-smoke.sh target/debug
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Worker environment (no models, mock engine)
+        run: ./scripts/worker-env.ps1 -Dev
+      - name: Worker lint and tests
+        working-directory: worker
+        run: |
+          .venv\Scripts\ruff.exe check .
+          .venv\Scripts\python.exe -m pytest -q
+      - name: Rust lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Rust tests (CLI end to end with the mock engine)
+        run: cargo test --workspace --locked
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Release build
+        run: cargo build --release --locked --workspace
+      - name: Installer tools (uv, legal texts)
+        run: ./installer/windows/prepare.ps1
+      - name: Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build the installer
+        run: |
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = (Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' | Select-Object -First 1).FullName }
+          $version = (Select-String -Path crates/vxa-cli/Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" "/DBinDir=$PWD\target\release" "/DUvExe=$PWD\target\installer-tools\uv.exe" installer\windows\audiobook-builder.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-ChildItem target\installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voxprint-audiobook-builder-windows-installer
+          path: target/installer/*.exe
+          if-no-files-found: error
+      - name: Silent install (Russian, no engine, no models)
+        run: |
+          $setup = (Get-ChildItem target\installer\*.exe | Select-Object -First 1).FullName
+          $dir = Join-Path $env:RUNNER_TEMP 'vxa-install'
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=russian',"/DIR=$dir",'/TASKS=engine_none','/LOG=install.log'
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "installer exit code $($p.ExitCode)" }
+          "VXA_INSTALL=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Installed app answers
+        run: ./scripts/windows-smoke.ps1 -InstallDir $env:VXA_INSTALL
+      - name: Uninstall
+        run: |
+          $u = Join-Path $env:VXA_INSTALL 'unins000.exe'
+          $p = Start-Process $u -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if ($p.ExitCode -ne 0) { throw "uninstaller exit code $($p.ExitCode)" }
+          if (Test-Path (Join-Path $env:VXA_INSTALL 'bin\voxprint-audiobook.exe')) { throw 'program files left behind' }

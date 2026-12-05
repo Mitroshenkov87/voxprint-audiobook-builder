@@ -26,9 +26,16 @@ fn worker_dir() -> PathBuf {
 }
 
 fn worker_python() -> String {
-    let venv = worker_dir().join(".venv/bin/python");
+    let dir = worker_dir();
+    let venv = if cfg!(windows) {
+        dir.join(".venv/Scripts/python.exe")
+    } else {
+        dir.join(".venv/bin/python")
+    };
     if venv.is_file() {
         venv.to_string_lossy().into_owned()
+    } else if cfg!(windows) {
+        "python".to_string()
     } else {
         "python3".to_string()
     }
