@@ -30,7 +30,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Worker environment (no models, mock engine)
         run: scripts/worker-env.sh --dev
       - name: Worker lint and tests
@@ -60,7 +60,7 @@ jobs:
           tool: cargo-audit
       - name: Rust advisories
         run: cargo audit
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Python advisories (worker dependencies)
         run: |
           uv venv -q -p 3.14 /tmp/audit
@@ -77,7 +77,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install into a temporary prefix (no models)
         run: scripts/install-linux.sh --prefix "$RUNNER_TEMP/opt/voxprint-ai-suite/audiobook-builder" --bin-dir "$RUNNER_TEMP/bin" --no-models
         env:
@@ -98,7 +98,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Build and worker environment with MDL
         run: cargo build --locked -p vxa-cli && scripts/worker-env.sh --mdl
       - name: MDL plans the narrator models
@@ -120,7 +120,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Build and worker environment
         run: cargo build --locked --workspace && scripts/worker-env.sh
       - name: Headless UI and CLI narrate a sample with the mock engine
