@@ -90,6 +90,8 @@ pub enum Action {
         id: String,
         text: Option<String>,
         out: Option<PathBuf>,
+        /// Text language; empty = detected from the text.
+        language: Option<String>,
     },
     VoiceImport {
         path: PathBuf,
@@ -118,6 +120,8 @@ pub enum Action {
         preset: Option<String>,
         /// `auto`, `base` or `ru`; empty = the `tts_model` setting.
         model: Option<String>,
+        /// Text language (`ru`, `en`, ...); empty = detected from the text.
+        language: Option<String>,
     },
     NarrateChapter {
         dir: PathBuf,
@@ -692,13 +696,29 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
-        Action::VoicePreview { id, text, out } => {
+        Action::VoicePreview {
+            id,
+            text,
+            out,
+            language,
+        } => {
             let voice = voices::get(id)?;
             let text = text.clone().unwrap_or_else(|| voice.preview_text.clone());
             let out = out
                 .clone()
                 .unwrap_or_else(|| PathBuf::from(format!("preview-{id}.wav")));
-            let narrated = narration::narrate_sample(&settings, id, &text, &out, None, None, sink)?;
+            let narrated = narration::narrate_sample(
+                &settings,
+                &narration::SampleRequest {
+                    voice_id: id,
+                    text: &text,
+                    out: &out,
+                    preset: None,
+                    model: None,
+                    language: language.as_deref(),
+                },
+                sink,
+            )?;
             let mut data = narration::narrated_json(&narrated)
                 .as_object()
                 .cloned()
@@ -715,14 +735,18 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             out,
             preset,
             model,
+            language,
         } => {
             let narrated = narration::narrate_sample(
                 &settings,
-                voice,
-                text,
-                out,
-                preset.as_deref(),
-                model.as_deref(),
+                &narration::SampleRequest {
+                    voice_id: voice,
+                    text,
+                    out,
+                    preset: preset.as_deref(),
+                    model: model.as_deref(),
+                    language: language.as_deref(),
+                },
                 sink,
             )?;
             let mut data = narration::narrated_json(&narrated)

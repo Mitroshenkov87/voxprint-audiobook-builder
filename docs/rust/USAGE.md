@@ -33,7 +33,7 @@ voxprint-audiobook model download qwen3-tts-1.7b-base voice-miriam --yes
 voxprint-audiobook --project ~/Books/Duel --json narrate chapter 1
 voxprint-audiobook --project ~/Books/Duel narrate book
 voxprint-audiobook --project ~/Books/Duel export --format m4b --out Duel.m4b
-voxprint-audiobook narrate sample --voice levi --text "Добрый вечер." --out levi.wav
+voxprint-audiobook narrate sample --voice levi --text "Добрый вечер." --out levi.wav   # text language is detected from the text (override: --language en)
 voxprint-audiobook settings set preset best
 voxprint-audiobook --project ~/Books/Duel training config --dataset ~/clips --voice-name Me
 voxprint-audiobook --project ~/Books/Duel training start --dry-run

@@ -197,6 +197,9 @@ pub enum VoiceCmd {
         text: Option<String>,
         #[arg(long)]
         out: Option<PathBuf>,
+        /// Text language (ru, en, ...); default: detected from the text.
+        #[arg(long)]
+        language: Option<String>,
     },
     /// Add a trained voice package (.zip, or a folder holding one). The file is
     /// moved into the voices folder; --keep-source copies it instead.
@@ -252,6 +255,10 @@ pub enum NarrateCmd {
         /// when installed), base or ru.
         #[arg(long, value_parser = ["auto", "base", "ru"])]
         model: Option<String>,
+        /// Text language (ru, en, ...); default: detected from the text, not
+        /// from the voice.
+        #[arg(long)]
+        language: Option<String>,
     },
     /// Narrate one chapter by number.
     Chapter { n: u32 },
@@ -413,7 +420,17 @@ impl Cli {
                     ready_only: ready,
                 },
                 VoiceCmd::Pick { id } => Action::VoicePick { dir: project, id },
-                VoiceCmd::Preview { id, text, out } => Action::VoicePreview { id, text, out },
+                VoiceCmd::Preview {
+                    id,
+                    text,
+                    out,
+                    language,
+                } => Action::VoicePreview {
+                    id,
+                    text,
+                    out,
+                    language,
+                },
                 VoiceCmd::Import {
                     path,
                     name,
@@ -445,12 +462,14 @@ impl Cli {
                     out,
                     preset,
                     model,
+                    language,
                 } => Action::NarrateSample {
                     voice,
                     text,
                     out,
                     preset,
                     model,
+                    language,
                 },
                 NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
                 NarrateCmd::Book => Action::NarrateBook { dir: project },
