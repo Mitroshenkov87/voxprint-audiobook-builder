@@ -87,6 +87,29 @@ def test_synthesize_writes_valid_wav(worker, tmp_path):
     assert rms > 0.01
 
 
+def test_synthesize_reports_the_seed_it_was_given(worker, tmp_path):
+    params = _synthesize_params(tmp_path / "seeded.wav")
+    params["seed"] = 4242
+    rid = worker.send("synthesize", params)
+    _, result = worker.wait_result(rid)
+    assert result["ok"] is True
+    assert result["seed"] == 4242
+
+
+def test_harmless_library_notices_are_filtered():
+    import logging
+
+    from voxprint_audiobook_worker.server import _QuietHarmless
+
+    def record(message):
+        return logging.LogRecord("x", logging.INFO, __file__, 1, message, None, None)
+
+    quiet = _QuietHarmless()
+    assert not quiet.filter(record("code_predictor_config is None. Initializing defaults"))
+    assert not quiet.filter(record("repetition_penalty applies only to new tokens with inputs_embeds"))
+    assert quiet.filter(record("voice changed a -> b: reloading base model"))
+
+
 def test_exactly_one_result_per_request(worker, tmp_path):
     rid = worker.send("synthesize", _synthesize_params(tmp_path / "a.wav", text="раз два"))
     _, result = worker.wait_result(rid)

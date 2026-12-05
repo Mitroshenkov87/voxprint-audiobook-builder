@@ -90,6 +90,7 @@ class Qwen3Engine:
         if cancel.is_set():
             raise CancelledError
         kwargs = {key: preset[key] for key in _PRESET_KEYS if preset.get(key) is not None}
+        seed = _apply_seed(params.get("seed"))
         progress("generate", 0.5, "generating speech")
         wavs, sample_rate = self._model.generate_voice_clone(
             text=text,
@@ -108,6 +109,7 @@ class Qwen3Engine:
             "device": device,
             "sample_rate": int(sample_rate),
             "duration_s": round(len(wavs[0]) / sample_rate, 3),
+            "seed": seed,
         }
 
     def unload(self) -> None:
@@ -196,6 +198,19 @@ class Qwen3Engine:
             for item in self._prompt:
                 embedding = item.ref_spk_embedding
                 item.ref_spk_embedding = center.to(embedding.dtype).reshape(embedding.shape)
+
+
+def _apply_seed(value: Any) -> int | None:
+    """Seed torch's generators so a take repeats for the same seed; None = leave random."""
+    if value is None:
+        return None
+    import torch  # lazy: the qwen3 extra may not be installed
+
+    seed = int(value)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    return seed
 
 
 def _resolve_device(requested: str) -> str:

@@ -24,6 +24,7 @@ pub const BASE_KEYS: &[&str] = &[
     "pace",
     "pause_sentence_ms",
     "pause_paragraph_ms",
+    "seed",
 ];
 
 /// Allowed range of the `pace` setting.
@@ -62,10 +63,15 @@ pub struct Settings {
     pub tts_model: String,
     /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated.
     pub pace: String,
-    /// Silence between sentence chunks, milliseconds.
+    /// Silence after the end of a sentence, milliseconds (comma, colon and
+    /// `...` pauses are derived from it). Measured speech to speech.
     pub pause_sentence_ms: String,
     /// Silence between paragraphs, milliseconds.
     pub pause_paragraph_ms: String,
+    /// Sampling seed: empty or `random` = a new random seed for every run
+    /// (the narrate result shows it), a whole number = the same voice take
+    /// every time.
+    pub seed: String,
     /// Raw preset overrides (`settings set advanced.<key> <value>`), stored as strings.
     pub advanced: BTreeMap<String, String>,
 }
@@ -87,6 +93,7 @@ impl Default for Settings {
             pace: "1.0".to_string(),
             pause_sentence_ms: "300".to_string(),
             pause_paragraph_ms: "700".to_string(),
+            seed: "random".to_string(),
             advanced: BTreeMap::new(),
         }
     }
@@ -101,7 +108,12 @@ impl Settings {
         }
     }
 
-    /// Pause between sentence chunks, ms.
+    /// The fixed seed, or `None` for a random one every run.
+    pub fn fixed_seed(&self) -> Option<u64> {
+        self.seed.trim().parse().ok()
+    }
+
+    /// Pause after the end of a sentence, ms.
     pub fn sentence_pause_ms(&self) -> u32 {
         self.pause_sentence_ms
             .trim()
@@ -174,6 +186,7 @@ impl Settings {
             "pause_paragraph_ms".to_string(),
             self.pause_paragraph_ms.clone(),
         );
+        map.insert("seed".to_string(), self.seed.clone());
         for (key, value) in &self.advanced {
             map.insert(format!("advanced.{key}"), value.clone());
         }
@@ -198,6 +211,7 @@ impl Settings {
             "pace" => Ok(self.pace.clone()),
             "pause_sentence_ms" => Ok(self.pause_sentence_ms.clone()),
             "pause_paragraph_ms" => Ok(self.pause_paragraph_ms.clone()),
+            "seed" => Ok(self.seed.clone()),
             _ => {
                 if let Some(sub) = key.strip_prefix("advanced.") {
                     if !ADVANCED_KEYS.contains(&sub) {
@@ -230,6 +244,10 @@ impl Settings {
             "pace" => self.pace = value.trim().to_string(),
             "pause_sentence_ms" => self.pause_sentence_ms = value.trim().to_string(),
             "pause_paragraph_ms" => self.pause_paragraph_ms = value.trim().to_string(),
+            "seed" => {
+                let v = value.trim();
+                self.seed = if v.is_empty() { "random" } else { v }.to_string();
+            }
             _ => {
                 let sub = key.strip_prefix("advanced.").expect("validated key");
                 if value.is_empty() {
@@ -276,6 +294,16 @@ pub fn validate(key: &str, value: &str) -> Result<()> {
                 "{key} must be a whole number of milliseconds from 0 to {PAUSE_MAX_MS}, got {value:?}"
             ))),
         },
+        "seed" => {
+            let v = value.trim();
+            if v.is_empty() || v.eq_ignore_ascii_case("random") || v.parse::<u64>().is_ok() {
+                Ok(())
+            } else {
+                Err(VxaError::usage(format!(
+                    "seed must be \"random\" or a whole number, got {value:?}"
+                )))
+            }
+        }
         "language" => {
             if value.trim().is_empty() {
                 Err(VxaError::usage("language must not be empty"))
@@ -379,6 +407,21 @@ mod tests {
         assert_eq!(s.set("advanced.temperature", "hot").unwrap_err().code(), 1);
         assert_eq!(s.set("advanced.top_k", "0").unwrap_err().code(), 1);
         assert_eq!(s.set("advanced.model_size", "big").unwrap_err().code(), 1);
+    }
+
+    #[test]
+    fn seed_is_random_unless_a_number_is_set() {
+        let mut s = Settings::default();
+        assert_eq!(s.seed, "random");
+        assert_eq!(s.fixed_seed(), None);
+        s.set("seed", "12345").unwrap();
+        assert_eq!(s.fixed_seed(), Some(12345));
+        s.set("seed", "").unwrap();
+        assert_eq!((s.seed.as_str(), s.fixed_seed()), ("random", None));
+        s.set("seed", "Random").unwrap();
+        assert_eq!(s.fixed_seed(), None);
+        assert_eq!(s.set("seed", "-3").unwrap_err().code(), 1);
+        assert_eq!(s.set("seed", "abc").unwrap_err().code(), 1);
     }
 
     #[test]

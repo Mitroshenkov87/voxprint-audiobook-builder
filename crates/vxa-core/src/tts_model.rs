@@ -15,6 +15,9 @@ use crate::stress;
 pub const BASE_MODEL: &str = "qwen3-tts-1.7b-base";
 /// MDL id of the optional Russian-tuned model.
 pub const RU_MODEL: &str = "qwen3-tts-1.7b-ru-stress";
+/// Default `chunk_chars` for the RU model: short chunks keep every word and
+/// let the chunker cut between sentences (measured on the Natan clock test).
+pub const RU_CHUNK_CHARS: usize = 100;
 /// MDL id of the RUAccent data the automatic stress pass needs.
 pub const STRESS_DATA: &str = "ruaccent-turbo2";
 /// Feature name for `model needs` / the download offer: RU model + stress data.
