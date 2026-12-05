@@ -22,6 +22,7 @@ Needs numpy and ffmpeg on PATH (both are part of the app).  Standard library oth
 """
 import argparse
 import re
+import shutil
 import subprocess
 import sys
 import wave
@@ -65,6 +66,8 @@ def script_lines(path, blocks):
 
 
 def decode(path):
+    if shutil.which("ffmpeg") is None:
+        raise SystemExit("ffmpeg not found on PATH (needed to read the recording; on Windows: winget install Gyan.FFmpeg)")
     cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
     raw = subprocess.run(cmd, check=True, stdout=subprocess.PIPE).stdout
     return np.frombuffer(raw, dtype=np.float32)
