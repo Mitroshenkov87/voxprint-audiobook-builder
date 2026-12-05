@@ -52,7 +52,10 @@ impl App {
                 NumberField::new("Alpha", Bind::bound(&mut self.tr_alpha)).show(ui);
             });
             Field::new("Learning rate").show(ui, |ui, _| {
-                NumberField::new("Learning rate", Bind::bound(&mut self.tr_lr)).show(ui);
+                // Learning rates are around 1e-6; the default two decimals would show (and commit) 0.
+                NumberField::new("Learning rate", Bind::bound(&mut self.tr_lr))
+                    .max_decimals(8)
+                    .show(ui);
             });
             Field::new("Epochs").show(ui, |ui, _| {
                 NumberField::new("Epochs", Bind::bound(&mut self.tr_epochs)).show(ui);
