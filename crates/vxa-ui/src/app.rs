@@ -11,18 +11,23 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use craft_behavior::{Selection, keyed};
+use craft_behavior::{Selection, SelectionChange, keyed};
 use craft_theme::variant::Tone;
 use craft_ui::bars::{StatusMessage, StatusProgress};
-use craft_ui::contract::{CollectionEvent, Scroll, ShowCollection as _, ShowContainer as _};
+use craft_ui::buttons::Button;
+use craft_ui::contract::{
+    CollectionEvent, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _,
+};
 use craft_ui::dialog::{DialogHost, DialogResult, PromptChoice, StandardPrompt};
 use craft_ui::layout_components::Stack;
+use craft_ui::notices::Notice;
 use craft_ui::runtime::env::{Label, RootEnv, WindowKey};
 use craft_ui::runtime::frame::FrameInput;
 use craft_ui::runtime::toast::{self, Toast};
 use craft_ui::shell::AppShell;
 use craft_ui::shell::app::ShellApp;
 use craft_ui::shell::embed::CloseDecision;
+use craft_ui::style::Variant;
 use craft_ui::tabs::{Tab, TabKind, TabStrip};
 use egui::Ui;
 use serde_json::Value;
@@ -311,6 +316,7 @@ impl App {
     /// the script: the exit code is stored and, with `--exit-when-done`, the
     /// window is asked to close.
     fn next_script_action(&mut self) -> Option<(Action, Purpose)> {
+        #[allow(clippy::large_enum_variant)] // one value per frame
         enum Next {
             Step(Action, usize),
             Failed(String),
@@ -400,13 +406,31 @@ impl App {
         outcome: Outcome,
     ) {
         self.progress = None;
-        self.last_message = Some((outcome.ok, outcome.message.clone()));
+        // A silent follow-up read (the model list after a download) keeps the
+        // result the user is waiting for in the status bar.
+        // Startup probes (no project yet, ...) stay out of it entirely.
+        if !matches!(purpose, Purpose::Probe) {
+            self.last_message = Some((outcome.ok, outcome.message.clone()));
+        }
         self.log_line(format!("{cli}: {}", outcome.message));
-        if !outcome.ok && !matches!(purpose, Purpose::Probe) {
+        if outcome.code == 3 && !matches!(purpose, Purpose::Probe) {
+            toast::post(
+                ctx,
+                &WindowKey::main(),
+                Toast::new(format!("{cli} cancelled")).tone(Tone::Info),
+            );
+        } else if !outcome.ok && !matches!(purpose, Purpose::Probe) {
             toast::post(
                 ctx,
                 &WindowKey::main(),
                 Toast::new(outcome.message.clone()).tone(Tone::Bad),
+            );
+        }
+        if outcome.ok && cli == "model download" {
+            toast::post(
+                ctx,
+                &WindowKey::main(),
+                Toast::new(outcome.message.clone()).tone(Tone::Good),
             );
         }
         if outcome.ok {
@@ -669,7 +693,11 @@ impl App {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(format!("{feature}: everything is installed")).tone(Tone::Good),
+                Toast::new(format!(
+                    "{}: everything is installed",
+                    feature_label(feature, &self.voices)
+                ))
+                .tone(Tone::Good),
             );
             return;
         }
@@ -702,9 +730,11 @@ impl App {
             })
             .collect();
         let count = missing.len();
+        let what = feature_label(feature, &self.voices);
         let prompt = StandardPrompt::custom(format!(
-            "{feature} needs {count} more part(s), {} in total. Download them now?",
-            fmt_bytes(total)
+            "{what} needs {count} more download(s), {} in total, into the shared VOXPrint model folder ({}). Download them now?",
+            fmt_bytes(total),
+            vxa_core::paths::models_dir().display()
         ))
         .title("Download models")
         .lines(lines)
@@ -788,19 +818,72 @@ impl App {
         }
     }
 
+    /// First run: nothing narrates until the narrator and the ready voices are
+    /// downloaded, so say so above every panel with one button that opens the
+    /// download confirmation (names, sizes, licences) for them.
+    fn first_run_notice(&mut self, ui: &mut Ui) {
+        let base_missing = self.models.iter().any(|row| {
+            row.id == vxa_core::training::DEFAULT_BASE_MODEL && row.state != "installed"
+        });
+        if !base_missing {
+            return;
+        }
+        Notice::new(
+            Tone::Warn,
+            "Narration needs the Qwen3-TTS narrator and the ready voices (about 4.8 GB, free licences). Nothing is downloaded without your OK.",
+        )
+        .show(ui);
+        let busy = self.dispatcher.busy();
+        if Button::new("Get the models…")
+            .variant(Variant::PRIMARY)
+            .enabled(!busy)
+            .show(ui)
+            .clicked()
+        {
+            self.panel = Panel::Models;
+            self.needs_feature = "all-ready-voices".to_string();
+            self.queue.push_back((
+                Action::ModelNeeds {
+                    feature: "all-ready-voices".to_string(),
+                },
+                Purpose::ConfirmNeeds {
+                    feature: "all-ready-voices".to_string(),
+                },
+            ));
+        }
+    }
+
     /// The tab strip over the seven panels, then the shown panel in a
     /// scrolling stack.
     fn main_body(&mut self, ui: &mut Ui) {
+        self.first_run_notice(ui);
         let source =
             keyed(&Panel::ALL, |panel| *panel).with_text(|panel| Cow::Borrowed(panel.title()));
         let out = TabStrip::new("Panels")
             .kind(TabKind::Panel)
             .shown(self.panel)
             .show_items(ui, &source, &mut |key, _| Tab::new(key.title()));
+        // A click on another tab arrives as a Selection change (Picked only
+        // fires for the tab already shown); the overflow menu reports `picked`.
         for event in &out.response.events {
-            if let CollectionEvent::Picked { key, .. } = event {
-                self.panel = *key;
+            match event {
+                CollectionEvent::Selection {
+                    change: SelectionChange::Set(keys),
+                    ..
+                } => {
+                    if let Some(key) = keys.last() {
+                        self.panel = *key;
+                    }
+                }
+                CollectionEvent::Picked { key, .. } => self.panel = *key,
+                _ => {}
             }
+        }
+        if let Some(key) = out.picked {
+            self.panel = key;
+        }
+        if !out.response.events.is_empty() {
+            ui.ctx().request_repaint();
         }
         Stack::new()
             .fill()
@@ -862,8 +945,28 @@ pub(crate) fn non_empty(text: &str) -> Option<String> {
 }
 
 /// A byte count as a short human string ("1.2 MB", "340 KB").
+/// The words a user sees for a `model needs` feature id.
+pub(crate) fn feature_label(feature: &str, voices: &[VoiceRow]) -> String {
+    match feature {
+        "all-ready-voices" => "Narration with the ready voices".to_string(),
+        "llm" => "The text LLM".to_string(),
+        other => match other.strip_prefix("narrate:") {
+            Some(id) => {
+                let name = voices
+                    .iter()
+                    .find(|voice| voice.id == id)
+                    .map_or(id, |voice| voice.name.as_str());
+                format!("Narration with {name}")
+            }
+            None => other.to_string(),
+        },
+    }
+}
+
 pub(crate) fn fmt_bytes(bytes: u64) -> String {
-    if bytes >= 1_000_000 {
+    if bytes >= 1_000_000_000 {
+        format!("{:.1} GB", bytes as f64 / 1_000_000_000.0)
+    } else if bytes >= 1_000_000 {
         format!("{:.1} MB", bytes as f64 / 1_000_000.0)
     } else if bytes >= 1_000 {
         format!("{:.0} KB", bytes as f64 / 1_000.0)

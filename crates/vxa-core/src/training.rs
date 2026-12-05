@@ -1,7 +1,8 @@
 //! Voice training: config file, dry-run start, status.
 //!
-//! This build never starts a real training run (owner decision); `start`
-//! requires `dry_run = true` and asks the worker to validate and plan.
+//! `start --dry-run` asks the worker to validate and plan; `start` runs a
+//! real LoRA training (worker op `train`, needs CUDA) into
+//! `<project>/trained/<voice id>/`.
 
 use std::path::{Path, PathBuf};
 
@@ -27,6 +28,11 @@ pub struct TrainingConfig {
     pub batch_size: u32,
     pub grad_accum: u32,
     pub adapter_scale: f64,
+    /// Voice metadata written into the package and the voice entry.
+    pub gender: String,
+    pub license: String,
+    pub speaker: String,
+    pub source_url: String,
 }
 
 impl Default for TrainingConfig {
@@ -42,6 +48,10 @@ impl Default for TrainingConfig {
             batch_size: 1,
             grad_accum: 8,
             adapter_scale: 0.5,
+            gender: String::new(),
+            license: String::new(),
+            speaker: String::new(),
+            source_url: String::new(),
         }
     }
 }
@@ -109,6 +119,22 @@ pub fn config_path(project_dir: &Path) -> PathBuf {
 /// `<project>/training-status.json`.
 pub fn status_path(project_dir: &Path) -> PathBuf {
     project_dir.join("training-status.json")
+}
+
+/// Voice id derived from the voice name (lowercase, non-alphanumerics -> `-`).
+pub fn voice_id(name: &str) -> String {
+    let slug: String = name
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
+    slug.trim_matches('-').to_string()
+}
+
+/// `<project>/trained/<voice id>/`: where a real training run writes the voice.
+pub fn output_dir(project_dir: &Path, voice_name: &str) -> PathBuf {
+    project_dir.join("trained").join(voice_id(voice_name))
 }
 
 /// Validate and write the config.

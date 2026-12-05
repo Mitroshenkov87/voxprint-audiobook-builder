@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tarfile
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,7 @@ def _ready_blob(home: Path, entry: dict[str, Any], model_id: str) -> Path:
 
 
 def unpack_runtime(blob: Path, sha256: str, root: Path | None = None) -> Path:
-    """Unpack a llama.cpp tarball once and return the folder that holds ``llama-cli``."""
+    """Unpack a llama.cpp tarball once and return the folder that holds the llama.cpp programs."""
     target = (root or cache_root()) / sha256[:12]
     marker = target / ".complete"
     if not marker.is_file():
@@ -55,18 +56,27 @@ def unpack_runtime(blob: Path, sha256: str, root: Path | None = None) -> Path:
         with tarfile.open(blob, "r:gz") as archive:
             archive.extractall(target, filter="data")
         marker.write_text("ok\n", encoding="utf-8")
-    for candidate in sorted(target.rglob("llama-cli")):
-        if candidate.is_file():
-            return candidate.parent
-    raise WorkerError(2, f"llama-cli not found in the runtime {blob.name}")
+    for name in ("llama-completion", "llama-cli"):
+        for candidate in sorted(target.rglob(name)):
+            if candidate.is_file():
+                return candidate.parent
+    raise WorkerError(2, f"llama-completion not found in the runtime {blob.name}")
 
 
 def build_command(
     bin_dir: Path, model: Path, prompt: str, *, backend: str, max_tokens: int, temperature: float
 ) -> list[str]:
-    """The llama.cpp command line for one non-interactive completion."""
+    """The llama.cpp command line for one non-interactive chat turn.
+
+    Recent llama.cpp builds (b6xxx+) made ``llama-cli`` interactive-only, so the one-shot program is
+    ``llama-completion``. Gemma 4 ships a Jinja chat template that only the ``--jinja`` renderer handles;
+    ``-cnv -st`` applies it to the prompt as one user turn and exits after the answer.
+    """
+    program = bin_dir / "llama-completion"
+    if not program.is_file():
+        program = bin_dir / "llama-cli"
     command = [
-        str(bin_dir / "llama-cli"),
+        str(program),
         "-m",
         str(model),
         "-p",
@@ -75,7 +85,9 @@ def build_command(
         str(max_tokens),
         "--temp",
         str(temperature),
-        "-no-cnv",
+        "--jinja",
+        "-cnv",
+        "-st",
         "--no-display-prompt",
     ]
     command += ["-ngl", "0"] if backend == "cpu" else ["-ngl", "999"]
@@ -100,17 +112,36 @@ def llm_generate(params: dict[str, Any], cancel: threading.Event) -> dict[str, A
         model,
         prompt,
         backend=backend,
-        max_tokens=int(params.get("max_tokens") or 512),
+        max_tokens=int(params.get("max_tokens") or 2048),
         temperature=float(params.get("temperature") or 0.7),
     )
     env = dict(os.environ, LD_LIBRARY_PATH=f"{bin_dir}:{os.environ.get('LD_LIBRARY_PATH', '')}")
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
-    while process.poll() is None:
-        if cancel.wait(0.2):
-            process.kill()
-            process.wait()
-            raise CancelledError
-    text = process.stdout.read() if process.stdout else ""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env)
+        while process.poll() is None:
+            if cancel.wait(0.2):
+                process.kill()
+                process.wait()
+                raise CancelledError
+        out.seek(0)
+        err.seek(0)
+        text = out.read().decode("utf-8", "replace")
+        log = err.read().decode("utf-8", "replace")
     if process.returncode != 0:
-        raise WorkerError(2, f"llama.cpp exited with code {process.returncode}")
-    return {"text": text.strip(), "backend": backend, "model": LLM_MODEL_ID}
+        lines = [line for line in log.splitlines() if line.strip()]
+        keys = ("error", "what()", "assert", "abort", "failed")
+        detail = next((line.strip() for line in reversed(lines) if any(k in line.lower() for k in keys)), "")
+        detail = detail or (lines[-1].strip() if lines else "")
+        raise WorkerError(2, f"llama.cpp exited with code {process.returncode}" + (f": {detail}" if detail else ""))
+    return {"text": answer_text(text), "backend": backend, "model": LLM_MODEL_ID}
+
+
+def answer_text(raw: str) -> str:
+    """The model's answer without Gemma 4's thinking channel and llama.cpp's end marker."""
+    text = raw
+    if "<|channel>" in text:
+        if "<channel|>" not in text:
+            raise WorkerError(2, "the model used all max_tokens while still thinking; raise max_tokens")
+        text = text.rsplit("<channel|>", 1)[1]
+    text = text.replace("[end of text]", "")
+    return text.strip()

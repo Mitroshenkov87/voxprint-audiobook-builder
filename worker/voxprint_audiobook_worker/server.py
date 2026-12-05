@@ -21,14 +21,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import __version__, devices, gguf, mdl_bridge, training
+from . import __version__, devices, gguf, lora_train, mdl_bridge, training
 from .engines import Engine
 from .errors import CancelledError, WorkerError
 
 logger = logging.getLogger("voxprint_audiobook_worker")
 
 PROTOCOL = 1
-JOB_OPS = frozenset({"synthesize", "train_dry_run", "llm_generate"})
+JOB_OPS = frozenset({"synthesize", "train_dry_run", "train", "llm_generate"})
 
 Job = tuple[str, str, dict[str, Any], threading.Event]
 
@@ -204,6 +204,8 @@ class Server:
                     fields = self._run_synthesize(request_id, params, event)
                 elif op == "llm_generate":
                     fields = gguf.llm_generate(params, event)
+                elif op == "train":
+                    fields = lora_train.train_lora(params, event, self.progress_fn(request_id))
                 else:
                     fields = training.train_dry_run(params)
             except CancelledError:

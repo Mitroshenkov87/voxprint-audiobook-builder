@@ -81,7 +81,7 @@ class Qwen3Engine:
             if self._voice_key is not None:
                 logger.info("voice changed %s -> %s: reloading base model", self._voice_key, voice_key)
                 self._load_base(descriptor_path, home, base_id, device, progress)
-            self._apply_voice(descriptor_path, home, voice_key, progress)
+            self._apply_voice(descriptor_path, home, voice_key, progress, str(voice.get("package") or ""))
             self._voice_key = voice_key
         if cancel.is_set():
             raise CancelledError
@@ -141,13 +141,20 @@ class Qwen3Engine:
         )
         self._device = device
 
-    def _apply_voice(self, descriptor_path: Path, home: Path, voice_key: str, progress: ProgressFn) -> None:
+    def _apply_voice(
+        self, descriptor_path: Path, home: Path, voice_key: str, progress: ProgressFn, package: str = ""
+    ) -> None:
         from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
         from peft.tuners.lora import LoraLayer
         from safetensors.torch import load as safetensors_load
 
         progress("apply_voice", 0.3, f"merging voice {voice_key}")
-        blob = _voice_blob(load_descriptor(descriptor_path), home, voice_key)
+        if package:
+            blob = Path(package).expanduser()
+            if not blob.is_file():
+                raise WorkerError(2, f"voice package not found: {blob}")
+        else:
+            blob = _voice_blob(load_descriptor(descriptor_path), home, voice_key)
         with zipfile.ZipFile(blob) as archive:
             names = archive.namelist()
 

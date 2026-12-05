@@ -55,6 +55,9 @@ pub struct Voice {
     pub training_loss: f64,
     #[serde(default)]
     pub preview_text: String,
+    /// Trained (user) voices: path of the local voice package zip.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub package: String,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +74,10 @@ impl Voice {
     /// Installed = every file of the voice model and its base model is
     /// present in the blob store (blob + `.verified` marker).
     pub fn installed(&self) -> bool {
+        if !self.package.is_empty() {
+            return std::path::Path::new(&self.package).is_file()
+                && models::is_installed(&self.base_model_id);
+        }
         models::is_installed(&self.model_id) && models::is_installed(&self.base_model_id)
     }
 }
@@ -79,7 +86,38 @@ impl Voice {
 pub fn catalog() -> Result<Vec<Voice>> {
     let parsed: VoicesFile = serde_json::from_str(&paths::voices_json_text())
         .map_err(|e| VxaError::failed(format!("invalid voices.json: {e}")))?;
-    Ok(parsed.voices)
+    let mut voices = parsed.voices;
+    voices.extend(user_voices());
+    Ok(voices)
+}
+
+/// Folder of trained (user) voice entries: `<config dir>/voices/<id>.json`.
+pub fn user_voices_dir() -> std::path::PathBuf {
+    paths::config_dir().join("voices")
+}
+
+/// Trained voices registered by `training start`; unreadable entries are skipped.
+pub fn user_voices() -> Vec<Voice> {
+    let Ok(entries) = std::fs::read_dir(user_voices_dir()) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Voice> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
+        .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+        .filter_map(|text| serde_json::from_str::<Voice>(&text).ok())
+        .collect();
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out
+}
+
+/// Register a trained voice so `voice list`, `voice pick` and narration see it.
+pub fn register_user_voice(voice: &Voice) -> Result<std::path::PathBuf> {
+    let dir = user_voices_dir();
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("{}.json", voice.id));
+    std::fs::write(&path, serde_json::to_string_pretty(voice)?)?;
+    Ok(path)
 }
 
 /// Catalog filtered by gender (`male` / `female`) and readiness.

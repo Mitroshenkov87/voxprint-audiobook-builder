@@ -115,6 +115,10 @@ pub enum Action {
         batch_size: Option<u32>,
         grad_accum: Option<u32>,
         adapter_scale: Option<f64>,
+        gender: Option<String>,
+        license: Option<String>,
+        speaker: Option<String>,
+        source_url: Option<String>,
     },
     TrainingStart {
         dir: PathBuf,
@@ -661,9 +665,24 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 &format!("downloading {} model(s)", needed.len()),
             );
             mdl::download(&needed, sink, cancel)?;
+            // Report the state after the download, not the planned state.
+            for row in &mut plan {
+                if let Some(model) = row["id"].as_str().and_then(|id| models::get(id).ok()) {
+                    row["state"] = json!(model.state(&blobs).as_str());
+                    row["missing_bytes"] = json!(model.missing_bytes(&blobs));
+                }
+            }
+            data.insert("plan".to_string(), json!(plan));
             data.insert("confirmed".to_string(), json!(true));
             data.insert("downloaded".to_string(), json!(needed));
-            Ok(Outcome::ok("download finished".to_string(), data))
+            Ok(Outcome::ok(
+                format!(
+                    "downloaded {} model(s): {}",
+                    needed.len(),
+                    needed.join(", ")
+                ),
+                data,
+            ))
         }
         Action::ModelRemove { id } => {
             models::get(id)?; // validate the id before involving the worker
@@ -750,6 +769,10 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             batch_size,
             grad_accum,
             adapter_scale,
+            gender,
+            license,
+            speaker,
+            source_url,
         } => {
             let project = Project::open(dir)?;
             let dataset_abs = dataset.canonicalize().map_err(|_| {
@@ -792,6 +815,18 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             if let Some(v) = adapter_scale {
                 config.adapter_scale = *v;
             }
+            if let Some(v) = gender {
+                config.gender = v.clone();
+            }
+            if let Some(v) = license {
+                config.license = v.clone();
+            }
+            if let Some(v) = speaker {
+                config.speaker = v.clone();
+            }
+            if let Some(v) = source_url {
+                config.source_url = v.clone();
+            }
             training::write_config(&project.dir, &config)?;
             let mut data = serde_json::to_value(&config)?
                 .as_object()
@@ -811,12 +846,10 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
         }
         Action::TrainingStart { dir, dry_run } => {
             let project = Project::open(dir)?;
-            if !dry_run {
-                return Err(VxaError::failed(
-                    "Real training is not started by this build; use --dry-run".to_string(),
-                ));
-            }
             let config = training::read_config(&project.dir)?;
+            if !dry_run {
+                return run_training(&project.dir, &config, &settings, sink);
+            }
             let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
             let params = serde_json::to_value(&config)?;
             let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
@@ -904,6 +937,93 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
 /// True when the cancel flag is set (helper for callers driving [`run`]).
 pub fn cancelled(cancel: &AtomicBool) -> bool {
     cancel.load(Ordering::SeqCst)
+}
+
+/// Real LoRA training through the worker (`train` op, CUDA). The voice
+/// package lands in `<project>/trained/<voice id>/`.
+fn run_training(
+    project_dir: &std::path::Path,
+    config: &TrainingConfig,
+    settings: &Settings,
+    sink: &mut dyn Sink,
+) -> Result<Outcome> {
+    let output_dir = training::output_dir(project_dir, &config.voice_name);
+    let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
+    let mut params = serde_json::to_value(config)?;
+    params["output_dir"] = json!(output_dir);
+    training::write_status(
+        project_dir,
+        &TrainingStatus {
+            state: "training".to_string(),
+            plan: Value::Null,
+            message: format!("training {} started", config.voice_name),
+        },
+    )?;
+    let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
+        sink.progress(stage, fraction, message);
+    };
+    match worker.request("train", params, Some(&mut forward)) {
+        Ok(v) => {
+            let message = v
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("trained")
+                .to_string();
+            training::write_status(
+                project_dir,
+                &TrainingStatus {
+                    state: "trained".to_string(),
+                    plan: v.clone(),
+                    message: message.clone(),
+                },
+            )?;
+            let mut data = Map::new();
+            data.insert("state".to_string(), json!("trained"));
+            if let Some(package) = v.get("package").and_then(Value::as_str) {
+                let id = training::voice_id(&config.voice_name);
+                let voice = crate::voices::Voice {
+                    id: id.clone(),
+                    name: config.voice_name.clone(),
+                    gender: config.gender.clone(),
+                    language: "ru".to_string(),
+                    kind: "lora".to_string(),
+                    model_id: format!("user-{id}"),
+                    base_model_id: config.base_model_id.clone(),
+                    license: config.license.clone(),
+                    license_url: String::new(),
+                    commercial_use: crate::voices::licence_tag(&config.license).is_none(),
+                    source: config.source_url.clone(),
+                    reader: config.speaker.clone(),
+                    ready: true,
+                    training_loss: v
+                        .pointer("/meta/final_loss")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(0.0),
+                    preview_text: "Добрый день. Это короткая проверка голоса.".to_string(),
+                    package: package.to_string(),
+                };
+                let entry = crate::voices::register_user_voice(&voice)?;
+                data.insert("voice_entry".to_string(), json!(entry));
+            }
+            for key in ["voice_id", "output_dir", "package", "meta"] {
+                if let Some(field) = v.get(key) {
+                    data.insert(key.to_string(), field.clone());
+                }
+            }
+            Ok(Outcome::ok(message, data))
+        }
+        Err(e) => {
+            training::write_status(
+                project_dir,
+                &TrainingStatus {
+                    state: "failed".to_string(),
+                    plan: Value::Null,
+                    message: e.message.clone(),
+                },
+            )?;
+            Err(to_vxa(e))
+        }
+    }
 }
 
 #[cfg(test)]
