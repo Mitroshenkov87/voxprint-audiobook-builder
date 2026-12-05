@@ -122,6 +122,14 @@ impl WorkerClient {
             .unwrap_or_else(|| settings.device.clone());
         cmd.env("VXA_DEVICE", device);
         cmd.env("VOXPRINT_HOME", paths::suite_home());
+        // The worker's scratch files (temp trees, checkpoints) go to the app's
+        // cache, which is purged at start, not the system temp folder.
+        let scratch = crate::jobs::worker_tmp();
+        if std::fs::create_dir_all(&scratch).is_ok() {
+            for key in ["TMPDIR", "TEMP", "TMP"] {
+                cmd.env(key, &scratch);
+            }
+        }
 
         let mdl_tmp = match paths::mdl_json_path() {
             Some(path) => {

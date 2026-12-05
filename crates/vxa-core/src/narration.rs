@@ -137,7 +137,9 @@ fn narrate_chapter_with(
         )));
     }
 
-    let chunks_dir = project.chunks_dir();
+    // Chunks are intermediate files: they live in the app's job cache (the
+    // resume cache of this chapter), never in the project folder.
+    let chunks_dir = crate::jobs::narration_dir(&project.dir, n);
     std::fs::create_dir_all(&chunks_dir)?;
 
     let total = chunks.len();
@@ -178,6 +180,10 @@ fn narrate_chapter_with(
 
     project.chapters[n as usize - 1].audio = Some(format!("audio/chapter-{n:03}.wav"));
     project.save()?;
+    // The chapter is done: its chunks are no longer needed (also those an
+    // older build kept in the project's audio/chunks folder).
+    let _ = crate::jobs::finish(&chunks_dir);
+    remove_legacy_chunks(&project.chunks_dir(), n);
 
     Ok(Narrated {
         out,
@@ -185,6 +191,20 @@ fn narrate_chapter_with(
         cached,
         seconds,
     })
+}
+
+/// Delete chapter `n`'s chunk WAVs from a project's legacy `audio/chunks`
+/// folder, and the folder itself once empty.
+fn remove_legacy_chunks(dir: &Path, n: u32) {
+    let prefix = format!("chapter-{n:03}-");
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.filter_map(|entry| entry.ok()) {
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(dir); // only succeeds when empty
 }
 
 /// `narrate book`: every chapter in order.

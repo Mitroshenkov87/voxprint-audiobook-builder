@@ -1,7 +1,7 @@
 //! Chapter model and project on-disk layout.
 //!
 //! A project dir holds `project.json`, `text/` (chapter texts) and `audio/`
-//! (chapter WAVs plus the `audio/chunks/` cache).
+//! (chapter WAVs; chunk files live in the app's job cache, see `jobs`).
 
 use std::path::{Path, PathBuf};
 
@@ -55,7 +55,7 @@ impl Project {
             )));
         }
         std::fs::create_dir_all(dir.join("text"))?;
-        std::fs::create_dir_all(dir.join("audio").join("chunks"))?;
+        std::fs::create_dir_all(dir.join("audio"))?;
         let project = Project {
             schema: 1,
             title: title.to_string(),
@@ -129,7 +129,8 @@ mod tests {
         let project = Project::create(&dir, "Book", "ru").unwrap();
         assert_eq!(project.schema, 1);
         assert!(dir.join("text").is_dir());
-        assert!(dir.join("audio").join("chunks").is_dir());
+        assert!(dir.join("audio").is_dir());
+        assert!(!dir.join("audio").join("chunks").exists(), "chunks live in the job cache");
         let opened = Project::open(&dir).unwrap();
         assert_eq!(opened.title, "Book");
         assert_eq!(opened.language, "ru");

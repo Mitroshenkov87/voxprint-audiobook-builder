@@ -115,6 +115,19 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             text: opt_str("text"),
             out: opt_str("out").map(PathBuf::from),
         }),
+        "voice import" => Ok(Action::VoiceImport {
+            path: PathBuf::from(req_str("path")?),
+            name: opt_str("name"),
+            gender: opt_str("gender"),
+            language: opt_str("language"),
+            license: opt_str("license"),
+        }),
+        "voice remove" => Ok(Action::VoiceRemove { id: req_str("id")? }),
+        "storage show" => Ok(Action::StorageShow),
+        "storage clear-cache" => Ok(Action::StorageClearCache),
+        "storage set-models-dir" => Ok(Action::StorageSetModelsDir {
+            dir: PathBuf::from(req_str("dir")?),
+        }),
         "narrate sample" => Ok(Action::NarrateSample {
             voice: req_str("voice")?,
             text: req_str("text")?,
