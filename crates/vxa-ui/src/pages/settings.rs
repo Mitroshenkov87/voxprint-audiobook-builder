@@ -141,16 +141,16 @@ impl App {
                 Field::new("Python")
                     .layout(FieldLayout::Above)
                     .show(ui, |ui, _| {
-                        TextField::new("Python", Bind::bound(&mut self.set_python))
-                            .sizing(Sizing::FillWidth)
-                            .show(ui);
+                        if super::path_row(ui, "Python", &mut self.set_python) {
+                            self.browse_program(ui.ctx(), crate::picker::PickFor::PythonPath);
+                        }
                     });
                 Field::new(t("MDL path"))
                     .layout(FieldLayout::Above)
                     .show(ui, |ui, _| {
-                        TextField::new(t("MDL path"), Bind::bound(&mut self.set_mdl))
-                            .sizing(Sizing::FillWidth)
-                            .show(ui);
+                        if super::path_row(ui, t("MDL path"), &mut self.set_mdl) {
+                            self.browse_program(ui.ctx(), crate::picker::PickFor::MdlPath);
+                        }
                     });
                 for key in ADVANCED_KEYS {
                     Field::new(*key)
@@ -270,7 +270,7 @@ impl App {
             self.show_in_folder(ui.ctx(), &path);
         }
         if let Some(kind) = change {
-            self.open_path_dialog(kind);
+            self.change_storage_folder(ui.ctx(), kind);
         }
         if clear {
             self.clear_cache(ui.ctx());

@@ -157,6 +157,8 @@ pub(crate) enum PendingDialog {
     RemoveVoice { id: String },
     /// Clear the cache although a job could resume from it.
     ClearCache,
+    /// Change the models folder to this one (the files move with it, or not).
+    MoveModels { to: PathBuf },
 }
 
 /// A command from the menu bar or a shortcut.
@@ -239,6 +241,12 @@ pub struct App {
     // Dialogs and notices.
     pub(crate) path_dialog: Option<PathDialog>,
     pub(crate) path_form: PathForm,
+    pub(crate) picker: Option<crate::picker::Picker>,
+    /// A file is being dragged over the window.
+    pub(crate) drop_hover: bool,
+    /// Screenshots: show the drop hint without a real drag (`VXA_UI_DEMO=drop`).
+    pub(crate) demo_drop: Option<()>,
+    pub(crate) models_move: Option<crate::files::ModelsMove>,
     pub(crate) dismissed: BTreeSet<&'static str>,
     pub(crate) result_bar: Option<ResultBar>,
 
@@ -320,6 +328,10 @@ impl App {
             training_state: None,
             path_dialog: None,
             path_form: PathForm::default(),
+            picker: None,
+            drop_hover: false,
+            demo_drop: (std::env::var("VXA_UI_DEMO").as_deref() == Ok("drop")).then_some(()),
+            models_move: None,
             dismissed: BTreeSet::new(),
             result_bar: None,
             last_message: None,
@@ -498,10 +510,15 @@ impl App {
         for event in self.dispatcher.drain() {
             match event {
                 JobEvent::Progress {
-                    stage,
+                    mut stage,
                     fraction,
-                    message,
+                    mut message,
                 } => {
+                    if stage == "move-models" {
+                        // Blob names are hashes: show their ends, not a wrapped line.
+                        stage.clear();
+                        message = crate::files::short_name(&message);
+                    }
                     if let (Some(track), Some(fraction)) = (self.download.as_mut(), fraction) {
                         let bytes = (fraction.clamp(0.0, 1.0) * track.size as f64) as u64;
                         track.bytes = bytes.max(track.started_bytes);
@@ -538,8 +555,15 @@ impl App {
         if cli == "model download" {
             self.download = None;
         }
+        let message = i18n::localize(&outcome.message);
+        let message = {
+            let mut chars = message.chars();
+            chars.next().map_or_else(String::new, |first| {
+                first.to_uppercase().collect::<String>() + chars.as_str()
+            })
+        };
         if !matches!(purpose, Purpose::Probe) {
-            self.last_message = Some((outcome.ok, outcome.message.clone()));
+            self.last_message = Some((outcome.ok, message.clone()));
         }
         self.log_line(format!("{cli}: {}", outcome.message));
         if outcome.code == 3 && !matches!(purpose, Purpose::Probe) {
@@ -555,7 +579,7 @@ impl App {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(outcome.message.clone()).tone(Tone::Bad),
+                Toast::new(message.clone()).tone(Tone::Bad),
             );
         }
         if outcome.ok
@@ -571,7 +595,7 @@ impl App {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(outcome.message.clone()).tone(Tone::Good),
+                Toast::new(message.clone()).tone(Tone::Good),
             );
         }
         if outcome.ok
@@ -1047,8 +1071,19 @@ impl App {
             let Some(pending) = self.pending_dialog.take() else {
                 continue;
             };
-            let proceed = matches!(result, DialogResult::Ok(ref answer) if answer.choice == PromptChoice::Proceed);
-            if !proceed {
+            let choice = match &result {
+                DialogResult::Ok(answer) => Some(answer.choice),
+                _ => None,
+            };
+            if let PendingDialog::MoveModels { to } = &pending {
+                match choice {
+                    Some(PromptChoice::Proceed) => self.start_models_move(to.clone(), false),
+                    Some(PromptChoice::Alternate) => self.start_models_move(to.clone(), true),
+                    _ => {}
+                }
+                continue;
+            }
+            if choice != Some(PromptChoice::Proceed) {
                 continue;
             }
             match pending {
@@ -1076,6 +1111,7 @@ impl App {
                     self.queue
                         .push_back((Action::StorageClearCache, Purpose::AfterStorageChange));
                 }
+                PendingDialog::MoveModels { .. } => {}
             }
         }
         self.pump(ctx);
@@ -1310,6 +1346,7 @@ impl ShellApp for App {
 
     fn logic(&mut self, ctx: &egui::Context) {
         self.drain_events(ctx);
+        self.take_drops(ctx);
         if self.path_dialog.is_none() {
             self.shortcuts(ctx);
         }
@@ -1340,6 +1377,9 @@ impl ShellApp for App {
         self.path_dialog_ui(ui);
         self.dialogs.run(ui);
         self.handle_dialog_results(ui.ctx());
+        self.models_move_ui(ui);
+        self.drop_frame(ui);
+        self.pump_pickers(ui.ctx());
         self.pump(ui.ctx());
     }
 
@@ -1357,6 +1397,7 @@ fn job_label(cli: &str) -> &'static str {
         "model download" => t("Downloading a model"),
         "training start" => t("Training a voice"),
         "export" => t("Exporting"),
+        "storage set-models-dir" => t("Moving the models"),
         "voice preview" => t("Making a preview"),
         _ => t("Working"),
     }

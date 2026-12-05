@@ -17,7 +17,7 @@ use vxa_core::actions::Action;
 
 use super::book::gender_label;
 use super::card_stack;
-use crate::app::{App, PathDialog, VoiceRow, icon};
+use crate::app::{App, VoiceRow, icon};
 use crate::dispatch::Purpose;
 use crate::i18n::{t, tf};
 use crate::kit;
@@ -56,7 +56,7 @@ impl App {
                 .show(ui)
                 .clicked()
             {
-                self.open_path_dialog(PathDialog::AddVoice);
+                self.start_add_voice(ui.ctx());
             }
             refresh = Button::new(t("Refresh"))
                 .icon(icon("refresh"))

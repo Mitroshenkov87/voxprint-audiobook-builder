@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use crate::chapters::{self, SplitMode};
 use crate::error::{Result, VxaError};
 use crate::export;
+use crate::fsmove;
 use crate::mdl;
 use crate::models;
 use crate::narration;
@@ -69,6 +70,8 @@ pub enum Action {
         gender: Option<String>,
         language: Option<String>,
         license: Option<String>,
+        /// Copy instead of move: the original stays where it is.
+        keep_source: bool,
     },
     VoiceRemove {
         id: String,
@@ -77,6 +80,9 @@ pub enum Action {
     StorageClearCache,
     StorageSetModelsDir {
         dir: PathBuf,
+        /// Leave the files already downloaded in the old folder instead of
+        /// moving them to the new one.
+        keep_files: bool,
     },
     NarrateSample {
         voice: String,
@@ -968,6 +974,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             gender,
             language,
             license,
+            keep_source,
         } => {
             let voice = voices::import_package(
                 path,
@@ -976,6 +983,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                     gender: gender.clone(),
                     language: language.clone(),
                     license: license.clone(),
+                    keep_source: *keep_source,
                 },
             )?;
             let mut data = Map::new();
@@ -984,7 +992,12 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             data.insert("license".to_string(), json!(voice.license));
             data.insert("package".to_string(), json!(voice.package));
             Ok(Outcome::ok(
-                format!("added voice {} ({})", voice.name, voice.id),
+                format!(
+                    "added voice {} ({}); the file was {}",
+                    voice.name,
+                    voice.id,
+                    if *keep_source { "copied" } else { "moved" }
+                ),
                 data,
             ))
         }
@@ -1048,7 +1061,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
-        Action::StorageSetModelsDir { dir } => {
+        Action::StorageSetModelsDir { dir, keep_files } => {
             if !dir.is_absolute() {
                 return Err(VxaError::usage(format!(
                     "the models folder must be an absolute path, got {}",
@@ -1062,16 +1075,61 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             }
             std::fs::create_dir_all(dir)?;
             let old = paths::models_dir();
-            paths::set_suite_models_dir(dir)?;
+            let mut report = fsmove::MoveReport::default();
+            if !keep_files && old != *dir {
+                if !fsmove::same_volume(&old, dir) {
+                    let need = paths::dir_size(&old);
+                    if let Some(free) = paths::free_space(dir)
+                        && free < need
+                    {
+                        return Err(VxaError::usage(format!(
+                            "not enough free space in {}: {} needed, {} free",
+                            dir.display(),
+                            human_bytes(need),
+                            human_bytes(free)
+                        )));
+                    }
+                }
+                let mut last = std::time::Instant::now();
+                let mut last_fraction = -1.0f64;
+                let mut forward = |done: u64, total: u64, file: &str| {
+                    let fraction = if total == 0 {
+                        1.0
+                    } else {
+                        done as f64 / total as f64
+                    };
+                    let finished = done >= total;
+                    if finished
+                        || (fraction - last_fraction >= 0.005
+                            && last.elapsed() >= std::time::Duration::from_millis(100))
+                    {
+                        last = std::time::Instant::now();
+                        last_fraction = fraction;
+                        sink.progress("move-models", Some(fraction), file);
+                    }
+                };
+                report = fsmove::move_tree(&old, dir, &mut forward, cancel, &mut || {
+                    paths::set_suite_models_dir(dir).map_err(VxaError::from)
+                })?;
+            } else {
+                paths::set_suite_models_dir(dir)?;
+            }
             let mut data = Map::new();
             data.insert("dir".to_string(), json!(dir));
             data.insert("previous".to_string(), json!(old));
             data.insert("file".to_string(), json!(paths::suite_settings_file()));
+            data.insert("moved".to_string(), json!(report.moved));
+            data.insert("skipped".to_string(), json!(report.skipped));
+            data.insert("bytes".to_string(), json!(report.bytes));
+            let tail = if *keep_files {
+                format!("files already in {} were not moved", old.display())
+            } else {
+                format!("{} files moved from {}", report.moved, old.display())
+            };
             Ok(Outcome::ok(
                 format!(
-                    "models folder is now {} for every VOXPrint app; files already in {} were not moved",
+                    "models folder is now {} for every VOXPrint app; {tail}",
                     dir.display(),
-                    old.display()
                 ),
                 data,
             ))
@@ -1085,6 +1143,18 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             data.insert("actions".to_string(), json!(rows));
             Ok(Outcome::ok(format!("{} actions", REGISTRY.len()), data))
         }
+    }
+}
+
+/// A byte count for a message: "4.8 GB".
+fn human_bytes(n: u64) -> String {
+    let n = n as f64;
+    if n >= 1e9 {
+        format!("{:.1} GB", n / 1e9)
+    } else if n >= 1e6 {
+        format!("{:.1} MB", n / 1e6)
+    } else {
+        format!("{:.0} KB", n / 1e3)
     }
 }
 

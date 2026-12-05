@@ -163,6 +163,9 @@ pub struct ImportOptions {
     pub gender: Option<String>,
     pub language: Option<String>,
     pub license: Option<String>,
+    /// Copy the package and leave the original where it is. By default the
+    /// package is moved: the original is gone once it is in the voices folder.
+    pub keep_source: bool,
 }
 
 /// The package a path names: a `.zip` file, or a folder (a training output
@@ -244,9 +247,10 @@ pub fn inspect_package(zip_path: &std::path::Path) -> Result<serde_json::Value> 
         .map_err(|e| VxaError::usage(format!("invalid voice.json in package: {e}")))
 }
 
-/// Import a voice package: copy it to `packages/<id>.zip` in the voices
-/// folder and register it. Options override what the package's
-/// `voice.json` says.
+/// Import a voice package: MOVE it to `packages/<id>.zip` in the voices
+/// folder (a rename on one volume, else copy, verify, delete the original) and
+/// register it. `options.keep_source` copies instead. Options override what
+/// the package's `voice.json` says.
 pub fn import_package(path: &std::path::Path, options: &ImportOptions) -> Result<Voice> {
     let zip_path = resolve_package(path)?;
     let meta = inspect_package(&zip_path)?;
@@ -299,7 +303,12 @@ pub fn import_package(path: &std::path::Path, options: &ImportOptions) -> Result
     let packages = user_voices_dir().join("packages");
     std::fs::create_dir_all(&packages)?;
     let target = packages.join(format!("{id}.zip"));
-    std::fs::copy(&zip_path, &target)?;
+    if options.keep_source {
+        std::fs::copy(&zip_path, &target)?;
+    } else {
+        let never = std::sync::atomic::AtomicBool::new(false);
+        crate::fsmove::move_file(&zip_path, &target, &never)?;
+    }
     let voice = Voice {
         id: id.clone(),
         name,

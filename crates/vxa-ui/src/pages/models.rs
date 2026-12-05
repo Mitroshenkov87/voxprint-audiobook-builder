@@ -197,7 +197,9 @@ fn model_card(
         Text::new(row.label.clone())
             .role(TypeRole::Heading)
             .show(ui);
-        Text::new(row.purpose.clone()).shade(Shade::Muted).show(ui);
+        Text::new(crate::i18n::dynamic(&row.purpose))
+            .shade(Shade::Muted)
+            .show(ui);
         kit::row(ui, |ui| {
             kit::badge(ui, &fmt_bytes(row.size), Tone::Neutral);
             kit::badge(

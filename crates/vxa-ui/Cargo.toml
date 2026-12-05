@@ -17,6 +17,8 @@ path = "src/main.rs"
 [dependencies]
 vxa-core = { path = "../vxa-core" }
 craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3", features = ["app"] }
+craft-dialogs = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3" }
+raw-window-handle = "0.6"
 craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3" }
 craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3" }
 egui = { version = "0.37", default-features = false }
