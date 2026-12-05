@@ -15,7 +15,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 regex = "1"
 sha2 = "0.10"
-dirs = "6"
+dirs = "7"
 fs4 = "0.13"
 
 [dev-dependencies]
