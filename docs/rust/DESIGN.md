@@ -42,7 +42,7 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
 - Ops: `hello`, `synthesize` (`text`, `voice` object from the catalog, `preset` values, `out` WAV path, `language`),
   `cancel` (`target` id), `unload`, `shutdown`, `train_dry_run` (training config), `models_state` and `model_remove`
   (through voxprint-common's MDL API: `Controller.remove_model`, which drops this app's ref and deletes only when no
-  other app holds it), `devices`.
+  other app holds it), `devices`, `llm_generate` (`prompt`, `gpu_backend`: GGUF text model through llama.cpp).
 - Engines: `mock` (deterministic synthetic speech-like audio, no models; CI and tests), `qwen3` (Qwen3-TTS via
   `qwen_tts` + torch; LoRA voices loaded straight from the MDL blob zip, merged at the voice's `adapter_scale`, speaker centroid applied).
   `settings.engine = auto` picks `qwen3` when its models are present, else fails with a clear message; tests pass
@@ -60,7 +60,10 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
 - Quality presets Fast / Balanced / Best map to sampling (temperature, top_p, top_k, repetition_penalty), max chunk
   size and model size; the Advanced panel (`settings set advanced.<key>`) overrides the raw values.
 - GGUF engines with Vulkan: models with a GGUF build (the text LLM, uncensored Gemma 4 12B Q4_K_M) run through a
-  llama.cpp runtime; `settings.gpu_backend` = `cuda` (default on NVIDIA) | `vulkan` | `cpu`.
+  llama.cpp runtime that MDL also fetches (`llama-cpp-cuda`, `llama-cpp-vulkan`, `llama-cpp-cpu`);
+  `settings.gpu_backend` = `cuda` (default on NVIDIA) | `vulkan` | `cpu` picks the runtime
+  (`model needs --feature llm` follows it; `llm:vulkan` names one). The worker unpacks the runtime once into
+  `~/.cache/voxprint-audiobook/runtime/` and reads the GGUF file in place from the store.
 
 ## Voice training (bonus)
 `training config` writes `training.json` in the project (dataset folder, base model, rank, alpha, lr, epochs, batch,

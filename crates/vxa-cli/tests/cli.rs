@@ -310,7 +310,7 @@ fn models_list_needs_and_download_plan() {
     let env = TestEnv::new();
     let list = run_ok(&env, &["--json", "model", "list"]);
     let models = list["models"].as_array().unwrap();
-    assert_eq!(models.len(), 8);
+    assert_eq!(models.len(), 11);
     let base = models
         .iter()
         .find(|m| m["id"] == "qwen3-tts-1.7b-base")
@@ -321,7 +321,7 @@ fn models_list_needs_and_download_plan() {
         .iter()
         .find(|m| m["id"] == "gemma-4-12b-it-abliterated-q4")
         .unwrap();
-    assert_eq!(gemma["licence_tag"], "restricted");
+    assert!(gemma["licence_tag"].is_null());
 
     let needs = run_ok(
         &env,

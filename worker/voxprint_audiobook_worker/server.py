@@ -21,14 +21,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import __version__, devices, mdl_bridge, training
+from . import __version__, devices, gguf, mdl_bridge, training
 from .engines import Engine
 from .errors import CancelledError, WorkerError
 
 logger = logging.getLogger("voxprint_audiobook_worker")
 
 PROTOCOL = 1
-JOB_OPS = frozenset({"synthesize", "train_dry_run"})
+JOB_OPS = frozenset({"synthesize", "train_dry_run", "llm_generate"})
 
 Job = tuple[str, str, dict[str, Any], threading.Event]
 
@@ -202,6 +202,8 @@ class Server:
                     raise CancelledError
                 if op == "synthesize":
                     fields = self._run_synthesize(request_id, params, event)
+                elif op == "llm_generate":
+                    fields = gguf.llm_generate(params, event)
                 else:
                     fields = training.train_dry_run(params)
             except CancelledError:

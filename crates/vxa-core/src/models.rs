@@ -206,7 +206,17 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
         return Ok(vec![voice.base_model_id.clone(), voice.model_id.clone()]);
     }
     match feature {
-        "llm" => Ok(vec!["gemma-4-12b-it-abliterated-q4".to_string()]),
+        "llm" => {
+            let backend = crate::settings::Settings::load().gpu_backend;
+            feature_model_ids(&format!("llm:{backend}"))
+        }
+        "llm:cuda" | "llm:vulkan" | "llm:cpu" => {
+            let backend = &feature["llm:".len()..];
+            Ok(vec![
+                "gemma-4-12b-it-abliterated-q4".to_string(),
+                format!("llama-cpp-{backend}"),
+            ])
+        }
         "all-ready-voices" => {
             let mut ids = vec!["qwen3-tts-1.7b-base".to_string()];
             for voice in voices::catalog()? {
@@ -217,7 +227,7 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
             Ok(ids)
         }
         other => Err(VxaError::usage(format!(
-            "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm or all-ready-voices)"
+            "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm, llm:<cuda|vulkan|cpu> or all-ready-voices)"
         ))),
     }
 }
@@ -234,13 +244,14 @@ mod tests {
     #[test]
     fn catalog_loads() {
         let models = catalog().unwrap();
-        assert_eq!(models.len(), 8);
+        assert_eq!(models.len(), 11);
         let base = get("qwen3-tts-1.7b-base").unwrap();
         assert_eq!(base.license, "Apache-2.0");
         assert!(base.size() > 4_000_000_000);
         assert_eq!(base.files.len(), 12);
         let gemma = get("gemma-4-12b-it-abliterated-q4").unwrap();
-        assert_eq!(gemma.licence_tag(), Some("restricted"));
+        assert_eq!(gemma.licence_tag(), None);
+        assert_eq!(get("llama-cpp-vulkan").unwrap().license, "MIT");
     }
 
     #[test]
@@ -290,10 +301,11 @@ mod tests {
     #[test]
     fn needs_other_features() {
         let tmp = tempfile::tempdir().unwrap();
-        let llm = needs_in("llm", tmp.path()).unwrap();
-        assert_eq!(llm.parts.len(), 1);
+        let llm = needs_in("llm:vulkan", tmp.path()).unwrap();
+        assert_eq!(llm.parts.len(), 2);
         assert_eq!(llm.parts[0].id, "gemma-4-12b-it-abliterated-q4");
-        assert_eq!(llm.parts[0].licence_tag.as_deref(), Some("restricted"));
+        assert_eq!(llm.parts[0].licence_tag, None);
+        assert_eq!(llm.parts[1].id, "llama-cpp-vulkan");
 
         let all = needs_in("all-ready-voices", tmp.path()).unwrap();
         // base + 4 ready voices

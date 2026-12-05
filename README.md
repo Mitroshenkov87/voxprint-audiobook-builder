@@ -1,12 +1,16 @@
 # VOXPrint AI Audiobook Builder
 
-Offline audiobook narration with voice cloning for TXT, FB2 and EPUB books.
+Offline audiobook narration for TXT, FB2 and EPUB books. Rust app (UI on storytold/craft-libs), a full CLI, and a
+separate Python model worker (Qwen3-TTS). Models come only through VOXPrint MDL into the suite's shared store.
 
 > [!WARNING]
 > **Deep alpha.** This software is experimental, and nothing is guaranteed to work. Use at your own risk.
 
-- **Latest pre-release:** [v1.0.0-rc.8](https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases/tag/v1.0.0-rc.8)
-- **Full documentation:** [docs/README-full.md](docs/README-full.md) and the [docs/](docs/) folder
+- Build and run: [docs/rust/USAGE.md](docs/rust/USAGE.md)
+- Design, CLI protocol and worker protocol: [docs/rust/DESIGN.md](docs/rust/DESIGN.md)
+
+Ready voices (no training needed): Levi and Natan (male), Miriam and Noa (female), Russian, CC0-1.0, from
+[voxprint-voices-ru](https://huggingface.co/Mitroshenkov87/voxprint-voices-ru).
 
 License: [Apache-2.0](LICENSE)
 
