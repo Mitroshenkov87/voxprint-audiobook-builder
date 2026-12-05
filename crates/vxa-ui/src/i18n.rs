@@ -166,6 +166,16 @@ const CORE_MESSAGES: &[&str] = &[
     "dataset_dir must not be empty",
     "voice_name must not be empty",
     "unknown setting key: {}",
+    "the Russian model is not installed (download it: voxprint-audiobook model download {} {})",
+    "Russian text, but the optional Russian model is not installed: using the base model (get it: voxprint-audiobook model download {} {})",
+    "no stress overrides",
+    "stress set: {} -> {}",
+    "removed stress word {}",
+    "{} is not in the stress dictionary",
+    "the word and its stressed form must not be empty",
+    "'+' must stand right before the stressed vowel",
+    "the acute mark must follow a vowel",
+    "the word has no vowel",
 ];
 
 /// Messages that are a count and a noun ("3 voices"): the first value is a number.

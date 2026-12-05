@@ -65,6 +65,27 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
   (`model needs --feature llm` follows it; `llm:vulkan` names one). The worker unpacks the runtime once into
   `~/.cache/voxprint-audiobook/runtime/` and reads the GGUF file in place from the store.
 
+## Russian narration model, stress marks, pace (2026-12)
+- `tts_model.rs` picks the model per narration: `auto` (default) uses `qwen3-tts-1.7b-ru-stress` for Russian text when
+  it is installed (text detection by Cyrillic share, the declared project language breaks ties), else the base model
+  with a one-line note naming the download command; `base` / `ru` force it. A book overrides the setting
+  (`project.json` `tts_model`, `ru_offer_declined`). Both models share one architecture; a LoRA voice (trained on base)
+  is merged into whichever checkpoint the worker loads.
+- The RU model is on-demand only: not in the installer default (`--ru-model` opts in), listed unchecked in the Models
+  page checklist, and offered by a dialog (Download / Use base model / Not now, "don't ask again for this book") when a
+  Russian book is opened. Its two MDL models (`qwen3-tts-1.7b-ru-stress`, `ruaccent-turbo2`) are one feature,
+  `russian`. Shared files are deduplicated by sha256 in the MDL store, so only the missing bytes are fetched.
+- Stress: `stress.rs` holds the per-project dictionary (`stress.json`), normalises U+0301 / `+` / capital forms and
+  applies it BEFORE the automatic pass. The worker (`stress.py`) converts U+0301 to `+`, runs RUAccent 1.6.0
+  (omograph turbo2, CPU, files from the MDL tree only, never the Hugging Face cache) and converts back. The chunk hash
+  includes model, stress flag, pace and the dictionary digest.
+- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. Pauses: `pause_sentence_ms` / `pause_paragraph_ms`
+  replace the fixed 300 ms; blank lines make paragraph joints; `...` or an ellipsis followed by a lowercase letter or a
+  dash does not end a sentence.
+- Mirrors: `Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf` and
+  `Mitroshenkov87/voxprint-mirror-ruaccent-accentuator`, pinned revisions, per-file sha256, mirror first. Only runtime
+  files are mirrored (the original's evaluation detector is not).
+
 ## Voice training (bonus)
 `training config` writes `training.json` in the project (dataset folder, base model, rank, alpha, lr, epochs, batch,
 grad accumulation, adapter scale). `training start --dry-run` validates it and prints the plan (clips, minutes,

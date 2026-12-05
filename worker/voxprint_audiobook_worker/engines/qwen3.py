@@ -1,4 +1,4 @@
-"""`qwen3` engine: Qwen3-TTS 1.7B Base with LoRA voices merged from MDL blobs.
+"""`qwen3` engine: Qwen3-TTS 1.7B Base (or the Russian-tuned checkpoint) with LoRA voices merged from MDL blobs.
 
 Ported from the verified CPU reference (worker_reference_cputest.py).
 
@@ -55,6 +55,7 @@ class Qwen3Engine:
         self._voice_key: str | None = None
         self._device: str | None = None
         self._tree: Path | None = None
+        self._model_id: str | None = None
 
     def synthesize(
         self,
@@ -71,11 +72,14 @@ class Qwen3Engine:
         device = _resolve_device(str(params.get("device") or "auto"))
         descriptor_path = resolve_mdl_json(params)
         home = resolve_home(params)
-        base_id = str(voice.get("base_model_id") or BASE_MODEL_ID)
+        # The narration model: the Russian-tuned checkpoint when the app asks for it
+        # (`tts_model_id`), else the voice's own base model. Voice LoRAs are trained
+        # on the base and merge into either one (same architecture).
+        base_id = str(params.get("tts_model_id") or voice.get("base_model_id") or BASE_MODEL_ID)
         voice_key = str(voice.get("model_id") or voice.get("id") or "")
         if not voice_key:
             raise WorkerError(1, "synthesize: voice needs an id or model_id")
-        if self._model is None or self._device != device:
+        if self._model is None or self._device != device or self._model_id != base_id:
             self._load_base(descriptor_path, home, base_id, device, progress)
         if self._voice_key != voice_key:
             if self._voice_key is not None:
@@ -111,6 +115,7 @@ class Qwen3Engine:
         self._prompt = None
         self._voice_key = None
         self._device = None
+        self._model_id = None
         if self._tree is not None:
             shutil.rmtree(self._tree, ignore_errors=True)
             self._tree = None
@@ -126,7 +131,7 @@ class Qwen3Engine:
         import torch  # lazy: the qwen3 extra may not be installed
         from qwen_tts import Qwen3TTSModel
 
-        self.unload()  # drops the previous model and symlink tree
+        self.unload()  # drops the previous model and symlink tree (also the model id)
         progress("load_model", 0.0, f"linking {base_id} blobs")
         torch.set_num_threads(os.cpu_count() or 1)
         tree, model_root = build_file_tree(load_descriptor(descriptor_path), home, base_id)
@@ -140,6 +145,7 @@ class Qwen3Engine:
             attn_implementation="sdpa",
         )
         self._device = device
+        self._model_id = base_id
 
     def _apply_voice(
         self, descriptor_path: Path, home: Path, voice_key: str, progress: ProgressFn, package: str = ""

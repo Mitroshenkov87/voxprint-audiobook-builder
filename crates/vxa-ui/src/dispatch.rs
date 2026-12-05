@@ -32,6 +32,14 @@ pub enum Purpose {
     AfterTrainingChange,
     /// Open the download confirmation listing this feature's missing parts.
     ConfirmNeeds { feature: String },
+    /// A stress dictionary change: show the dictionary again; a failure is
+    /// shown in the card.
+    AfterStress,
+    /// The book's narration model was read: offer the optional Russian model
+    /// when the text is Russian and the model is not installed.
+    RussianOffer,
+    /// The Russian model's missing parts were read: open the offer dialog.
+    ConfirmRussian { dir: String },
     /// A voice was added or deleted: list voices and models again.
     AfterVoiceChange,
     /// A storage location changed or the cache was cleared: show storage again.
@@ -65,6 +73,11 @@ pub fn cli_path(action: &Action) -> &'static str {
         Action::ProjectCreate { .. } => "project create",
         Action::ProjectOpen { .. } => "project open",
         Action::ProjectShow { .. } => "project show",
+        Action::ProjectModel { .. } => "project model",
+        Action::StressList { .. } => "stress list",
+        Action::StressSet { .. } => "stress set",
+        Action::StressRemove { .. } => "stress remove",
+        Action::StressPreview { .. } => "stress preview",
         Action::TextImport { .. } => "text import",
         Action::ChaptersSplit { .. } => "chapters split",
         Action::ChaptersList { .. } => "chapters list",

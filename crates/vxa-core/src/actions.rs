@@ -20,8 +20,10 @@ use crate::paths;
 use crate::presets;
 use crate::project::Project;
 use crate::settings::Settings;
+use crate::stress::{self, StressDict};
 use crate::text_import;
 use crate::training::{self, TrainingConfig, TrainingStatus};
+use crate::tts_model;
 use crate::voices;
 use crate::worker::{WorkerClient, to_vxa};
 
@@ -38,6 +40,31 @@ pub enum Action {
     },
     ProjectShow {
         dir: PathBuf,
+    },
+    /// Show or set the book's TTS model choice and its Russian-offer flag.
+    ProjectModel {
+        dir: PathBuf,
+        /// `auto`, `base`, `ru` or `inherit` (follow the setting).
+        choice: Option<String>,
+        /// Set (`true`) or clear (`false`) "don't ask again for this book".
+        declined: Option<bool>,
+    },
+    StressList {
+        dir: PathBuf,
+    },
+    StressSet {
+        dir: PathBuf,
+        word: String,
+        stressed: String,
+    },
+    StressRemove {
+        dir: PathBuf,
+        word: String,
+    },
+    /// Show a text with stress marks as the RU model will hear it.
+    StressPreview {
+        dir: PathBuf,
+        text: String,
     },
     TextImport {
         dir: PathBuf,
@@ -89,6 +116,8 @@ pub enum Action {
         text: String,
         out: PathBuf,
         preset: Option<String>,
+        /// `auto`, `base` or `ru`; empty = the `tts_model` setting.
+        model: Option<String>,
     },
     NarrateChapter {
         dir: PathBuf,
@@ -209,6 +238,31 @@ pub static REGISTRY: &[ActionInfo] = &[
         cli: "project open",
         ui_label: "Open project",
         ui_panel: "Project",
+    },
+    ActionInfo {
+        cli: "project model",
+        ui_label: "Narration model",
+        ui_panel: "Book",
+    },
+    ActionInfo {
+        cli: "stress list",
+        ui_label: "Stress dictionary",
+        ui_panel: "Book",
+    },
+    ActionInfo {
+        cli: "stress set",
+        ui_label: "Set stress",
+        ui_panel: "Book",
+    },
+    ActionInfo {
+        cli: "stress remove",
+        ui_label: "Remove stress",
+        ui_panel: "Book",
+    },
+    ActionInfo {
+        cli: "stress preview",
+        ui_label: "Preview stress",
+        ui_panel: "Book",
     },
     ActionInfo {
         cli: "project show",
@@ -414,6 +468,127 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
+        Action::ProjectModel {
+            dir,
+            choice,
+            declined,
+        } => {
+            let mut project = Project::open(dir)?;
+            if let Some(choice) = choice {
+                if choice == "inherit" {
+                    project.tts_model = None;
+                } else if tts_model::CHOICES.contains(&choice.as_str()) {
+                    project.tts_model = Some(choice.clone());
+                } else {
+                    return Err(VxaError::usage(format!(
+                        "invalid model {choice:?} (expected one of: auto, base, ru, inherit)"
+                    )));
+                }
+            }
+            if let Some(declined) = declined {
+                project.ru_offer_declined = *declined;
+            }
+            if choice.is_some() || declined.is_some() {
+                project.save()?;
+            }
+            let sample = project_text_sample(&project);
+            let resolved = tts_model::resolve(
+                project.tts_model.as_deref(),
+                &settings,
+                &project.language,
+                &sample,
+                project.ru_offer_declined,
+            );
+            let mut data = Map::new();
+            data.insert("choice".to_string(), json!(project.tts_model));
+            data.insert(
+                "effective_choice".to_string(),
+                json!(tts_model::effective_choice(
+                    project.tts_model.as_deref(),
+                    &settings
+                )),
+            );
+            data.insert(
+                "offer_declined".to_string(),
+                json!(project.ru_offer_declined),
+            );
+            data.insert("ru_installed".to_string(), json!(tts_model::ru_installed()));
+            let message = match &resolved {
+                Ok(r) => {
+                    data.insert("model".to_string(), json!(r.model_id));
+                    data.insert("stress".to_string(), json!(r.stress));
+                    data.insert("offer_download".to_string(), json!(r.offer_download));
+                    data.insert("note".to_string(), json!(r.note));
+                    format!(
+                        "narration model: {} ({}){}",
+                        r.model_id,
+                        project.tts_model.as_deref().unwrap_or("inherit"),
+                        if r.note.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" - {}", r.note)
+                        }
+                    )
+                }
+                Err(e) => {
+                    data.insert("model".to_string(), Value::Null);
+                    data.insert("error".to_string(), json!(e.to_string()));
+                    format!("narration model: {e}")
+                }
+            };
+            Ok(Outcome::ok(message, data))
+        }
+        Action::StressList { dir } => {
+            let project = Project::open(dir)?;
+            let dict = StressDict::load(&project.dir)?;
+            let mut data = Map::new();
+            data.insert("words".to_string(), json!(dict.words));
+            data.insert("count".to_string(), json!(dict.words.len()));
+            let message = if dict.words.is_empty() {
+                "no stress overrides".to_string()
+            } else {
+                dict.words.values().cloned().collect::<Vec<_>>().join(", ")
+            };
+            Ok(Outcome::ok(message, data))
+        }
+        Action::StressSet {
+            dir,
+            word,
+            stressed,
+        } => {
+            let project = Project::open(dir)?;
+            let mut dict = StressDict::load(&project.dir)?;
+            let (key, value) = dict.set(word, stressed)?;
+            dict.save(&project.dir)?;
+            let mut data = Map::new();
+            data.insert("word".to_string(), json!(key));
+            data.insert("stressed".to_string(), json!(value));
+            data.insert("count".to_string(), json!(dict.words.len()));
+            Ok(Outcome::ok(format!("stress set: {key} -> {value}"), data))
+        }
+        Action::StressRemove { dir, word } => {
+            let project = Project::open(dir)?;
+            let mut dict = StressDict::load(&project.dir)?;
+            if !dict.remove(word) {
+                return Err(VxaError::usage(format!(
+                    "{word:?} is not in the stress dictionary"
+                )));
+            }
+            dict.save(&project.dir)?;
+            let mut data = Map::new();
+            data.insert("count".to_string(), json!(dict.words.len()));
+            Ok(Outcome::ok(format!("removed stress word {word}"), data))
+        }
+        Action::StressPreview { dir, text } => {
+            let project = Project::open(dir)?;
+            if text.trim().is_empty() {
+                return Err(VxaError::usage("text must not be empty".to_string()));
+            }
+            let marked = stress::preview(&settings, &project.dir, text)?;
+            let mut data = Map::new();
+            data.insert("text".to_string(), json!(marked));
+            Ok(Outcome::ok(marked, data))
+        }
         Action::TextImport { dir, file } => {
             let mut project = Project::open(dir)?;
             let imported = text_import::import(&mut project, file)?;
@@ -523,7 +698,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             let out = out
                 .clone()
                 .unwrap_or_else(|| PathBuf::from(format!("preview-{id}.wav")));
-            let narrated = narration::narrate_sample(&settings, id, &text, &out, None, sink)?;
+            let narrated = narration::narrate_sample(&settings, id, &text, &out, None, None, sink)?;
             let mut data = narration::narrated_json(&narrated)
                 .as_object()
                 .cloned()
@@ -539,9 +714,17 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             text,
             out,
             preset,
+            model,
         } => {
-            let narrated =
-                narration::narrate_sample(&settings, voice, text, out, preset.as_deref(), sink)?;
+            let narrated = narration::narrate_sample(
+                &settings,
+                voice,
+                text,
+                out,
+                preset.as_deref(),
+                model.as_deref(),
+                sink,
+            )?;
             let mut data = narration::narrated_json(&narrated)
                 .as_object()
                 .cloned()
@@ -622,6 +805,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                         "purpose": m.purpose,
                         "group": m.group,
                         "size": m.size(),
+                        "missing_bytes": m.missing_bytes(&blobs),
                         "license": m.license,
                         "licence_tag": m.licence_tag(),
                         "on_demand": m.on_demand,
@@ -1226,6 +1410,22 @@ fn storage_rows() -> Vec<Value> {
 }
 
 /// True when the cancel flag is set (helper for callers driving [`run`]).
+/// First few thousand characters of the project's chapter texts, for language
+/// detection (empty when nothing is imported yet).
+pub fn project_text_sample(project: &Project) -> String {
+    let mut sample = String::new();
+    for chapter in &project.chapters {
+        if let Ok(text) = std::fs::read_to_string(project.dir.join(&chapter.text_file)) {
+            sample.push_str(&text);
+            sample.push('\n');
+        }
+        if sample.chars().count() >= 4000 {
+            break;
+        }
+    }
+    sample.chars().take(4000).collect()
+}
+
 pub fn cancelled(cancel: &AtomicBool) -> bool {
     cancel.load(Ordering::SeqCst)
 }
@@ -1341,7 +1541,7 @@ mod tests {
             assert!(!info.ui_label.is_empty());
             assert!(!info.ui_panel.is_empty());
         }
-        assert_eq!(REGISTRY.len(), 32);
+        assert_eq!(REGISTRY.len(), 37);
     }
 
     #[test]
@@ -1371,7 +1571,7 @@ mod tests {
         assert_eq!(outcome.code, 1);
         let outcome = run(&Action::Actions, &mut NullSink, &cancel);
         assert!(outcome.ok);
-        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 32);
+        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 37);
     }
 
     #[test]

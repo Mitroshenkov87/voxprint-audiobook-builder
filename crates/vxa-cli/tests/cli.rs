@@ -313,7 +313,7 @@ fn models_list_needs_and_download_plan() {
     let env = TestEnv::new();
     let list = run_ok(&env, &["--json", "model", "list"]);
     let models = list["models"].as_array().unwrap();
-    assert_eq!(models.len(), 11);
+    assert_eq!(models.len(), 13);
     let base = models
         .iter()
         .find(|m| m["id"] == "qwen3-tts-1.7b-base")
@@ -609,7 +609,176 @@ fn actions_cover_every_subcommand() {
         cli_paths, registry_paths,
         "REGISTRY and clap subcommands diverge"
     );
-    assert_eq!(registry_paths.len(), 32);
+    assert_eq!(registry_paths.len(), 37);
+}
+
+#[test]
+fn russian_model_is_an_optional_download() {
+    let env = TestEnv::new();
+    // The base model is already on disk: its shared files are not counted again.
+    fake_install(&env, &["qwen3-tts-1.7b-base"]);
+    let list = run_ok(&env, &["--json", "model", "list"]);
+    let models = list["models"].as_array().unwrap();
+    let find = |id: &str| models.iter().find(|m| m["id"] == id).unwrap();
+    let ru = find("qwen3-tts-1.7b-ru-stress");
+    assert_eq!(ru["on_demand"], Value::Bool(true));
+    assert_eq!(ru["license"], "Apache-2.0");
+    assert_ne!(ru["state"], "installed");
+    // Files the base model already brought are not downloaded twice.
+    assert!(ru["missing_bytes"].as_u64().unwrap() < ru["size"].as_u64().unwrap());
+    assert_eq!(find("ruaccent-turbo2")["license"], "MIT");
+
+    // `russian` lists exactly the two optional parts; the default plan does not.
+    let needs = run_ok(&env, &["--json", "model", "needs", "--feature", "russian"]);
+    let ids: Vec<&str> = needs["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["qwen3-tts-1.7b-ru-stress", "ruaccent-turbo2"]);
+    let all = run_ok(
+        &env,
+        &["--json", "model", "needs", "--feature", "all-ready-voices"],
+    );
+    assert!(
+        !all["parts"].to_string().contains("ru-stress"),
+        "the default plan must not include the Russian model"
+    );
+    // A combined plan lists every model once.
+    let both = run_ok(
+        &env,
+        &[
+            "--json",
+            "model",
+            "needs",
+            "--feature",
+            "all-ready-voices+russian",
+        ],
+    );
+    assert!(both["parts"].to_string().contains("ru-stress"));
+    assert!(both["parts"].to_string().contains("voice-levi"));
+
+    // The installer fetches it only when asked.
+    let script = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/install-linux.sh"),
+    )
+    .unwrap();
+    assert!(script.contains("--ru-model"));
+    assert!(
+        script.contains("ru_model=0"),
+        "the Russian model defaults to off"
+    );
+
+    // The download hint names the command.
+    let dir = make_project_only(&env, "hint");
+    let dir_str = dir.to_string_lossy().into_owned();
+    let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "model"]);
+    assert_eq!(shown["ru_installed"], Value::Bool(false));
+}
+
+#[test]
+fn stress_dictionary_and_book_model_choice() {
+    let env = TestEnv::new();
+    let dir = make_project_only(&env, "stress");
+    let d = dir.to_string_lossy().into_owned();
+    let run = |args: &[&str]| {
+        let mut full = vec!["--json", "--project", d.as_str()];
+        full.extend_from_slice(args);
+        run_ok(&env, &full)
+    };
+
+    assert_eq!(run(&["stress", "list"])["count"], Value::from(0));
+    let set = run(&["stress", "set", "Замок", "замОк"]);
+    assert_eq!(set["word"], "замок");
+    assert_eq!(set["stressed"], "замо\u{301}к");
+    run(&["stress", "set", "замка", "замк+а"]);
+    let listed = run(&["stress", "list"]);
+    assert_eq!(listed["count"], Value::from(2));
+    assert_eq!(listed["words"]["замка"], "замка\u{301}");
+    assert!(dir.join("stress.json").is_file());
+
+    // Bad input is a usage error.
+    run_fail(
+        &env,
+        &["--json", "--project", &d, "stress", "set", "замок", "замок"],
+        1,
+    );
+    run_fail(
+        &env,
+        &["--json", "--project", &d, "stress", "remove", "нет"],
+        1,
+    );
+
+    // The automatic pass runs on the worker (mock accentuator here); the
+    // dictionary form comes through untouched.
+    if worker_available() {
+        let preview = run(&["stress", "preview", "Добрый замок стоял."]);
+        let text = preview["text"].as_str().unwrap();
+        assert!(text.contains("замо\u{301}к"), "{text}");
+        assert!(text.contains("До\u{301}брый"), "{text}");
+    }
+
+    run(&["stress", "remove", "замка"]);
+    assert_eq!(run(&["stress", "list"])["count"], Value::from(1));
+
+    // The book's own model choice.
+    let model = run(&["project", "model", "base"]);
+    assert_eq!(model["choice"], "base");
+    assert_eq!(model["model"], "qwen3-tts-1.7b-base");
+    let back = run(&["project", "model", "inherit"]);
+    assert!(back["choice"].is_null());
+    run(&["project", "model", "--no-ask"]);
+    let shown = run(&["project", "show"]);
+    assert_eq!(shown["ru_offer_declined"], Value::Bool(true));
+    run(&["project", "model", "--ask"]);
+    // `ru` without the model installed fails with the download command.
+    run(&["project", "model", "ru"]);
+    let failed = run_fail(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &d,
+            "narrate",
+            "sample",
+            "--voice",
+            "levi",
+            "--text",
+            "Привет.",
+            "--out",
+            "/tmp/x.wav",
+            "--model",
+            "ru",
+        ],
+        2,
+    );
+    assert!(
+        failed["message"]
+            .as_str()
+            .unwrap()
+            .contains("model download")
+    );
+}
+
+/// A project without chapters (language ru).
+fn make_project_only(env: &TestEnv, name: &str) -> PathBuf {
+    let dir = env.project_dir(name);
+    let dir_str = dir.to_string_lossy().into_owned();
+    run_ok(
+        env,
+        &[
+            "--json",
+            "project",
+            "create",
+            &dir_str,
+            "--title",
+            "Тест",
+            "--language",
+            "ru",
+        ],
+    );
+    dir
 }
 
 // ---------- worker-dependent tests (mock engine) ----------
@@ -996,4 +1165,135 @@ fn storage_show_lists_locations_outside_documents_and_clear_cache_empties_it() {
     let cleared = run_ok(&env, &["--json", "storage", "clear-cache"]);
     assert!(cleared["freed"].as_u64().unwrap() >= 64);
     assert!(!cache_dir.join("jobs").exists());
+}
+
+/// Mark every file of the given models as downloaded (empty blobs + `.verified`
+/// markers): enough for the install check, which looks at the blob store only.
+fn fake_install(env: &TestEnv, ids: &[&str]) {
+    let descriptor: Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/mdl.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let blobs = env.home.join("models").join("blobs");
+    std::fs::create_dir_all(&blobs).unwrap();
+    for model in descriptor["models"].as_array().unwrap() {
+        if !ids.contains(&model["id"].as_str().unwrap()) {
+            continue;
+        }
+        for file in model["files"].as_array().unwrap() {
+            let sha = file["sha256"].as_str().unwrap();
+            std::fs::write(blobs.join(sha), b"").unwrap();
+            std::fs::write(blobs.join(format!("{sha}.verified")), b"").unwrap();
+        }
+    }
+}
+
+#[test]
+fn russian_book_uses_the_russian_model_and_stress_when_installed() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let dir = make_project(&env, "ru-book");
+    let d = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+
+    // Not installed: the base model reads it and says so; nothing is blocked.
+    let before = run_ok(
+        &env,
+        &["--json", "--project", &d, "narrate", "chapter", "1"],
+    );
+    assert_eq!(before["model"], "qwen3-tts-1.7b-base");
+    assert_eq!(before["stress"], Value::Bool(false));
+    let info = run_ok(&env, &["--json", "--project", &d, "project", "model"]);
+    assert_eq!(info["offer_download"], Value::Bool(true));
+    assert!(info["note"].as_str().unwrap().contains("model download"));
+    // "Don't ask again for this book" keeps the fallback but stops the offer.
+    let declined = run_ok(
+        &env,
+        &["--json", "--project", &d, "project", "model", "--no-ask"],
+    );
+    assert_eq!(declined["offer_download"], Value::Bool(false));
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "project", "model", "--ask"],
+    );
+
+    // Installed: automatic choice for Russian text, stress on.
+    fake_install(&env, &["qwen3-tts-1.7b-ru-stress", "ruaccent-turbo2"]);
+    let after = run_ok(
+        &env,
+        &["--json", "--project", &d, "narrate", "chapter", "1"],
+    );
+    assert_eq!(after["model"], "qwen3-tts-1.7b-ru-stress");
+    assert_eq!(after["stress"], Value::Bool(true));
+
+    // A word fix is applied before the automatic pass.
+    run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &d,
+            "stress",
+            "set",
+            "книги",
+            "кн+иги",
+        ],
+    );
+    let fixed = run_ok(
+        &env,
+        &["--json", "--project", &d, "narrate", "chapter", "1"],
+    );
+    assert_eq!(fixed["model"], "qwen3-tts-1.7b-ru-stress");
+
+    // The book can still choose the base model; English text stays on it.
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "project", "model", "base"],
+    );
+    let base = run_ok(
+        &env,
+        &["--json", "--project", &d, "narrate", "chapter", "2"],
+    );
+    assert_eq!(base["model"], "qwen3-tts-1.7b-base");
+    assert_eq!(base["stress"], Value::Bool(false));
+}
+
+#[test]
+fn pace_and_pauses_change_the_chapter_length() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let dir = make_project(&env, "pace");
+    let d = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    let seconds = |args: &[&str]| {
+        let mut full = vec!["--json", "--project", d.as_str()];
+        full.extend_from_slice(args);
+        run_ok(&env, &full)["seconds"].as_f64().unwrap()
+    };
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "advanced.chunk_chars", "40"],
+    );
+    let normal = seconds(&["narrate", "chapter", "1"]);
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "pause_sentence_ms", "1500"],
+    );
+    let long_pauses = seconds(&["narrate", "chapter", "1"]);
+    assert!(long_pauses > normal + 0.5, "{long_pauses} vs {normal}");
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "pause_sentence_ms", "300"],
+    );
+    run_ok(&env, &["--json", "settings", "set", "pace", "0.8"]);
+    let slow = seconds(&["narrate", "chapter", "1"]);
+    assert!(slow > normal * 1.15, "{slow} vs {normal}");
+    run_fail(&env, &["--json", "settings", "set", "pace", "3"], 1);
 }

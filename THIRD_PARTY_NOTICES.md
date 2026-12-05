@@ -41,6 +41,22 @@ into `licenses/rust-crates.md`.
 * Status: downloaded on first use
 * Note: Copyright Alibaba Cloud / Qwen team. Used unmodified. A suite mirror may be tried first.
 
+### Qwen3-TTS-12Hz-1.7B Russian stress model (shib79/qwen3-tts-12hz-1.7b-ru-stress-cf)
+
+* Purpose: Optional Russian narration model that follows stress marks. Downloaded on request through VOXPrint MDL (the app offers it for Russian books); never installed by default.
+* Licence: Apache-2.0
+* Project: <https://huggingface.co/shib79/qwen3-tts-12hz-1.7b-ru-stress-cf>
+* Status: downloaded on request
+* Note: A fine-tune of Qwen3-TTS-12Hz-1.7B-Base (Apache-2.0, Alibaba Cloud / Qwen team) by the model's author; the author's card also uses the id siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf. Used unmodified at commit 66338b83519a05e3d4f923e0f9b4cd2ce686f138; our own Hugging Face mirror is tried first. The author's card lists the training data: Russian LibriSpeech (CC-BY-4.0), phrases voiced with ESpeech-TTS-1 RL-V2 (Apache-2.0), and book texts from a dataset that declares no licence, and advises checking that before commercial use. Only the runtime files are used; the author's evaluation detector (trained with audio from a TTS under non-commercial terms) and scripts are not downloaded or shipped by this program.
+
+### RUAccent stress data (ruaccent/accentuator, turbo2)
+
+* Purpose: Optional data of the automatic Russian stress marker, downloaded together with the Russian model through VOXPrint MDL.
+* Licence: MIT
+* Project: <https://huggingface.co/ruaccent/accentuator>
+* Status: downloaded on request
+* Note: Copyright Den4ik (Den4ikAI). Used unmodified at commit b78ae5ea1e62beaf138bed1865cd8c3b0b5ca855; our own Hugging Face mirror is tried first.
+
 ### Huihui Gemma 4 12B abliterated Q4_K_M (GGUF)
 
 * Purpose: Optional on-demand text model for speaker marks and book structure, run by llama.cpp.
@@ -117,6 +133,14 @@ into `licenses/rust-crates.md`.
 * Licence: Apache-2.0
 * Project: <https://github.com/QwenLM/Qwen3-TTS>
 * Status: bundled with the worker
+
+### RUAccent 1.6.0 (with razdel)
+
+* Purpose: Automatic Russian stress marking for the Russian narration model; runs in the worker on the CPU.
+* Licence: MIT
+* Project: <https://github.com/Den4ikAI/ruaccent>
+* Status: bundled with the worker
+* Note: Copyright Den4ik (Den4ikAI). Pulls in razdel (MIT, Natasha project) for sentence and word splitting. Its data comes from the MDL store, not from the package or the Hugging Face cache.
 
 ### PyTorch (torch)
 

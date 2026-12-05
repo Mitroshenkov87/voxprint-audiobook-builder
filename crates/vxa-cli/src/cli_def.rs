@@ -58,6 +58,12 @@ pub enum Commands {
         #[command(subcommand)]
         command: VoiceCmd,
     },
+    /// Per-word Russian stress dictionary of the book (applied before the
+    /// automatic stress pass).
+    Stress {
+        #[command(subcommand)]
+        command: StressCmd,
+    },
     /// Narrate samples, chapters or the whole book.
     Narrate {
         #[command(subcommand)]
@@ -120,6 +126,31 @@ pub enum ProjectCmd {
     Open { dir: PathBuf },
     /// Show the current project.
     Show,
+    /// Show or set which model narrates the book (auto, base, ru, inherit).
+    Model {
+        /// New choice; omit to show the current one.
+        #[arg(value_parser = ["auto", "base", "ru", "inherit"])]
+        choice: Option<String>,
+        /// Stop offering the optional Russian model download for this book.
+        #[arg(long, conflicts_with = "ask")]
+        no_ask: bool,
+        /// Offer the Russian model download again for this book.
+        #[arg(long)]
+        ask: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum StressCmd {
+    /// List the stress overrides.
+    List,
+    /// Set the stress of a word: `stress set замок замОк` (also `зам+ок` or the
+    /// U+0301 mark after the vowel).
+    Set { word: String, stressed: String },
+    /// Remove an override.
+    Remove { word: String },
+    /// Show a text with stress marks as the Russian model will hear it.
+    Preview { text: String },
 }
 
 #[derive(Subcommand, Debug)]
@@ -211,6 +242,10 @@ pub enum NarrateCmd {
         out: PathBuf,
         #[arg(long)]
         preset: Option<String>,
+        /// Narration model: auto (default; the Russian one for Russian text
+        /// when installed), base or ru.
+        #[arg(long, value_parser = ["auto", "base", "ru"])]
+        model: Option<String>,
     },
     /// Narrate one chapter by number.
     Chapter { n: u32 },
@@ -326,6 +361,31 @@ impl Cli {
                 },
                 ProjectCmd::Open { dir } => Action::ProjectOpen { dir },
                 ProjectCmd::Show => Action::ProjectShow { dir: project },
+                ProjectCmd::Model {
+                    choice,
+                    no_ask,
+                    ask,
+                } => Action::ProjectModel {
+                    dir: project,
+                    choice,
+                    declined: if no_ask {
+                        Some(true)
+                    } else if ask {
+                        Some(false)
+                    } else {
+                        None
+                    },
+                },
+            },
+            Commands::Stress { command } => match command {
+                StressCmd::List => Action::StressList { dir: project },
+                StressCmd::Set { word, stressed } => Action::StressSet {
+                    dir: project,
+                    word,
+                    stressed,
+                },
+                StressCmd::Remove { word } => Action::StressRemove { dir: project, word },
+                StressCmd::Preview { text } => Action::StressPreview { dir: project, text },
             },
             Commands::Text { command } => match command {
                 TextCmd::Import { file } => Action::TextImport { dir: project, file },
@@ -375,11 +435,13 @@ impl Cli {
                     text,
                     out,
                     preset,
+                    model,
                 } => Action::NarrateSample {
                     voice,
                     text,
                     out,
                     preset,
+                    model,
                 },
                 NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
                 NarrateCmd::Book => Action::NarrateBook { dir: project },
