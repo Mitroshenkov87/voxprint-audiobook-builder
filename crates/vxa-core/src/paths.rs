@@ -19,14 +19,84 @@ fn home() -> PathBuf {
     dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// Suite home: `$VOXPRINT_HOME` or `~/.local/share/voxprint-ai-suite`.
-pub fn suite_home() -> PathBuf {
-    env_path("VOXPRINT_HOME").unwrap_or_else(|| home().join(".local/share/voxprint-ai-suite"))
+/// The platform data base: `%LOCALAPPDATA%` on Windows, else `$XDG_DATA_HOME`
+/// when absolute, else `~/.local/share` (as voxprint-common's `paths.py`).
+fn data_base() -> PathBuf {
+    if cfg!(windows) {
+        return env_path("LOCALAPPDATA").unwrap_or_else(|| home().join("AppData").join("Local"));
+    }
+    match env_path("XDG_DATA_HOME") {
+        Some(xdg) if xdg.is_absolute() => xdg,
+        _ => home().join(".local").join("share"),
+    }
 }
 
-/// Shared model store root.
+/// Suite home, shared by every VOXPrint app: `$VOXPRINT_HOME`, else
+/// `%LOCALAPPDATA%\VOXPrint AI Suite` (Windows) or
+/// `$XDG_DATA_HOME/voxprint-ai-suite` (`~/.local/share/voxprint-ai-suite`).
+pub fn suite_home() -> PathBuf {
+    env_path("VOXPRINT_HOME").unwrap_or_else(|| {
+        data_base().join(if cfg!(windows) {
+            "VOXPrint AI Suite"
+        } else {
+            "voxprint-ai-suite"
+        })
+    })
+}
+
+/// The suite's shared settings file, `<suite home>/state/suite.json`.
+pub fn suite_settings_file() -> PathBuf {
+    suite_home().join("state").join("suite.json")
+}
+
+/// The `models_dir` the user chose for the whole suite (`suite.json`), when
+/// it is an absolute path.
+pub fn suite_models_dir_setting() -> Option<PathBuf> {
+    let text = std::fs::read_to_string(suite_settings_file()).ok()?;
+    let value: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let raw = value.get("models_dir")?.as_str()?.trim().trim_matches('"');
+    let path = PathBuf::from(raw);
+    path.is_absolute().then_some(path)
+}
+
+/// Shared model store root, resolved as voxprint-common does:
+/// `$VOXPRINT_MODELS_DIR`, then `models_dir` in `suite.json`, then
+/// `<suite home>/models`.
 pub fn models_dir() -> PathBuf {
-    suite_home().join("models")
+    env_path("VOXPRINT_MODELS_DIR")
+        .filter(|path| path.is_absolute())
+        .or_else(suite_models_dir_setting)
+        .unwrap_or_else(|| suite_home().join("models"))
+}
+
+/// Where the models store root comes from: `env`, `suite.json` or `default`.
+pub fn models_dir_source() -> &'static str {
+    if env_path("VOXPRINT_MODELS_DIR").is_some_and(|path| path.is_absolute()) {
+        "env"
+    } else if suite_models_dir_setting().is_some() {
+        "suite.json"
+    } else {
+        "default"
+    }
+}
+
+/// Write `models_dir` into `suite.json`, keeping every other key. Files
+/// already downloaded stay where they are; every VOXPrint app reads the new
+/// root from then on.
+pub fn set_suite_models_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    let file = suite_settings_file();
+    let mut value: serde_json::Value = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| serde_json::from_str(text.trim_start_matches('\u{feff}')).ok())
+        .filter(serde_json::Value::is_object)
+        .unwrap_or_else(|| serde_json::json!({}));
+    value["models_dir"] = serde_json::Value::String(dir.to_string_lossy().into_owned());
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = file.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(&value)?)?;
+    std::fs::rename(&tmp, &file)
 }
 
 /// MDL blob store: `models/blobs` (files named `<sha256>`, plus `<sha256>.verified`).
@@ -34,7 +104,8 @@ pub fn blobs_dir() -> PathBuf {
     models_dir().join("blobs")
 }
 
-/// Config dir: `$VXA_CONFIG_DIR` or `~/.config/voxprint-audiobook`.
+/// Settings: `$VXA_CONFIG_DIR`, else the platform config dir
+/// (`%APPDATA%\voxprint-audiobook`, `~/.config/voxprint-audiobook`).
 pub fn config_dir() -> PathBuf {
     env_path("VXA_CONFIG_DIR").unwrap_or_else(|| {
         dirs::config_dir()
@@ -43,14 +114,53 @@ pub fn config_dir() -> PathBuf {
     })
 }
 
-/// Default projects root: `$VXA_PROJECTS_DIR` or `~/Documents/VOXPrint Projects/audiobook-builder`.
+/// Voices this app added (trained or imported): `<suite home>/voices/audiobook-builder`.
+pub fn user_voices_dir() -> PathBuf {
+    env_path("VXA_VOICES_DIR")
+        .unwrap_or_else(|| suite_home().join("voices").join("audiobook-builder"))
+}
+
+/// Throw-away files (voice previews, temp manifests):
+/// `$VXA_CACHE_DIR`, else `<suite home>/cache/audiobook-builder`.
+pub fn cache_dir() -> PathBuf {
+    env_path("VXA_CACHE_DIR")
+        .unwrap_or_else(|| suite_home().join("cache").join("audiobook-builder"))
+}
+
+/// Default projects root, never inside Documents: `$VXA_PROJECTS_DIR`, else
+/// the `projects_dir` setting, else `<suite home>/projects/audiobook-builder`.
 pub fn projects_root() -> PathBuf {
     env_path("VXA_PROJECTS_DIR").unwrap_or_else(|| {
-        home()
-            .join("Documents")
-            .join("VOXPrint Projects")
-            .join("audiobook-builder")
+        let chosen = crate::settings::Settings::load().projects_dir;
+        let chosen = chosen.trim();
+        if chosen.is_empty() {
+            suite_home().join("projects").join("audiobook-builder")
+        } else {
+            PathBuf::from(chosen)
+        }
     })
+}
+
+/// The folder the running program is installed in (the executable's folder).
+pub fn install_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(PathBuf::from))
+}
+
+/// Bytes used under `dir` (files only; symlinks not followed). Missing → 0.
+pub fn dir_size(dir: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .filter_map(|entry| entry.ok())
+        .map(|entry| match entry.file_type() {
+            Ok(kind) if kind.is_dir() => dir_size(&entry.path()),
+            Ok(kind) if kind.is_file() => entry.metadata().map(|m| m.len()).unwrap_or(0),
+            _ => 0,
+        })
+        .sum()
 }
 
 /// Bundled app data dir: `$VXA_APP_DIR`, else `<exe dir>/../share/voxprint-audiobook`,

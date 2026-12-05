@@ -92,6 +92,9 @@ impl TestEnv {
             .env("VXA_WORKER_DIR", worker_dir())
             .env("VXA_PYTHON", worker_python())
             .env_remove("VXA_MDL")
+            .env_remove("VOXPRINT_MODELS_DIR")
+            .env_remove("VXA_CACHE_DIR")
+            .env_remove("VXA_VOICES_DIR")
             .env_remove("VXA_MDL_JSON")
             .env_remove("VXA_APP_DIR")
             .env_remove("VXA_DEVICE");
@@ -606,7 +609,7 @@ fn actions_cover_every_subcommand() {
         cli_paths, registry_paths,
         "REGISTRY and clap subcommands diverge"
     );
-    assert_eq!(registry_paths.len(), 27);
+    assert_eq!(registry_paths.len(), 32);
 }
 
 // ---------- worker-dependent tests (mock engine) ----------
@@ -660,12 +663,12 @@ fn narrate_chapter_book_and_export() {
     assert!(ch1_seconds > 0.0, "chapter 1 wav has no audio");
     assert!(ch1["chunks"].as_u64().unwrap() >= 1);
 
-    // Resume: a second run reuses the cached chunks.
-    let again = run_ok(
-        &env,
-        &["--json", "--project", &dir_str, "narrate", "chapter", "1"],
-    );
-    assert_eq!(again["cached"], again["chunks"]);
+    // Temp hygiene: a finished chapter leaves no chunk files behind, neither
+    // in the project nor in the app's job cache.
+    assert!(!dir.join("audio").join("chunks").exists());
+    let jobs = env.home.join("cache").join("audiobook-builder").join("jobs");
+    let leftover = std::fs::read_dir(&jobs).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(leftover, 0, "chunk cache of a finished chapter was kept");
 
     // narrate book -> every chapter has audio.
     let book = run_ok(&env, &["--json", "--project", &dir_str, "narrate", "book"]);
@@ -811,4 +814,83 @@ fn relative_project_and_output_paths_reach_the_worker() {
     ]);
     assert_eq!(sample["ok"], true);
     assert!(cwd.join("s.wav").is_file());
+}
+
+/// A minimal voice package zip with the files the engine reads.
+fn write_voice_package(path: &std::path::Path, name: &str) {
+    use std::io::Write as _;
+    let file = std::fs::File::create(path).unwrap();
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default();
+    for member in [
+        "adapter_model.safetensors",
+        "adapter_config.json",
+        "ref_sample.wav",
+        "training_meta.json",
+        "speaker_centroid.safetensors",
+    ] {
+        zip.start_file(format!("v/{member}"), options).unwrap();
+        zip.write_all(b"x").unwrap();
+    }
+    zip.start_file("v/voice.json", options).unwrap();
+    let meta = serde_json::json!({"name": name, "gender": "female", "license": "CC0-1.0", "language": "ru"});
+    zip.write_all(meta.to_string().as_bytes()).unwrap();
+    zip.finish().unwrap();
+}
+
+#[test]
+fn voice_import_and_remove_round_trip() {
+    let env = TestEnv::new();
+    let package = env.projects.join("ada.zip");
+    std::fs::create_dir_all(&env.projects).unwrap();
+    write_voice_package(&package, "Ada");
+    let package_str = package.to_string_lossy().into_owned();
+
+    let added = run_ok(&env, &["--json", "voice", "import", &package_str]);
+    assert_eq!(added["id"], "ada");
+    assert_eq!(added["license"], "CC0-1.0");
+    let stored = PathBuf::from(added["package"].as_str().unwrap());
+    assert!(stored.is_file());
+    assert!(stored.starts_with(&env.home), "imported package lives in the suite data folder");
+    assert!(package.is_file(), "the user's own file is copied, not moved");
+
+    let listed = run_ok(&env, &["--json", "voice", "list"]);
+    assert!(listed["voices"].as_array().unwrap().iter().any(|v| v["id"] == "ada"));
+
+    // Same name again is refused.
+    run_fail(&env, &["--json", "voice", "import", &package_str], 1);
+
+    let removed = run_ok(&env, &["--json", "voice", "remove", "ada"]);
+    assert_eq!(removed["kind"], "added");
+    assert!(!stored.exists());
+    let listed = run_ok(&env, &["--json", "voice", "list"]);
+    assert!(!listed["voices"].as_array().unwrap().iter().any(|v| v["id"] == "ada"));
+}
+
+#[test]
+fn voice_import_refuses_a_non_package() {
+    let env = TestEnv::new();
+    std::fs::create_dir_all(&env.projects).unwrap();
+    let wav = env.projects.join("ref.wav");
+    std::fs::write(&wav, b"RIFF").unwrap();
+    run_fail(&env, &["--json", "voice", "import", &wav.to_string_lossy()], 1);
+}
+
+#[test]
+fn storage_show_lists_locations_outside_documents_and_clear_cache_empties_it() {
+    let env = TestEnv::new();
+    let shown = run_ok(&env, &["--json", "storage", "show"]);
+    let rows = shown["locations"].as_array().unwrap();
+    for key in ["models", "voices", "projects", "cache", "settings"] {
+        let row = rows.iter().find(|r| r["key"] == key).unwrap_or_else(|| panic!("no {key}"));
+        let path = row["path"].as_str().unwrap();
+        assert!(!path.contains("Documents"), "{key} must not default into Documents: {path}");
+    }
+    let cache = rows.iter().find(|r| r["key"] == "cache").unwrap();
+    let cache_dir = PathBuf::from(cache["path"].as_str().unwrap());
+    std::fs::create_dir_all(cache_dir.join("jobs/narrate-x-ch001")).unwrap();
+    std::fs::write(cache_dir.join("jobs/narrate-x-ch001/a.wav"), [0u8; 64]).unwrap();
+    let cleared = run_ok(&env, &["--json", "storage", "clear-cache"]);
+    assert!(cleared["freed"].as_u64().unwrap() >= 64);
+    assert!(!cache_dir.join("jobs").exists());
 }

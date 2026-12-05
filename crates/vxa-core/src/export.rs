@@ -77,7 +77,8 @@ pub fn export(
                 "ffmpeg not found on PATH; it is required for {format} export — install ffmpeg or use --format wav"
             ))
         })?;
-        let tmp_wav = std::env::temp_dir().join(format!("vxa-export-{}.wav", std::process::id()));
+        std::fs::create_dir_all(crate::jobs::worker_tmp())?;
+        let tmp_wav = crate::jobs::worker_tmp().join(format!("vxa-export-{}.wav", std::process::id()));
         let cleanup = |p: &Path| {
             let _ = std::fs::remove_file(p);
         };
@@ -98,7 +99,7 @@ pub fn export(
                 .status(),
             "m4b" => {
                 let meta =
-                    std::env::temp_dir().join(format!("vxa-export-{}.ffmeta", std::process::id()));
+                    crate::jobs::worker_tmp().join(format!("vxa-export-{}.ffmeta", std::process::id()));
                 std::fs::write(&meta, ffmetadata(&titles, &wavs)?)?;
                 let status = Command::new(&ffmpeg)
                     .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
