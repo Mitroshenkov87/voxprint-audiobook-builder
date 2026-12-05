@@ -1,0 +1,303 @@
+{
+  "program": {
+    "name": "VOXPrint AI Audiobook Builder",
+    "copyright": "Copyright 2026 Aleksandr Mitroshenkov",
+    "license": "Apache-2.0",
+    "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "source": "https://github.com/Mitroshenkov87/voxprint-audiobook-builder"
+  },
+  "disclaimer": "Third-party software, models and voices have their own licences. Those terms are not all Apache-2.0; please read them. This program is an independent project and is not affiliated with other products or services with similar names.",
+  "components": [
+    {
+      "id": "craft-libs",
+      "name": "storytold/craft-libs (craft-ui, craft-theme, craft-behavior)",
+      "group": "ui",
+      "purpose": "Desktop UI toolkit this window is built on.",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/storytold/craft-libs",
+      "note": "Used at git revision a9797dd9d04e35352e98b61bd9e4d99504cffdd3.",
+      "used": "bundled"
+    },
+    {
+      "id": "egui",
+      "name": "egui / eframe (storytold fork of emilk/egui)",
+      "group": "ui",
+      "purpose": "Immediate-mode GUI that craft-ui sits on. Default fonts ship with epaint_default_fonts.",
+      "license": "(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0",
+      "url": "https://github.com/storytold/egui",
+      "note": "Font files are under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0 (licenses/OFL-1.1.txt, licenses/Ubuntu-font-1.0.txt).",
+      "used": "bundled"
+    },
+    {
+      "id": "qwen3-tts",
+      "name": "Qwen3-TTS-12Hz-1.7B-Base",
+      "group": "models",
+      "purpose": "Base text-to-speech model that ready and trained voices adapt. Downloaded through VOXPrint MDL, not part of the installer.",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "note": "Copyright Alibaba Cloud / Qwen team. Used unmodified. A suite mirror may be tried first.",
+      "used": "downloaded"
+    },
+    {
+      "id": "gemma-huihui",
+      "name": "Huihui Gemma 4 12B abliterated Q4_K_M (GGUF)",
+      "group": "models",
+      "purpose": "Optional on-demand text model for speaker marks and book structure, run by llama.cpp.",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/mradermacher/Huihui-gemma-4-12B-it-abliterated-GGUF",
+      "note": "Base model: Gemma 4 12B Instruct by Google DeepMind (https://huggingface.co/google/gemma-4-12B-it, also Apache-2.0; see https://ai.google.dev/gemma/docs/gemma_4_license). Abliteration: huihui-ai/Huihui-gemma-4-12B-it-abliterated. GGUF quantization: mradermacher, revision a1aefdaefe83e63588bab0d7850d968955e58b75. Used unmodified. This is not the official Unsloth GGUF of the stock instruct model.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "llama.cpp",
+      "name": "llama.cpp (build b11476, CUDA / Vulkan / CPU)",
+      "group": "runtimes",
+      "purpose": "Runs the optional GGUF text model. The matching runtime tarball is downloaded through MDL and unpacked into the app cache.",
+      "license": "MIT",
+      "url": "https://github.com/ggml-org/llama.cpp",
+      "note": "Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-levi",
+      "name": "Levi",
+      "group": "voices",
+      "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: Виталий (LibriVox).",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-natan",
+      "name": "Natan",
+      "group": "voices",
+      "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: Victor Seremet (LibriVox).",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-miriam",
+      "name": "Miriam",
+      "group": "voices",
+      "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: Maya S (LibriVox).",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-noa",
+      "name": "Noa",
+      "group": "voices",
+      "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: Hanna Ponomarenko (LibriVox).",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-shimon",
+      "name": "Shimon",
+      "group": "voices",
+      "purpose": "Russian male voice in the catalog (not marked ready).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: Create (LibriVox). Listed in app/voices.json; not a ready voice yet.",
+      "used": "catalog"
+    },
+    {
+      "id": "voice-rivka",
+      "name": "Rivka",
+      "group": "voices",
+      "purpose": "Russian female voice in the catalog (not marked ready).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: Irina Grinberg (LibriVox). Listed in app/voices.json; not a ready voice yet.",
+      "used": "catalog"
+    },
+    {
+      "id": "qwen-tts-hf",
+      "name": "qwen-tts (qwen-tts-hf 0.1.1.post1)",
+      "group": "python",
+      "purpose": "Qwen3-TTS model code used by the Python worker.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/QwenLM/Qwen3-TTS",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "torch",
+      "name": "PyTorch (torch)",
+      "group": "python",
+      "purpose": "Neural-network engine for narration and training.",
+      "license": "BSD-3-Clause",
+      "url": "https://pytorch.org",
+      "note": "PyTorch also bundles further third-party notices; see licenses/pytorch.txt.",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "torchaudio",
+      "name": "torchaudio",
+      "group": "python",
+      "purpose": "Audio helpers for PyTorch.",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/pytorch/audio",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "transformers",
+      "name": "Transformers",
+      "group": "python",
+      "purpose": "Loads and runs the TTS model.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/transformers",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "peft",
+      "name": "PEFT",
+      "group": "python",
+      "purpose": "LoRA voice adapters: load, train and save.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/peft",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "accelerate",
+      "name": "Accelerate",
+      "group": "python",
+      "purpose": "Device and memory management for training and inference.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/accelerate",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "safetensors",
+      "name": "safetensors",
+      "group": "python",
+      "purpose": "Safe model weight files.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/safetensors",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "einops",
+      "name": "einops",
+      "group": "python",
+      "purpose": "Tensor rearranging used by the TTS stack.",
+      "license": "MIT",
+      "url": "https://github.com/arogozhnikov/einops",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "onnxruntime",
+      "name": "ONNX Runtime",
+      "group": "python",
+      "purpose": "ONNX inference used by the Qwen3 extra.",
+      "license": "MIT",
+      "url": "https://github.com/microsoft/onnxruntime",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "numpy",
+      "name": "NumPy",
+      "group": "python",
+      "purpose": "Numerical arrays in the worker.",
+      "license": "BSD-3-Clause",
+      "url": "https://numpy.org",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "soundfile",
+      "name": "python-soundfile",
+      "group": "python",
+      "purpose": "Reading and writing WAV files.",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/bastibe/python-soundfile",
+      "note": "The wheel ships libsndfile, which is LGPL-2.1 (licenses/LGPL-2.1.txt).",
+      "used": "bundled-with-worker",
+      "flag": "copyleft"
+    },
+    {
+      "id": "libsndfile",
+      "name": "libsndfile (in the soundfile wheel)",
+      "group": "python",
+      "purpose": "C library used by python-soundfile for WAV I/O. Shipped as a shared library in the wheel.",
+      "license": "LGPL-2.1",
+      "url": "https://github.com/libsndfile/libsndfile",
+      "note": "Weak copyleft. The program links to the bundled shared library and does not modify it. Licence text: licenses/LGPL-2.1.txt.",
+      "used": "bundled-with-worker",
+      "flag": "copyleft"
+    },
+    {
+      "id": "librosa",
+      "name": "librosa",
+      "group": "python",
+      "purpose": "Audio resampling during voice training (librosa.resample).",
+      "license": "ISC",
+      "url": "https://librosa.org",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "soxr",
+      "name": "soxr / libsoxr (python-soxr)",
+      "group": "python",
+      "purpose": "Resampler used by librosa.resample on the training path. The wheel includes libsoxr.",
+      "license": "LGPL-2.1-or-later",
+      "url": "https://github.com/dofuuz/python-soxr",
+      "note": "Weak copyleft. The program uses the wheel as shipped and does not modify it. Licence text: licenses/LGPL-2.1.txt.",
+      "used": "bundled-with-worker",
+      "flag": "copyleft"
+    },
+    {
+      "id": "huggingface_hub",
+      "name": "huggingface_hub",
+      "group": "python",
+      "purpose": "Hub client pulled in by Transformers and related packages.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/huggingface_hub",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "tokenizers",
+      "name": "tokenizers",
+      "group": "python",
+      "purpose": "Tokenizers used by Transformers.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/tokenizers",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "voxprint-common",
+      "name": "voxprint-common",
+      "group": "python",
+      "purpose": "Shared VOXPrint MDL client used by the worker (optional mdl extra).",
+      "license": "Apache-2.0",
+      "url": "https://github.com/Mitroshenkov87/voxprint-common",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "pysox",
+      "name": "sox (pysox)",
+      "group": "python",
+      "purpose": "Declared in the worker's optional qwen3 extra. The Audiobook worker and qwen-tts do not import it.",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/rabitt/pysox",
+      "note": "This is a Python wrapper. The SoX C program, if present on the system, is GPL and is not shipped with this app.",
+      "used": "declared-not-imported"
+    },
+    {
+      "id": "option-ext",
+      "name": "option-ext (Rust crate)",
+      "group": "rust",
+      "purpose": "Small Option helpers pulled in transitively (listed because it is MPL-2.0).",
+      "license": "MPL-2.0",
+      "url": "https://github.com/soc/option-ext",
+      "note": "Weak copyleft. Used unmodified as a Rust crate; source remains in the Cargo cache / crates.io. See licenses/MPL-2.0.txt and the crate appendix.",
+      "used": "bundled",
+      "flag": "copyleft"
+    }
+  ]
+}

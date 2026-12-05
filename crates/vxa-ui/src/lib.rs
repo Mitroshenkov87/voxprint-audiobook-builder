@@ -11,6 +11,7 @@ pub mod dispatch;
 pub mod files;
 pub mod i18n;
 pub mod kit;
+pub mod licences;
 pub mod pages;
 pub mod picker;
 pub mod prefs;
