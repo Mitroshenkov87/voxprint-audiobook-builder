@@ -169,7 +169,10 @@ pub struct ImportOptions {
 /// folder) holding exactly one `.zip`.
 pub fn resolve_package(path: &std::path::Path) -> Result<std::path::PathBuf> {
     if path.is_file() {
-        if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+        {
             return Ok(path.to_path_buf());
         }
         return Err(VxaError::usage(format!(
@@ -181,7 +184,10 @@ pub fn resolve_package(path: &std::path::Path) -> Result<std::path::PathBuf> {
         let zips: Vec<std::path::PathBuf> = std::fs::read_dir(path)?
             .filter_map(|entry| entry.ok())
             .map(|entry| entry.path())
-            .filter(|p| p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")))
+            .filter(|p| {
+                p.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+            })
             .collect();
         return match zips.as_slice() {
             [one] => Ok(one.clone()),
@@ -202,8 +208,9 @@ pub fn resolve_package(path: &std::path::Path) -> Result<std::path::PathBuf> {
 /// Check a package and read its `voice.json`.
 pub fn inspect_package(zip_path: &std::path::Path) -> Result<serde_json::Value> {
     let file = std::fs::File::open(zip_path)?;
-    let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| VxaError::usage(format!("{} is not a readable zip: {e}", zip_path.display())))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| {
+        VxaError::usage(format!("{} is not a readable zip: {e}", zip_path.display()))
+    })?;
     let names: Vec<String> = archive
         .file_names()
         .filter_map(|name| name.ok().map(|name| name.into_owned()))
@@ -258,7 +265,9 @@ pub fn import_package(path: &std::path::Path, options: &ImportOptions) -> Result
         .ok_or_else(|| VxaError::usage("the voice needs a name (--name)"))?;
     let id = crate::training::voice_id(&name);
     if id.is_empty() {
-        return Err(VxaError::usage(format!("cannot make a voice id from {name:?}")));
+        return Err(VxaError::usage(format!(
+            "cannot make a voice id from {name:?}"
+        )));
     }
     if catalog()?.iter().any(|voice| voice.id == id) {
         return Err(VxaError::usage(format!(

@@ -666,7 +666,11 @@ fn narrate_chapter_book_and_export() {
     // Temp hygiene: a finished chapter leaves no chunk files behind, neither
     // in the project nor in the app's job cache.
     assert!(!dir.join("audio").join("chunks").exists());
-    let jobs = env.home.join("cache").join("audiobook-builder").join("jobs");
+    let jobs = env
+        .home
+        .join("cache")
+        .join("audiobook-builder")
+        .join("jobs");
     let leftover = std::fs::read_dir(&jobs).map(|d| d.count()).unwrap_or(0);
     assert_eq!(leftover, 0, "chunk cache of a finished chapter was kept");
 
@@ -851,11 +855,23 @@ fn voice_import_and_remove_round_trip() {
     assert_eq!(added["license"], "CC0-1.0");
     let stored = PathBuf::from(added["package"].as_str().unwrap());
     assert!(stored.is_file());
-    assert!(stored.starts_with(&env.home), "imported package lives in the suite data folder");
-    assert!(package.is_file(), "the user's own file is copied, not moved");
+    assert!(
+        stored.starts_with(&env.home),
+        "imported package lives in the suite data folder"
+    );
+    assert!(
+        package.is_file(),
+        "the user's own file is copied, not moved"
+    );
 
     let listed = run_ok(&env, &["--json", "voice", "list"]);
-    assert!(listed["voices"].as_array().unwrap().iter().any(|v| v["id"] == "ada"));
+    assert!(
+        listed["voices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == "ada")
+    );
 
     // Same name again is refused.
     run_fail(&env, &["--json", "voice", "import", &package_str], 1);
@@ -864,7 +880,13 @@ fn voice_import_and_remove_round_trip() {
     assert_eq!(removed["kind"], "added");
     assert!(!stored.exists());
     let listed = run_ok(&env, &["--json", "voice", "list"]);
-    assert!(!listed["voices"].as_array().unwrap().iter().any(|v| v["id"] == "ada"));
+    assert!(
+        !listed["voices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == "ada")
+    );
 }
 
 #[test]
@@ -873,7 +895,11 @@ fn voice_import_refuses_a_non_package() {
     std::fs::create_dir_all(&env.projects).unwrap();
     let wav = env.projects.join("ref.wav");
     std::fs::write(&wav, b"RIFF").unwrap();
-    run_fail(&env, &["--json", "voice", "import", &wav.to_string_lossy()], 1);
+    run_fail(
+        &env,
+        &["--json", "voice", "import", &wav.to_string_lossy()],
+        1,
+    );
 }
 
 #[test]
@@ -882,9 +908,15 @@ fn storage_show_lists_locations_outside_documents_and_clear_cache_empties_it() {
     let shown = run_ok(&env, &["--json", "storage", "show"]);
     let rows = shown["locations"].as_array().unwrap();
     for key in ["models", "voices", "projects", "cache", "settings"] {
-        let row = rows.iter().find(|r| r["key"] == key).unwrap_or_else(|| panic!("no {key}"));
+        let row = rows
+            .iter()
+            .find(|r| r["key"] == key)
+            .unwrap_or_else(|| panic!("no {key}"));
         let path = row["path"].as_str().unwrap();
-        assert!(!path.contains("Documents"), "{key} must not default into Documents: {path}");
+        assert!(
+            !path.contains("Documents"),
+            "{key} must not default into Documents: {path}"
+        );
     }
     let cache = rows.iter().find(|r| r["key"] == "cache").unwrap();
     let cache_dir = PathBuf::from(cache["path"].as_str().unwrap());

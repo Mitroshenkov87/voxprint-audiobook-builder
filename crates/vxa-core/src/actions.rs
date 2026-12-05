@@ -1028,7 +1028,10 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             let rows = storage_rows();
             let mut data = Map::new();
             data.insert("locations".to_string(), json!(rows));
-            Ok(Outcome::ok(format!("{} storage locations", rows.len()), data))
+            Ok(Outcome::ok(
+                format!("{} storage locations", rows.len()),
+                data,
+            ))
         }
         Action::StorageClearCache => {
             let dir = paths::cache_dir();
@@ -1040,7 +1043,10 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             let mut data = Map::new();
             data.insert("dir".to_string(), json!(dir));
             data.insert("freed".to_string(), json!(freed));
-            Ok(Outcome::ok(format!("cleared the cache ({freed} bytes)"), data))
+            Ok(Outcome::ok(
+                format!("cleared the cache ({freed} bytes)"),
+                data,
+            ))
         }
         Action::StorageSetModelsDir { dir } => {
             if !dir.is_absolute() {
@@ -1085,31 +1091,67 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
 /// The storage locations `storage show` reports, in the order a user reads them.
 fn storage_rows() -> Vec<Value> {
     let mut rows = Vec::new();
-    let mut push = |key: &str, path: Option<PathBuf>, measure: bool, changeable: bool, note: &str| {
-        let Some(path) = path else { return };
-        let size = if measure { paths::dir_size(&path) } else { 0 };
-        rows.push(json!({
-            "key": key,
-            "path": path,
-            "exists": path.exists(),
-            "size": size,
-            "changeable": changeable,
-            "note": note,
-        }));
-    };
-    push("install", paths::install_dir(), false, false, "program files");
-    push("models", Some(paths::models_dir()), true, paths::models_dir_source() != "env", paths::models_dir_source());
-    push("voices", Some(paths::user_voices_dir()), true, false, "trained and imported voices");
-    push("projects", Some(paths::projects_root()), true, true, "default folder for new projects");
+    let mut push =
+        |key: &str, path: Option<PathBuf>, measure: bool, changeable: bool, note: &str| {
+            let Some(path) = path else { return };
+            let size = if measure { paths::dir_size(&path) } else { 0 };
+            rows.push(json!({
+                "key": key,
+                "path": path,
+                "exists": path.exists(),
+                "size": size,
+                "changeable": changeable,
+                "note": note,
+                "free": paths::free_space(&path),
+            }));
+        };
+    push(
+        "install",
+        paths::install_dir(),
+        false,
+        false,
+        "program files",
+    );
+    push(
+        "models",
+        Some(paths::models_dir()),
+        true,
+        paths::models_dir_source() != "env",
+        paths::models_dir_source(),
+    );
+    push(
+        "voices",
+        Some(paths::user_voices_dir()),
+        true,
+        false,
+        "trained and imported voices",
+    );
+    push(
+        "projects",
+        Some(paths::projects_root()),
+        true,
+        true,
+        "default folder for new projects",
+    );
     let resumable = crate::jobs::pending().len();
     push(
         "cache",
         Some(paths::cache_dir()),
         true,
         false,
-        if resumable > 0 { "resumable" } else { "safe to clear" },
+        if resumable > 0 {
+            "resumable"
+        } else {
+            "safe to clear"
+        },
     );
-    push("settings", Some(paths::config_dir()), false, false, "settings.json, ui.json");
+    push(
+        "settings",
+        Some(paths::config_dir()),
+        false,
+        false,
+        "settings.json, ui.json",
+    );
     rows
 }
 

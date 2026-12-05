@@ -8,7 +8,11 @@
 
 pub mod app;
 pub mod dispatch;
-pub mod panels;
+pub mod i18n;
+pub mod kit;
+pub mod pages;
+pub mod prefs;
+pub mod reveal;
 pub mod script;
 
 pub use app::{App, AppArgs};

@@ -3,7 +3,7 @@
 Status: rewrite of the PySide6 app. The Rust app owns UI, projects, text, chapters, audio assembly, export and the CLI.
 Models run in a separate Python worker process. Models are fetched and removed only through VOXPrint MDL
 (`voxprint-mdl`, voxprint-common v0.8.0 = ab7f1a04095cd998a590963649be69e4ee11a246) and live in the shared store
-`~/.local/share/voxprint-ai-suite/models` (`VOXPRINT_HOME` overrides the suite home). English-only UI. Linux first.
+`~/.local/share/voxprint-ai-suite/models` (`VOXPRINT_HOME` overrides the suite home). UI in Russian (default) or English. Linux first.
 
 ## Layout
 - `Cargo.toml` - cargo workspace (edition 2024, resolver 3).
@@ -69,3 +69,22 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
 `training config` writes `training.json` in the project (dataset folder, base model, rank, alpha, lr, epochs, batch,
 grad accumulation, adapter scale). `training start --dry-run` validates it and prints the plan (clips, minutes,
 steps, needed models, VRAM estimate). A real run is not started by this build (owner decision).
+
+## Window (Fluent-style redesign, 2026-12)
+- Navigation pane (Book, Voices, Training, Models; Settings at the bottom; icons only when compact or narrow), menu
+  bar (File, View, Help), status bar with the running job and Cancel. Cards on a light grey page; "Fluent blue" theme
+  in `crates/vxa-ui/assets/fluent-theme.json` (accent #005FB8 light, #60CDFF dark), System/Light/Dark in Settings.
+  All widgets are craft-ui; no platform-only UI code.
+- Interface text goes through `vxa_ui::i18n::t` (English key, Russian table in `i18n_ru.rs`); a test fails on an
+  untranslated literal. Window preferences (theme, language, compact nav) live in `<config>/ui.json`.
+- Every model, voice, project, finished chapter and trained voice has "Show in folder" (`vxa_ui::reveal`).
+
+## Where files go
+- Models: the shared suite store (`<suite>/models`, or `models_dir` from `<suite>/state/suite.json`, or
+  `VOXPRINT_MODELS_DIR`). On Windows `<suite>` is `%LOCALAPPDATA%\VOXPrint AI Suite`; on Linux XDG data.
+- Added voices: `<suite>/voices/audiobook-builder`; cache and job temp: `<suite>/cache/audiobook-builder`; settings:
+  `%APPDATA%\voxprint-audiobook` or `~/.config/voxprint-audiobook`. New projects: `<suite>/projects/audiobook-builder`
+  unless `projects_dir` is set. Nothing goes to Documents unless the user picks it.
+- Job temp (`vxa_core::jobs`): narration chunks and export/worker temp files live in the cache, never in the project.
+  A finished job deletes its temp files and keeps only results; a failed or stopped job keeps them to resume, and
+  job folders older than 7 days are purged when the window starts. `storage show|clear-cache|set-models-dir` manage it.

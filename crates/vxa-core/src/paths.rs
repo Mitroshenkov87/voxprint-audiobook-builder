@@ -53,7 +53,8 @@ pub fn suite_settings_file() -> PathBuf {
 /// it is an absolute path.
 pub fn suite_models_dir_setting() -> Option<PathBuf> {
     let text = std::fs::read_to_string(suite_settings_file()).ok()?;
-    let value: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let value: serde_json::Value =
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
     let raw = value.get("models_dir")?.as_str()?.trim().trim_matches('"');
     let path = PathBuf::from(raw);
     path.is_absolute().then_some(path)
@@ -146,6 +147,18 @@ pub fn install_dir() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from))
+}
+
+/// Free bytes on the volume holding `path` (its nearest existing ancestor).
+pub fn free_space(path: &std::path::Path) -> Option<u64> {
+    let mut probe = Some(path);
+    while let Some(dir) = probe {
+        if dir.exists() {
+            return fs4::available_space(dir).ok();
+        }
+        probe = dir.parent();
+    }
+    None
 }
 
 /// Bytes used under `dir` (files only; symlinks not followed). Missing → 0.
