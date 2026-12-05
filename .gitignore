@@ -1,21 +1,8 @@
+target/
 __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
-venv/
-dist/
-build/
-*.spec
-models/
-output/
-dataset/
-*.safetensors
+worker/.venv/
 *.wav
-!assets/**/*.wav
-
-# audit (tools/audit.py)
-audit-report.txt
-.coverage
-
-# mkdocs output
-site/
+!samples/**

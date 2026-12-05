@@ -1,3 +1,0 @@
-# `core.slicer`
-
-::: core.slicer

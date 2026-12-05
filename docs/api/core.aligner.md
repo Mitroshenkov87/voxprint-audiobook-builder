@@ -1,3 +1,0 @@
-# `core.aligner`
-
-::: core.aligner

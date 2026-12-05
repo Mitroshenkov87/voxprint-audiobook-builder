@@ -1,3 +1,0 @@
-# `core.events`
-
-::: core.events

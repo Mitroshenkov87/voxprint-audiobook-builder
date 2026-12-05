@@ -1,3 +1,0 @@
-# `core.types`
-
-::: core.types

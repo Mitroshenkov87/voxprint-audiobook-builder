@@ -1,3 +1,0 @@
-# `core.mos`
-
-::: core.mos

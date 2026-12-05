@@ -1,3 +1,0 @@
-# `core.narration`
-
-::: core.narration

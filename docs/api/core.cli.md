@@ -1,3 +1,0 @@
-# `core.cli`
-
-::: core.cli

@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "voxprint-audiobook-worker"
+version = "0.1.0"
+description = "Model worker for VOXPrint Audiobook Builder (JSON-lines worker protocol v1)"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy",
+    "soundfile",
+]
+
+[project.optional-dependencies]
+qwen3 = [
+    "torch",
+    "torchaudio",
+    "transformers>=5.16.1,<5.17",
+    "peft>=0.17",
+    "accelerate",
+    "safetensors",
+    "einops",
+    "onnxruntime",
+    "librosa",
+    "sox",
+]
+mdl = [
+    "voxprint-common @ git+https://github.com/Mitroshenkov87/voxprint-common@ab7f1a04095cd998a590963649be69e4ee11a246",
+]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["voxprint_audiobook_worker"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP"]
+
+[tool.pytest]
+testpaths = ["tests"]

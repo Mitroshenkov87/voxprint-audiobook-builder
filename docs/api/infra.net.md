@@ -1,3 +1,0 @@
-# `infra.net`
-
-::: infra.net

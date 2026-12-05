@@ -1,0 +1,365 @@
+//! clap command definitions for `voxprint-audiobook`.
+//!
+//! Every leaf subcommand maps to exactly one `vxa_core::actions::Action`.
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+use vxa_core::actions::Action;
+
+/// VOXPrint Audiobook Builder.
+#[derive(Parser, Debug)]
+#[command(
+    name = "voxprint-audiobook",
+    version,
+    about = "Turn books into audiobooks",
+    disable_help_subcommand = true
+)]
+pub struct Cli {
+    /// Emit progress JSON lines and one final result JSON line on stdout.
+    #[arg(long, global = true)]
+    pub json: bool,
+
+    /// Engine override: mock, qwen3 or auto.
+    #[arg(long, global = true, value_parser = ["mock", "qwen3", "auto"])]
+    pub engine: Option<String>,
+
+    /// Device override passed to the worker.
+    #[arg(long, global = true)]
+    pub device: Option<String>,
+
+    /// Project directory for project-scoped commands.
+    #[arg(long, global = true, default_value = ".")]
+    pub project: PathBuf,
+
+    #[command(subcommand)]
+    pub command: Commands,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum Commands {
+    /// Manage projects.
+    Project {
+        #[command(subcommand)]
+        command: ProjectCmd,
+    },
+    /// Import source text.
+    Text {
+        #[command(subcommand)]
+        command: TextCmd,
+    },
+    /// Split and list chapters.
+    Chapters {
+        #[command(subcommand)]
+        command: ChaptersCmd,
+    },
+    /// Browse and pick voices.
+    Voice {
+        #[command(subcommand)]
+        command: VoiceCmd,
+    },
+    /// Narrate samples, chapters or the whole book.
+    Narrate {
+        #[command(subcommand)]
+        command: NarrateCmd,
+    },
+    /// Export the audiobook.
+    Export {
+        /// Output format.
+        #[arg(long, value_parser = ["wav", "flac", "mp3", "m4b"])]
+        format: String,
+        /// Output file.
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Manage models.
+    Model {
+        #[command(subcommand)]
+        command: ModelCmd,
+    },
+    /// Read and change settings.
+    Settings {
+        #[command(subcommand)]
+        command: SettingsCmd,
+    },
+    /// Quality presets.
+    Preset {
+        #[command(subcommand)]
+        command: PresetCmd,
+    },
+    /// Voice training (dry-run only).
+    Training {
+        #[command(subcommand)]
+        command: TrainingCmd,
+    },
+    /// Model worker.
+    Worker {
+        #[command(subcommand)]
+        command: WorkerCmd,
+    },
+    /// Print the action registry (CLI <-> UI map).
+    Actions,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ProjectCmd {
+    /// Create a new project in <dir>.
+    Create {
+        dir: PathBuf,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        language: Option<String>,
+    },
+    /// Open (validate) an existing project.
+    Open { dir: PathBuf },
+    /// Show the current project.
+    Show,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum TextCmd {
+    /// Import a .txt, .fb2 or .epub file.
+    Import { file: PathBuf },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ChaptersCmd {
+    /// Split the imported text into chapters.
+    Split {
+        #[arg(long, default_value = "auto", value_parser = ["auto", "heading", "size"])]
+        mode: String,
+        #[arg(long)]
+        max_chars: Option<usize>,
+    },
+    /// List chapters.
+    List,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum VoiceCmd {
+    /// List catalog voices.
+    List {
+        #[arg(long, value_parser = ["male", "female"])]
+        gender: Option<String>,
+        /// Only voices that are ready to use.
+        #[arg(long)]
+        ready: bool,
+    },
+    /// Pick the project voice.
+    Pick { id: String },
+    /// Synthesize a short preview.
+    Preview {
+        id: String,
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum NarrateCmd {
+    /// Narrate a text snippet with a voice.
+    Sample {
+        #[arg(long)]
+        voice: String,
+        #[arg(long)]
+        text: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        preset: Option<String>,
+    },
+    /// Narrate one chapter by number.
+    Chapter { n: u32 },
+    /// Narrate every chapter.
+    Book,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ModelCmd {
+    /// List the model catalog.
+    List,
+    /// Show what a feature still needs (name, size, licence).
+    Needs {
+        #[arg(long)]
+        feature: String,
+    },
+    /// Download models; without --yes only prints the plan.
+    Download {
+        ids: Vec<String>,
+        /// Actually download (otherwise just show the plan).
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Remove a model (through the worker's MDL API).
+    Remove { id: String },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum SettingsCmd {
+    /// List all settings.
+    List,
+    /// Get one setting.
+    Get { key: String },
+    /// Set one setting.
+    Set { key: String, value: String },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PresetCmd {
+    /// List the quality presets.
+    List,
+    /// Show one preset (with advanced overrides applied).
+    Show { name: String },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum TrainingCmd {
+    /// Write training.json in the project.
+    Config {
+        #[arg(long)]
+        dataset: PathBuf,
+        #[arg(long)]
+        voice_name: Option<String>,
+        #[arg(long)]
+        rank: Option<u32>,
+        #[arg(long)]
+        alpha: Option<u32>,
+        #[arg(long)]
+        lr: Option<f64>,
+        #[arg(long)]
+        epochs: Option<u32>,
+        #[arg(long)]
+        batch_size: Option<u32>,
+        #[arg(long)]
+        grad_accum: Option<u32>,
+        #[arg(long)]
+        adapter_scale: Option<f64>,
+    },
+    /// Validate the config and print the plan (no real training in this build).
+    Start {
+        /// Required: only a dry-run is possible.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Show training status.
+    Status,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum WorkerCmd {
+    /// Hello + devices from the model worker.
+    Status,
+}
+
+impl Cli {
+    /// Build the action for this invocation. `project` is the global
+    /// `--project` flag value.
+    pub fn into_action(self) -> Action {
+        let project = self.project;
+        match self.command {
+            Commands::Project { command } => match command {
+                ProjectCmd::Create {
+                    dir,
+                    title,
+                    language,
+                } => Action::ProjectCreate {
+                    dir,
+                    title,
+                    language,
+                },
+                ProjectCmd::Open { dir } => Action::ProjectOpen { dir },
+                ProjectCmd::Show => Action::ProjectShow { dir: project },
+            },
+            Commands::Text { command } => match command {
+                TextCmd::Import { file } => Action::TextImport { dir: project, file },
+            },
+            Commands::Chapters { command } => match command {
+                ChaptersCmd::Split { mode, max_chars } => Action::ChaptersSplit {
+                    dir: project,
+                    mode,
+                    max_chars,
+                },
+                ChaptersCmd::List => Action::ChaptersList { dir: project },
+            },
+            Commands::Voice { command } => match command {
+                VoiceCmd::List { gender, ready } => Action::VoiceList {
+                    gender,
+                    ready_only: ready,
+                },
+                VoiceCmd::Pick { id } => Action::VoicePick { dir: project, id },
+                VoiceCmd::Preview { id, text, out } => Action::VoicePreview { id, text, out },
+            },
+            Commands::Narrate { command } => match command {
+                NarrateCmd::Sample {
+                    voice,
+                    text,
+                    out,
+                    preset,
+                } => Action::NarrateSample {
+                    voice,
+                    text,
+                    out,
+                    preset,
+                },
+                NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
+                NarrateCmd::Book => Action::NarrateBook { dir: project },
+            },
+            Commands::Export { format, out } => Action::Export {
+                dir: project,
+                format,
+                out,
+            },
+            Commands::Model { command } => match command {
+                ModelCmd::List => Action::ModelList,
+                ModelCmd::Needs { feature } => Action::ModelNeeds { feature },
+                ModelCmd::Download { ids, yes } => Action::ModelDownload { ids, yes },
+                ModelCmd::Remove { id } => Action::ModelRemove { id },
+            },
+            Commands::Settings { command } => match command {
+                SettingsCmd::List => Action::SettingsList,
+                SettingsCmd::Get { key } => Action::SettingsGet { key },
+                SettingsCmd::Set { key, value } => Action::SettingsSet { key, value },
+            },
+            Commands::Preset { command } => match command {
+                PresetCmd::List => Action::PresetList,
+                PresetCmd::Show { name } => Action::PresetShow { name },
+            },
+            Commands::Training { command } => match command {
+                TrainingCmd::Config {
+                    dataset,
+                    voice_name,
+                    rank,
+                    alpha,
+                    lr,
+                    epochs,
+                    batch_size,
+                    grad_accum,
+                    adapter_scale,
+                } => Action::TrainingConfig {
+                    dir: project,
+                    dataset,
+                    voice_name,
+                    rank,
+                    alpha,
+                    lr,
+                    epochs,
+                    batch_size,
+                    grad_accum,
+                    adapter_scale,
+                },
+                TrainingCmd::Start { dry_run } => Action::TrainingStart {
+                    dir: project,
+                    dry_run,
+                },
+                TrainingCmd::Status => Action::TrainingStatus { dir: project },
+            },
+            Commands::Worker { command } => match command {
+                WorkerCmd::Status => Action::WorkerStatus,
+            },
+            Commands::Actions => Action::Actions,
+        }
+    }
+}

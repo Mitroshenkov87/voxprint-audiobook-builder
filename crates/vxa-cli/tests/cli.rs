@@ -1,0 +1,805 @@
+//! End-to-end tests through the `voxprint-audiobook` binary.
+//!
+//! Worker-dependent tests use the real Python worker with the mock engine.
+//! They set `VXA_WORKER_DIR=<repo>/worker` and `VXA_PYTHON` to the worker
+//! venv python when present (else `python3`). When the worker or its mock
+//! engine dependencies (numpy, soundfile) are unavailable, those tests skip
+//! with a printed reason instead of failing.
+
+use std::path::{Path, PathBuf};
+use std::process::Command as StdCommand;
+
+use assert_cmd::Command;
+use serde_json::Value;
+
+// ---------- helpers ----------
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("repo root")
+}
+
+fn worker_dir() -> PathBuf {
+    repo_root().join("worker")
+}
+
+fn worker_python() -> String {
+    let venv = worker_dir().join(".venv/bin/python");
+    if venv.is_file() {
+        venv.to_string_lossy().into_owned()
+    } else {
+        "python3".to_string()
+    }
+}
+
+/// True when the worker package and its mock-engine deps are usable.
+fn worker_available() -> bool {
+    let dir = worker_dir();
+    if !dir.join("voxprint_audiobook_worker/__main__.py").is_file() {
+        eprintln!("skip: worker package not found at {}", dir.display());
+        return false;
+    }
+    let status = StdCommand::new(worker_python())
+        .arg("-c")
+        .arg("import numpy, soundfile")
+        .env("PYTHONPATH", &dir)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    match status {
+        Ok(s) if s.success() => true,
+        _ => {
+            eprintln!("skip: python mock-engine deps (numpy, soundfile) not importable");
+            false
+        }
+    }
+}
+
+/// Isolated environment for one test: temp suite home, config dir and
+/// projects root, mock engine, real worker location.
+struct TestEnv {
+    _home: tempfile::TempDir,
+    _config: tempfile::TempDir,
+    _projects: tempfile::TempDir,
+    home: PathBuf,
+    config: PathBuf,
+    projects: PathBuf,
+}
+
+impl TestEnv {
+    fn new() -> TestEnv {
+        let home = tempfile::tempdir().unwrap();
+        let config = tempfile::tempdir().unwrap();
+        let projects = tempfile::tempdir().unwrap();
+        TestEnv {
+            home: home.path().to_path_buf(),
+            config: config.path().to_path_buf(),
+            projects: projects.path().to_path_buf(),
+            _home: home,
+            _config: config,
+            _projects: projects,
+        }
+    }
+
+    fn command(&self) -> Command {
+        let mut cmd = Command::cargo_bin("voxprint-audiobook").unwrap();
+        cmd.env("VOXPRINT_HOME", &self.home)
+            .env("VXA_CONFIG_DIR", &self.config)
+            .env("VXA_PROJECTS_DIR", &self.projects)
+            .env("VXA_ENGINE", "mock")
+            .env("VXA_WORKER_DIR", worker_dir())
+            .env("VXA_PYTHON", worker_python())
+            .env_remove("VXA_MDL")
+            .env_remove("VXA_MDL_JSON")
+            .env_remove("VXA_APP_DIR")
+            .env_remove("VXA_DEVICE");
+        cmd
+    }
+
+    fn project_dir(&self, name: &str) -> PathBuf {
+        self.projects.join(name)
+    }
+}
+
+/// Run expecting success; returns the single result JSON line.
+fn run_ok(env: &TestEnv, args: &[&str]) -> Value {
+    let output = env
+        .command()
+        .args(args)
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let result = result_line(&output);
+    assert_eq!(result["ok"], Value::Bool(true), "result not ok: {result}");
+    assert_eq!(result["code"], Value::from(0), "bad code: {result}");
+    result
+}
+
+/// Run expecting a specific non-zero exit code; returns the result line.
+fn run_fail(env: &TestEnv, args: &[&str], code: i32) -> Value {
+    let output = env
+        .command()
+        .args(args)
+        .assert()
+        .code(code)
+        .get_output()
+        .clone();
+    let result = result_line(&output);
+    assert_eq!(
+        result["ok"],
+        Value::Bool(false),
+        "expected failure: {result}"
+    );
+    assert_eq!(result["code"], Value::from(code), "bad code: {result}");
+    result
+}
+
+/// Parse the single `{"type":"result",...}` line; asserts there is exactly one.
+fn result_line(output: &std::process::Output) -> Value {
+    let stdout = String::from_utf8(output.stdout.clone()).expect("utf-8 stdout");
+    let results: Vec<&str> = stdout
+        .lines()
+        .filter(|line| {
+            line.contains("\"type\":\"result\"") || line.contains("\"type\": \"result\"")
+        })
+        .collect();
+    assert_eq!(
+        results.len(),
+        1,
+        "expected exactly one result line, got:\n{stdout}"
+    );
+    serde_json::from_str(results[0]).expect("result line is JSON")
+}
+
+/// Create a project with a 3-chapter Russian txt imported and split.
+fn make_project(env: &TestEnv, name: &str) -> PathBuf {
+    let dir = env.project_dir(name);
+    let dir_str = dir.to_string_lossy().into_owned();
+    run_ok(
+        env,
+        &[
+            "--json",
+            "project",
+            "create",
+            &dir_str,
+            "--title",
+            "Тест",
+            "--language",
+            "ru",
+        ],
+    );
+    let source = env.projects.join(format!("{name}.txt"));
+    std::fs::write(
+        &source,
+        "Глава 1\nЭто первая глава книги. Она совсем не длинная. Но голос читает её вслух.\n\n\
+         Глава 2\nВторая глава начинается здесь. В ней тоже есть несколько предложений. Каждое звучит по очереди.\n\n\
+         Глава 3\nТретья глава завершает книгу. Финальное предложение звучит торжественно.",
+    )
+    .unwrap();
+    let source_str = source.to_string_lossy().into_owned();
+    run_ok(
+        env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "text",
+            "import",
+            &source_str,
+        ],
+    );
+    run_ok(env, &["--json", "--project", &dir_str, "chapters", "split"]);
+    dir
+}
+
+fn wav_seconds(path: &Path) -> f64 {
+    let mut reader = hound::WavReader::open(path).expect("valid wav");
+    let spec = reader.spec();
+    let samples = reader.samples::<i16>().count() as f64;
+    samples / f64::from(spec.channels) / f64::from(spec.sample_rate)
+}
+
+// ---------- worker-independent tests ----------
+
+#[test]
+fn project_create_import_split_list() {
+    let env = TestEnv::new();
+    let dir = make_project(&env, "book");
+    let dir_str = dir.to_string_lossy().into_owned();
+
+    let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
+    assert_eq!(shown["title"], "Тест");
+    assert_eq!(shown["language"], "ru");
+    assert_eq!(shown["chapters_count"], Value::from(3));
+
+    let list = run_ok(&env, &["--json", "--project", &dir_str, "chapters", "list"]);
+    let chapters = list["chapters"].as_array().unwrap();
+    assert_eq!(chapters.len(), 3);
+    assert_eq!(chapters[0]["title"], "Глава 1");
+    assert_eq!(chapters[1]["title"], "Глава 2");
+    assert_eq!(chapters[2]["title"], "Глава 3");
+
+    // Creating over an existing project fails with code 2.
+    run_fail(&env, &["--json", "project", "create", &dir_str], 2);
+}
+
+#[test]
+fn voice_list_catalog() {
+    let env = TestEnv::new();
+    let result = run_ok(&env, &["--json", "voice", "list"]);
+    let voices = result["voices"].as_array().unwrap();
+    assert_eq!(voices.len(), 6);
+    for voice in voices {
+        assert_eq!(voice["license"], "CC0-1.0");
+        assert!(voice["licence_tag"].is_null());
+    }
+
+    let ready = run_ok(&env, &["--json", "voice", "list", "--ready"]);
+    let ready = ready["voices"].as_array().unwrap();
+    assert_eq!(ready.len(), 4);
+    let male = ready.iter().filter(|v| v["gender"] == "male").count();
+    let female = ready.iter().filter(|v| v["gender"] == "female").count();
+    assert_eq!((male, female), (2, 2));
+
+    let men = run_ok(&env, &["--json", "voice", "list", "--gender", "male"]);
+    assert_eq!(men["voices"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn settings_roundtrip_and_validation() {
+    let env = TestEnv::new();
+    run_ok(&env, &["--json", "settings", "set", "engine", "mock"]);
+    let got = run_ok(&env, &["--json", "settings", "get", "engine"]);
+    assert_eq!(got["value"], "mock");
+
+    let list = run_ok(&env, &["--json", "settings", "list"]);
+    assert_eq!(list["settings"]["engine"], "mock");
+    assert_eq!(list["settings"]["gpu_backend"], "cuda");
+    assert_eq!(list["settings"]["preset"], "balanced");
+
+    // Unknown key -> usage error (exit 1) with a JSON result line.
+    run_fail(&env, &["--json", "settings", "set", "bogus", "1"], 1);
+    run_fail(&env, &["--json", "settings", "get", "bogus"], 1);
+    // Bad value -> usage error.
+    run_fail(
+        &env,
+        &["--json", "settings", "set", "gpu_backend", "metal"],
+        1,
+    );
+    run_fail(
+        &env,
+        &["--json", "settings", "set", "advanced.temperature", "hot"],
+        1,
+    );
+
+    // Advanced overrides stick.
+    run_ok(&env, &["--json", "settings", "set", "advanced.top_k", "30"]);
+    let got = run_ok(&env, &["--json", "settings", "get", "advanced.top_k"]);
+    assert_eq!(got["value"], "30");
+}
+
+#[test]
+fn presets_list_and_show() {
+    let env = TestEnv::new();
+    let list = run_ok(&env, &["--json", "preset", "list"]);
+    let presets = list["presets"].as_array().unwrap();
+    assert_eq!(presets.len(), 3);
+    let names: Vec<&str> = presets
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["fast", "balanced", "best"]);
+
+    let best = run_ok(&env, &["--json", "preset", "show", "best"]);
+    assert_eq!(best["values"]["temperature"], Value::from(0.7));
+    assert_eq!(best["values"]["top_p"], Value::from(0.8));
+    assert_eq!(best["values"]["top_k"], Value::from(30));
+    assert_eq!(best["values"]["repetition_penalty"], Value::from(1.1));
+    assert_eq!(best["values"]["max_new_tokens"], Value::from(2048));
+    assert_eq!(best["values"]["chunk_chars"], Value::from(300));
+    assert_eq!(best["values"]["model_size"], "1.7B");
+
+    run_fail(&env, &["--json", "preset", "show", "ultra"], 1);
+}
+
+#[test]
+fn models_list_needs_and_download_plan() {
+    let env = TestEnv::new();
+    let list = run_ok(&env, &["--json", "model", "list"]);
+    let models = list["models"].as_array().unwrap();
+    assert_eq!(models.len(), 11);
+    let base = models
+        .iter()
+        .find(|m| m["id"] == "qwen3-tts-1.7b-base")
+        .unwrap();
+    assert_eq!(base["license"], "Apache-2.0");
+    assert_eq!(base["state"], "missing"); // empty suite home
+    let gemma = models
+        .iter()
+        .find(|m| m["id"] == "gemma-4-12b-it-abliterated-q4")
+        .unwrap();
+    assert!(gemma["licence_tag"].is_null());
+
+    let needs = run_ok(
+        &env,
+        &["--json", "model", "needs", "--feature", "narrate:levi"],
+    );
+    let parts = needs["parts"].as_array().unwrap();
+    assert_eq!(parts.len(), 2);
+    assert_eq!(parts[0]["id"], "qwen3-tts-1.7b-base");
+    assert_eq!(parts[1]["id"], "voice-levi");
+    assert!(needs["total_bytes"].as_u64().unwrap() > 0);
+
+    // Without --yes: plan only, confirmed false, nothing is spawned.
+    let plan = run_ok(&env, &["--json", "model", "download", "voice-levi"]);
+    assert_eq!(plan["confirmed"], Value::Bool(false));
+    assert_eq!(plan["plan"].as_array().unwrap().len(), 1);
+    assert_eq!(plan["plan"][0]["license"], "CC0-1.0");
+
+    run_fail(&env, &["--json", "model", "needs", "--feature", "warp"], 1);
+    run_fail(&env, &["--json", "model", "download", "no-such-model"], 1);
+}
+
+#[test]
+fn training_config_and_refusal_without_dry_run() {
+    let env = TestEnv::new();
+    let dir = env.project_dir("train");
+    let dir_str = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "project", "create", &dir_str]);
+
+    let dataset = env.projects.join("dataset");
+    std::fs::create_dir_all(&dataset).unwrap();
+    let dataset_str = dataset.to_string_lossy().into_owned();
+
+    let cfg = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "training",
+            "config",
+            "--dataset",
+            &dataset_str,
+            "--voice-name",
+            "test-voice",
+            "--rank",
+            "16",
+            "--epochs",
+            "3",
+        ],
+    );
+    assert_eq!(cfg["voice_name"], "test-voice");
+    assert_eq!(cfg["rank"], Value::from(16));
+    assert_eq!(cfg["epochs"], Value::from(3));
+    assert_eq!(cfg["base_model_id"], "qwen3-tts-1.7b-base");
+    assert!(dir.join("training.json").is_file());
+
+    // Status before any start: "none".
+    let status = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "training", "status"],
+    );
+    assert_eq!(status["state"], "none");
+
+    // Real training is refused with code 2.
+    let refused = run_fail(
+        &env,
+        &["--json", "--project", &dir_str, "training", "start"],
+        2,
+    );
+    assert!(refused["message"].as_str().unwrap().contains("--dry-run"));
+
+    // Out-of-range values are usage errors.
+    run_fail(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "training",
+            "config",
+            "--dataset",
+            &dataset_str,
+            "--rank",
+            "0",
+        ],
+        1,
+    );
+    // Missing dataset dir is a usage error.
+    run_fail(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "training",
+            "config",
+            "--dataset",
+            "/nonexistent-dataset",
+        ],
+        1,
+    );
+}
+
+#[test]
+fn unknown_subcommand_exits_1_with_json_result() {
+    let env = TestEnv::new();
+    let output = env
+        .command()
+        .args(["--json", "frobnicate"])
+        .assert()
+        .code(1)
+        .get_output()
+        .clone();
+    let result = result_line(&output);
+    assert_eq!(result["ok"], Value::Bool(false));
+    assert_eq!(result["code"], Value::from(1));
+    assert!(result["message"].as_str().unwrap().contains("frobnicate"));
+}
+
+#[test]
+fn fb2_import_and_split() {
+    let env = TestEnv::new();
+    let dir = env.project_dir("fb2book");
+    let dir_str = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "project", "create", &dir_str]);
+
+    let fb2 = env.projects.join("book.fb2");
+    std::fs::write(
+        &fb2,
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description><title-info><book-title>FB2 Книга</book-title></title-info></description>
+  <body>
+    <section><title><p>Начало</p></title><p>Первый раздел книги.</p></section>
+    <section><title><p>Продолжение</p></title><p>Второй раздел книги.</p></section>
+  </body>
+</FictionBook>"#,
+    )
+    .unwrap();
+    let fb2_str = fb2.to_string_lossy().into_owned();
+    let imported = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "text", "import", &fb2_str],
+    );
+    assert_eq!(imported["hints"], Value::from(2));
+
+    // Book title from the FB2 description replaces the default title.
+    let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
+    assert_eq!(shown["title"], "FB2 Книга");
+
+    let split = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "chapters", "split"],
+    );
+    assert_eq!(split["chapters"], Value::from(2));
+    let list = run_ok(&env, &["--json", "--project", &dir_str, "chapters", "list"]);
+    let chapters = list["chapters"].as_array().unwrap();
+    assert_eq!(chapters[0]["title"], "Начало");
+    assert_eq!(chapters[1]["title"], "Продолжение");
+}
+
+#[test]
+fn epub_import_and_split() {
+    let env = TestEnv::new();
+    let dir = env.project_dir("epubbook");
+    let dir_str = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "project", "create", &dir_str]);
+
+    let epub = env.projects.join("book.epub");
+    std::fs::write(&epub, build_epub()).unwrap();
+    let epub_str = epub.to_string_lossy().into_owned();
+    let imported = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "text", "import", &epub_str],
+    );
+    assert_eq!(imported["hints"], Value::from(2));
+
+    let split = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "chapters", "split"],
+    );
+    assert_eq!(split["chapters"], Value::from(2));
+    let list = run_ok(&env, &["--json", "--project", &dir_str, "chapters", "list"]);
+    let chapters = list["chapters"].as_array().unwrap();
+    assert_eq!(chapters[0]["title"], "Раздел один");
+    assert_eq!(chapters[1]["title"], "Раздел два");
+}
+
+/// Build a tiny two-chapter EPUB in memory.
+fn build_epub() -> Vec<u8> {
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut zip = zip::ZipWriter::new(&mut buf);
+        let opts =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let files: &[(&str, &str)] = &[
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>"#,
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>EPUB Книга</dc:title></metadata>
+  <manifest>
+    <item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="c1"/><itemref idref="c2"/></spine>
+</package>"#,
+            ),
+            (
+                "OEBPS/ch1.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Один</title></head>
+<body><h1>Раздел один</h1><p>Текст первого раздела.</p></body></html>"#,
+            ),
+            (
+                "OEBPS/ch2.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Два</title></head>
+<body><h1>Раздел два</h1><p>Текст второго раздела.</p></body></html>"#,
+            ),
+        ];
+        for (name, body) in files {
+            zip.start_file(*name, opts).unwrap();
+            zip.write_all(body.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+    buf.into_inner()
+}
+
+#[test]
+fn actions_cover_every_subcommand() {
+    use clap::CommandFactory;
+
+    // Every leaf subcommand of the clap tree, as a space-joined path.
+    fn walk(cmd: &clap::Command, prefix: &str, out: &mut Vec<String>) {
+        for sub in cmd.get_subcommands() {
+            let path = if prefix.is_empty() {
+                sub.get_name().to_string()
+            } else {
+                format!("{prefix} {}", sub.get_name())
+            };
+            if sub.get_subcommands().next().is_some() {
+                walk(sub, &path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
+    let mut cli_paths = Vec::new();
+    walk(&vxa_cli::Cli::command(), "", &mut cli_paths);
+    cli_paths.sort();
+    cli_paths.dedup();
+
+    let env = TestEnv::new();
+    let result = run_ok(&env, &["--json", "actions"]);
+    let mut registry_paths: Vec<String> = result["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["cli"].as_str().unwrap().to_string())
+        .collect();
+    registry_paths.sort();
+
+    assert_eq!(
+        cli_paths, registry_paths,
+        "REGISTRY and clap subcommands diverge"
+    );
+    assert_eq!(registry_paths.len(), 27);
+}
+
+// ---------- worker-dependent tests (mock engine) ----------
+
+#[test]
+fn narrate_chapter_book_and_export() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let dir = make_project(&env, "book");
+    let dir_str = dir.to_string_lossy().into_owned();
+
+    let picked = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "voice", "pick", "levi"],
+    );
+    assert_eq!(picked["voice"], "levi");
+    let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
+    assert_eq!(shown["voice"], "levi");
+
+    // narrate sample: one synthesize call.
+    let sample = env.projects.join("sample.wav");
+    let sample_str = sample.to_string_lossy().into_owned();
+    let sample_result = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "levi",
+            "--text",
+            "Короткая проверка голоса.",
+            "--out",
+            &sample_str,
+        ],
+    );
+    assert!(sample.is_file());
+    assert!(sample_result["seconds"].as_f64().unwrap() > 0.0);
+    assert!(wav_seconds(&sample) > 0.0);
+
+    // narrate chapter 1 -> valid wav.
+    let ch1 = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "narrate", "chapter", "1"],
+    );
+    let ch1_out = PathBuf::from(ch1["out"].as_str().unwrap());
+    assert!(ch1_out.is_file());
+    let ch1_seconds = wav_seconds(&ch1_out);
+    assert!(ch1_seconds > 0.0, "chapter 1 wav has no audio");
+    assert!(ch1["chunks"].as_u64().unwrap() >= 1);
+
+    // Resume: a second run reuses the cached chunks.
+    let again = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "narrate", "chapter", "1"],
+    );
+    assert_eq!(again["cached"], again["chunks"]);
+
+    // narrate book -> every chapter has audio.
+    let book = run_ok(&env, &["--json", "--project", &dir_str, "narrate", "book"]);
+    assert_eq!(book["chapters"], Value::from(3));
+    for n in 1..=3 {
+        assert!(dir.join(format!("audio/chapter-{n:03}.wav")).is_file());
+    }
+
+    // export wav -> valid, longer than chapter 1.
+    let out = env.projects.join("audiobook.wav");
+    let out_str = out.to_string_lossy().into_owned();
+    let exported = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "export",
+            "--format",
+            "wav",
+            "--out",
+            &out_str,
+        ],
+    );
+    assert_eq!(exported["format"], "wav");
+    let total = wav_seconds(&out);
+    assert!(
+        total > ch1_seconds,
+        "export {total} not longer than chapter 1 {ch1_seconds}"
+    );
+    assert!(total > 1.0);
+}
+
+#[test]
+fn training_dry_run_with_worker() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let dir = env.project_dir("train");
+    let dir_str = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "project", "create", &dir_str]);
+
+    // Dataset: two tiny wav clips with transcripts.
+    let dataset = env.projects.join("dataset");
+    std::fs::create_dir_all(&dataset).unwrap();
+    for name in ["clip1", "clip2"] {
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 24000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer =
+            hound::WavWriter::create(dataset.join(format!("{name}.wav")), spec).unwrap();
+        for i in 0..2400 {
+            writer.write_sample((i % 100) as i16).unwrap();
+        }
+        writer.finalize().unwrap();
+        std::fs::write(dataset.join(format!("{name}.txt")), "текст клипа").unwrap();
+    }
+    let dataset_str = dataset.to_string_lossy().into_owned();
+
+    run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "training",
+            "config",
+            "--dataset",
+            &dataset_str,
+            "--voice-name",
+            "dry-voice",
+        ],
+    );
+    let started = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "training",
+            "start",
+            "--dry-run",
+        ],
+    );
+    assert_eq!(started["state"], "dry-run-ok");
+    assert_eq!(started["plan"]["clips"], Value::from(2));
+
+    let status = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "training", "status"],
+    );
+    assert_eq!(status["state"], "dry-run-ok");
+    assert!(dir.join("training-status.json").is_file());
+}
+
+#[test]
+fn worker_status_reports_hello_and_devices() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let result = run_ok(&env, &["--json", "worker", "status"]);
+    assert_eq!(result["protocol"], Value::from(1));
+    let engines = result["engines"].as_array().unwrap();
+    assert!(engines.iter().any(|e| e == "mock"));
+    assert!(!result["devices"].is_null());
+}
+
+#[test]
+fn relative_project_and_output_paths_reach_the_worker() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let cwd = env.projects.clone();
+    let run_in = |args: &[&str]| -> Value {
+        let output = env
+            .command()
+            .current_dir(&cwd)
+            .args(args)
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        let text = String::from_utf8(output).unwrap();
+        serde_json::from_str(text.lines().last().unwrap()).unwrap()
+    };
+    run_in(&["--json", "project", "create", "rel", "--title", "Rel"]);
+    std::fs::write(cwd.join("rel.txt"), "Глава 1\nКороткий текст.\n").unwrap();
+    run_in(&["--json", "--project", "rel", "text", "import", "rel.txt"]);
+    run_in(&["--json", "--project", "rel", "chapters", "split"]);
+    run_in(&["--json", "--project", "rel", "voice", "pick", "noa"]);
+    let narrated = run_in(&["--json", "--project", "rel", "narrate", "chapter", "1"]);
+    assert_eq!(narrated["ok"], true);
+    assert!(cwd.join("rel/audio/chapter-001.wav").is_file());
+    let sample = run_in(&[
+        "--json", "narrate", "sample", "--voice", "noa", "--text", "Да.", "--out", "s.wav",
+    ]);
+    assert_eq!(sample["ok"], true);
+    assert!(cwd.join("s.wav").is_file());
+}

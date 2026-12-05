@@ -1,3 +1,0 @@
-# `tools.codenames`
-
-::: tools.codenames

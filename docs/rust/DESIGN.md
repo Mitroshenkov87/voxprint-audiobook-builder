@@ -1,0 +1,71 @@
+# Audiobook Builder (Rust) - design
+
+Status: rewrite of the PySide6 app. The Rust app owns UI, projects, text, chapters, audio assembly, export and the CLI.
+Models run in a separate Python worker process. Models are fetched and removed only through VOXPrint MDL
+(`voxprint-mdl`, voxprint-common v0.8.0 = ab7f1a04095cd998a590963649be69e4ee11a246) and live in the shared store
+`~/.local/share/voxprint-ai-suite/models` (`VOXPRINT_HOME` overrides the suite home). English-only UI. Linux first.
+
+## Layout
+- `Cargo.toml` - cargo workspace (edition 2024, resolver 3).
+- `crates/vxa-core` - library, no UI: paths, settings, projects, text import (TXT, FB2, EPUB), chapter split, voice
+  catalog, quality presets, model catalog (reads `app/mdl.json`), MDL bridge, worker client, narration, audio
+  assembly (WAV), export, training config + dry-run, and the action registry shared by CLI and UI.
+- `crates/vxa-cli` - binary `voxprint-audiobook`: one subcommand per UI action.
+- `crates/vxa-ui` - binary `voxprint-audiobook-ui`: UI on storytold/craft-libs (`craft-ui`, egui), pinned by commit.
+- `worker/` - Python 3.14 package `voxprint_audiobook_worker` (model worker; engines `mock` and `qwen3`).
+- `app/mdl.json` - MDL app descriptor (schema 1, app `audiobook-builder`).
+- `app/voices.json` - ready-voice catalog with licences.
+
+## Action registry (CLI = UI)
+`vxa_core::actions::Action` is one enum. The UI's buttons and the CLI's subcommands both build an `Action` and call
+`vxa_core::actions::run(action, &mut dyn Sink)`. `Sink` receives `progress(stage, fraction, message)` and the final
+result (JSON object). `actions::REGISTRY` lists every action with its CLI path (e.g. `narrate chapter`) and its UI
+label; a test asserts each UI action has a CLI command, and `voxprint-audiobook actions` prints the list.
+
+Actions: project create/open/show; text import; chapters split/list; voice list/pick/preview; narrate
+sample/chapter/book; export; model list/needs/download/remove; settings list/get/set; preset list/show;
+training config/start (dry-run only)/status; worker status.
+
+## CLI output (voxprint-common cli_protocol)
+`--json`: stdout is UTF-8 JSON lines, flushed per line. Progress lines first
+`{"type":"progress","stage":"narrate","fraction":0.5,"message":"chunk 3/6"}`, exactly one result last
+`{"type":"result","ok":true,"code":0,"message":"...", ...extra}`. Human text goes to stderr. Without `--json` a short
+human summary is printed. Exit codes: 0 ok, 1 usage, 2 failed, 3 cancelled (Ctrl+C or a cancelled MDL job).
+
+## Worker protocol (v1)
+Rust starts `PYTHON -m voxprint_audiobook_worker` (`settings.python`, default: `worker/.venv/bin/python` if present,
+else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
+- Request: `{"id":"r7","op":"synthesize","params":{...}}`.
+- Replies for that id: zero or more `{"id":"r7","type":"progress","stage":..,"fraction":..,"message":..}`, then exactly
+  one `{"id":"r7","type":"result","ok":..,"code":..,"message":..,...}` (same codes as the CLI).
+- On start the worker writes `{"id":null,"type":"hello","protocol":1,"engines":[...],"devices":[...]}`.
+- Ops: `hello`, `synthesize` (`text`, `voice` object from the catalog, `preset` values, `out` WAV path, `language`),
+  `cancel` (`target` id), `unload`, `shutdown`, `train_dry_run` (training config), `models_state` and `model_remove`
+  (through voxprint-common's MDL API: `Controller.remove_model`, which drops this app's ref and deletes only when no
+  other app holds it), `devices`, `llm_generate` (`prompt`, `gpu_backend`: GGUF text model through llama.cpp).
+- Engines: `mock` (deterministic synthetic speech-like audio, no models; CI and tests), `qwen3` (Qwen3-TTS via
+  `qwen_tts` + torch; LoRA voices loaded straight from the MDL blob zip, merged at the voice's `adapter_scale`, speaker centroid applied).
+  `settings.engine = auto` picks `qwen3` when its models are present, else fails with a clear message; tests pass
+  `--engine mock`.
+- Model files: the worker maps descriptor paths to `models/blobs/<sha256>` and builds a temporary symlink tree for
+  `from_pretrained`; nothing is copied, no app-private model folder.
+
+## Model manager (clean-room, from public descriptions)
+- Asks before downloading: `model needs --feature <f>` and the UI's dialog show name, size and licence of exactly the
+  parts a feature needs; `model download` without `--yes` only prints that plan. Only those parts are fetched, through
+  `voxprint-mdl --json download --manifest app/mdl.json --model <id>...`; progress comes from MDL's JSON lines; cancel
+  kills the MDL client (MDL resumes partial files with HTTP Range next time); remove goes through the worker's MDL API.
+- Licence per model and voice row; licences outside the open set (Apache-2.0, MIT, BSD-*, CC0-1.0, CC-BY-4.0) get a
+  visible `restricted` tag, non-commercial ones a `non-commercial` tag.
+- Quality presets Fast / Balanced / Best map to sampling (temperature, top_p, top_k, repetition_penalty), max chunk
+  size and model size; the Advanced panel (`settings set advanced.<key>`) overrides the raw values.
+- GGUF engines with Vulkan: models with a GGUF build (the text LLM, uncensored Gemma 4 12B Q4_K_M) run through a
+  llama.cpp runtime that MDL also fetches (`llama-cpp-cuda`, `llama-cpp-vulkan`, `llama-cpp-cpu`);
+  `settings.gpu_backend` = `cuda` (default on NVIDIA) | `vulkan` | `cpu` picks the runtime
+  (`model needs --feature llm` follows it; `llm:vulkan` names one). The worker unpacks the runtime once into
+  `~/.cache/voxprint-audiobook/runtime/` and reads the GGUF file in place from the store.
+
+## Voice training (bonus)
+`training config` writes `training.json` in the project (dataset folder, base model, rank, alpha, lr, epochs, batch,
+grad accumulation, adapter scale). `training start --dry-run` validates it and prints the plan (clips, minutes,
+steps, needed models, VRAM estimate). A real run is not started by this build (owner decision).

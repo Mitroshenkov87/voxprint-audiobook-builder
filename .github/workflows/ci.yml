@@ -1,0 +1,130 @@
+# Linux checks for the Rust app and its Python model worker.
+# The job ids are the repository's required check names (audit, linux, install-script, online-smoke, thin-smoke).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  APT_UI_LIBS: libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev xvfb ffmpeg
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: System libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Worker environment (no models, mock engine)
+        run: scripts/worker-env.sh --dev
+      - name: Worker lint and tests
+        working-directory: worker
+        run: .venv/bin/ruff check . && .venv/bin/python -m pytest -q
+      - name: Rust format
+        run: cargo fmt --all --check
+      - name: Rust lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Rust tests (CLI end to end with the mock engine)
+        run: cargo test --workspace --locked
+
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks)
+        run: |
+          curl -sSfL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          tar -xzf gl.tgz gitleaks
+          ./gitleaks dir . --config .gitleaks.toml --redact --no-banner
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Rust advisories
+        run: cargo audit
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Python advisories (worker dependencies)
+        run: |
+          uv venv -q -p 3.14 /tmp/audit
+          uv pip install -q -p /tmp/audit/bin/python pip-audit
+          uv pip compile -q -p 3.14 worker/pyproject.toml --extra qwen3 -o /tmp/worker-reqs.txt \
+            --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          /tmp/audit/bin/pip-audit -r /tmp/worker-reqs.txt --no-deps --disable-pip
+
+  install-script:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: System libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install into a temporary prefix (no models)
+        run: scripts/install-linux.sh --prefix "$RUNNER_TEMP/opt/voxprint-ai-suite/audiobook-builder" --bin-dir "$RUNNER_TEMP/bin" --no-models
+        env:
+          VOXPRINT_HOME: ${{ runner.temp }}/home
+      - name: Installed app answers
+        env:
+          VOXPRINT_HOME: ${{ runner.temp }}/home
+        run: |
+          "$RUNNER_TEMP/bin/voxprint-audiobook" --version
+          "$RUNNER_TEMP/bin/voxprint-audiobook" --json model list | tail -n 1 | python3 -c "import json,sys; r=json.load(sys.stdin); assert r['ok'], r"
+          test -f "$VOXPRINT_HOME/state/installed-apps.json" && grep -q audiobook-builder "$VOXPRINT_HOME/state/installed-apps.json"
+
+  online-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: System libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Build and worker environment with MDL
+        run: cargo build --locked -p vxa-cli && scripts/worker-env.sh --mdl
+      - name: MDL plans the narrator models
+        env:
+          VOXPRINT_HOME: ${{ runner.temp }}/home
+        run: worker/.venv/bin/voxprint-mdl --json download --dry-run --manifest app/mdl.json --model qwen3-tts-1.7b-base | tail -n 1
+      - name: Ask, download, check and remove one ready voice through MDL
+        env:
+          VOXPRINT_HOME: ${{ runner.temp }}/home
+          VXA_WORKER_DIR: ${{ github.workspace }}/worker
+          VXA_PYTHON: ${{ github.workspace }}/worker/.venv/bin/python
+        run: scripts/online-smoke.sh target/debug/voxprint-audiobook
+
+  thin-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: System libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q $APT_UI_LIBS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Build and worker environment
+        run: cargo build --locked --workspace && scripts/worker-env.sh
+      - name: Headless UI and CLI narrate a sample with the mock engine
+        env:
+          VXA_WORKER_DIR: ${{ github.workspace }}/worker
+          VXA_PYTHON: ${{ github.workspace }}/worker/.venv/bin/python
+        run: scripts/thin-smoke.sh target/debug

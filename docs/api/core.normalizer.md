@@ -1,3 +1,0 @@
-# `core.normalizer`
-
-::: core.normalizer

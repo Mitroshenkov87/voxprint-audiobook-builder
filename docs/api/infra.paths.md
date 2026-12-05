@@ -1,3 +1,0 @@
-# `infra.paths`
-
-::: infra.paths
