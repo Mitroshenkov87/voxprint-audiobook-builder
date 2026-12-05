@@ -1,3 +1,0 @@
-# `core.denoise`
-
-::: core.denoise

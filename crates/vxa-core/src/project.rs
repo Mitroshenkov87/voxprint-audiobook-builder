@@ -1,0 +1,155 @@
+//! Chapter model and project on-disk layout.
+//!
+//! A project dir holds `project.json`, `text/` (chapter texts) and `audio/`
+//! (chapter WAVs plus the `audio/chunks/` cache).
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::{Result, VxaError};
+
+/// One chapter row in `project.json`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Chapter {
+    pub index: u32,
+    pub title: String,
+    /// Relative path of the chapter text (e.g. `text/chapter-001.txt`).
+    pub text_file: String,
+    /// Relative path of the rendered audio (e.g. `audio/chapter-001.wav`).
+    #[serde(default)]
+    pub audio: Option<String>,
+}
+
+/// In-memory project; `dir` is skipped on serialization.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Project {
+    pub schema: u32,
+    pub title: String,
+    pub language: String,
+    #[serde(default)]
+    pub voice: Option<String>,
+    #[serde(default = "default_preset")]
+    pub preset: String,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub chapters: Vec<Chapter>,
+    #[serde(skip)]
+    pub dir: PathBuf,
+}
+
+fn default_preset() -> String {
+    "balanced".to_string()
+}
+
+impl Project {
+    /// Create a new project at `dir`. Fails when `project.json` already exists.
+    pub fn create(dir: &Path, title: &str, language: &str) -> Result<Project> {
+        let dir = dir.to_path_buf();
+        if dir.join("project.json").exists() {
+            return Err(VxaError::failed(format!(
+                "a project already exists in {}",
+                dir.display()
+            )));
+        }
+        std::fs::create_dir_all(dir.join("text"))?;
+        std::fs::create_dir_all(dir.join("audio").join("chunks"))?;
+        let project = Project {
+            schema: 1,
+            title: title.to_string(),
+            language: language.to_string(),
+            voice: None,
+            preset: default_preset(),
+            source: None,
+            chapters: Vec::new(),
+            dir,
+        };
+        project.save()?;
+        Ok(project)
+    }
+
+    /// Open an existing project dir.
+    pub fn open(dir: &Path) -> Result<Project> {
+        let file = dir.join("project.json");
+        let text = std::fs::read_to_string(&file).map_err(|_| {
+            VxaError::usage(format!(
+                "no project.json in {} (not a project?)",
+                dir.display()
+            ))
+        })?;
+        let mut project: Project = serde_json::from_str(&text)
+            .map_err(|e| VxaError::failed(format!("corrupt {}: {e}", file.display())))?;
+        project.dir = dir.to_path_buf();
+        Ok(project)
+    }
+
+    /// Write `project.json` (pretty, atomic via tmp + rename).
+    pub fn save(&self) -> Result<()> {
+        let file = self.dir.join("project.json");
+        let tmp = self.dir.join("project.json.tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
+        std::fs::rename(&tmp, &file)?;
+        Ok(())
+    }
+
+    pub fn text_dir(&self) -> PathBuf {
+        self.dir.join("text")
+    }
+
+    pub fn audio_dir(&self) -> PathBuf {
+        self.dir.join("audio")
+    }
+
+    pub fn chunks_dir(&self) -> PathBuf {
+        self.audio_dir().join("chunks")
+    }
+
+    /// Look up a chapter by its 1-based number.
+    pub fn chapter(&self, n: u32) -> Result<&Chapter> {
+        if n == 0 || n as usize > self.chapters.len() {
+            return Err(VxaError::usage(format!(
+                "chapter {n} not found (project has {} chapters)",
+                self.chapters.len()
+            )));
+        }
+        Ok(&self.chapters[n as usize - 1])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_open_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("book");
+        let project = Project::create(&dir, "Book", "ru").unwrap();
+        assert_eq!(project.schema, 1);
+        assert!(dir.join("text").is_dir());
+        assert!(dir.join("audio").join("chunks").is_dir());
+        let opened = Project::open(&dir).unwrap();
+        assert_eq!(opened.title, "Book");
+        assert_eq!(opened.language, "ru");
+        assert_eq!(opened.preset, "balanced");
+        assert!(opened.voice.is_none());
+        assert!(opened.chapters.is_empty());
+    }
+
+    #[test]
+    fn create_fails_when_project_exists() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("book");
+        Project::create(&dir, "Book", "ru").unwrap();
+        let err = Project::create(&dir, "Other", "ru").unwrap_err();
+        assert_eq!(err.code(), 2);
+    }
+
+    #[test]
+    fn open_non_project_is_usage_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        let err = Project::open(tmp.path()).unwrap_err();
+        assert_eq!(err.code(), 1);
+    }
+}

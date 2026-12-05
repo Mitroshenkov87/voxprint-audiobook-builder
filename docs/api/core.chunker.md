@@ -1,3 +1,0 @@
-# `core.chunker`
-
-::: core.chunker

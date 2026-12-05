@@ -1,3 +1,0 @@
-# `core.asr`
-
-::: core.asr

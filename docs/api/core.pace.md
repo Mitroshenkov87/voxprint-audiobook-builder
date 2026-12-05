@@ -1,3 +1,0 @@
-# `core.pace`
-
-::: core.pace

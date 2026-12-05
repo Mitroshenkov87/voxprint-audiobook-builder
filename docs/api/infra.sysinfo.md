@@ -1,3 +1,0 @@
-# `infra.sysinfo`
-
-::: infra.sysinfo

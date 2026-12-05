@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Build and install Audiobook Builder on Linux, register it with VOXPrint MDL and (unless --no-models) let MDL fetch
+# the narrator base model and the four ready voices into the shared store.
+#   --prefix DIR    install folder (default /opt/voxprint-ai-suite/audiobook-builder)
+#   --bin-dir DIR   where the two commands are linked (default ~/.local/bin)
+#   --no-models     skip the model download (CI)
+#   --qwen3         install the Qwen3-TTS engine into the worker (torch CPU; add --cuda for CUDA)
+set -euo pipefail
+src="$(cd "$(dirname "$0")/.." && pwd)"
+prefix=/opt/voxprint-ai-suite/audiobook-builder; bindir="$HOME/.local/bin"; models=1; engine=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --prefix) prefix="$2"; shift ;;
+    --bin-dir) bindir="$2"; shift ;;
+    --no-models) models=0 ;;
+    --qwen3) engine+=(--qwen3) ;;
+    --cuda) engine+=(--cuda) ;;
+    *) echo "unknown option: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+cd "$src"
+cargo build --release --locked --workspace
+mkdir -p "$prefix/bin" "$prefix/share/voxprint-audiobook" "$prefix/share/worker" "$bindir"
+install -m 755 target/release/voxprint-audiobook target/release/voxprint-audiobook-ui "$prefix/bin/"
+cp app/mdl.json app/voices.json "$prefix/share/voxprint-audiobook/"
+cp app/mdl.json "$prefix/mdl.json"
+rm -rf "$prefix/share/worker/voxprint_audiobook_worker"
+cp -r worker/voxprint_audiobook_worker worker/pyproject.toml worker/README.md "$prefix/share/worker/"
+scripts/worker-env.sh --worker-dir "$prefix/share/worker" --mdl "${engine[@]}"
+ln -sf "$prefix/bin/voxprint-audiobook" "$bindir/voxprint-audiobook"
+ln -sf "$prefix/bin/voxprint-audiobook-ui" "$bindir/voxprint-audiobook-ui"
+mdl="$prefix/share/worker/.venv/bin/voxprint-mdl"
+version="$(grep -m1 '^version' crates/vxa-cli/Cargo.toml | cut -d'"' -f2)"
+"$mdl" register --app audiobook-builder --path "$prefix" --display-name "VOXPrint AI Audiobook Builder" \
+  --version "$version" --descriptor "$prefix/mdl.json"
+if [ "$models" = 1 ]; then
+  "$mdl" ensure --app-manifest "$prefix/mdl.json" --model qwen3-tts-1.7b-base \
+    --model voice-levi --model voice-natan --model voice-miriam --model voice-noa
+fi
+echo "installed: $prefix (commands in $bindir)" >&2

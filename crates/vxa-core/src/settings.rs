@@ -1,0 +1,305 @@
+//! Persistent settings in `config_dir()/settings.json`, with validation.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::{Result, VxaError};
+use crate::paths;
+
+/// Base (non-`advanced.`) setting keys.
+pub const BASE_KEYS: &[&str] = &[
+    "python",
+    "mdl",
+    "engine",
+    "device",
+    "gpu_backend",
+    "preset",
+    "language",
+    "export_format",
+    "worker_dir",
+];
+
+/// Keys allowed under the `advanced.` prefix (preset overrides).
+pub const ADVANCED_KEYS: &[&str] = &[
+    "temperature",
+    "top_p",
+    "top_k",
+    "repetition_penalty",
+    "max_new_tokens",
+    "chunk_chars",
+    "model_size",
+];
+
+/// User settings; every field has a default so a missing/partial file loads fine.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub python: String,
+    pub mdl: String,
+    pub engine: String,
+    pub device: String,
+    pub gpu_backend: String,
+    pub preset: String,
+    pub language: String,
+    pub export_format: String,
+    pub worker_dir: String,
+    /// Raw preset overrides (`settings set advanced.<key> <value>`), stored as strings.
+    pub advanced: BTreeMap<String, String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            python: String::new(),
+            mdl: String::new(),
+            engine: "auto".to_string(),
+            device: "auto".to_string(),
+            gpu_backend: "cuda".to_string(),
+            preset: "balanced".to_string(),
+            language: "ru".to_string(),
+            export_format: "wav".to_string(),
+            worker_dir: String::new(),
+            advanced: BTreeMap::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// `config_dir()/settings.json`.
+    pub fn path() -> PathBuf {
+        paths::config_dir().join("settings.json")
+    }
+
+    /// Load from the default path; a missing or unreadable file yields defaults.
+    pub fn load() -> Self {
+        Self::load_from(&Self::path())
+    }
+
+    pub fn load_from(path: &Path) -> Self {
+        match std::fs::read_to_string(path) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
+            Err(_) => Self::default(),
+        }
+    }
+
+    pub fn save(&self) -> Result<()> {
+        self.save_to(&Self::path())
+    }
+
+    /// Atomic write (tmp file + rename).
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    }
+
+    /// All keys with current values, `advanced.*` included.
+    pub fn list(&self) -> BTreeMap<String, String> {
+        let mut map = BTreeMap::new();
+        map.insert("python".to_string(), self.python.clone());
+        map.insert("mdl".to_string(), self.mdl.clone());
+        map.insert("engine".to_string(), self.engine.clone());
+        map.insert("device".to_string(), self.device.clone());
+        map.insert("gpu_backend".to_string(), self.gpu_backend.clone());
+        map.insert("preset".to_string(), self.preset.clone());
+        map.insert("language".to_string(), self.language.clone());
+        map.insert("export_format".to_string(), self.export_format.clone());
+        map.insert("worker_dir".to_string(), self.worker_dir.clone());
+        for (key, value) in &self.advanced {
+            map.insert(format!("advanced.{key}"), value.clone());
+        }
+        map
+    }
+
+    /// Current value of one key. Unknown keys are a usage error; unset
+    /// `advanced.*` keys read as empty.
+    pub fn get(&self, key: &str) -> Result<String> {
+        match key {
+            "python" => Ok(self.python.clone()),
+            "mdl" => Ok(self.mdl.clone()),
+            "engine" => Ok(self.engine.clone()),
+            "device" => Ok(self.device.clone()),
+            "gpu_backend" => Ok(self.gpu_backend.clone()),
+            "preset" => Ok(self.preset.clone()),
+            "language" => Ok(self.language.clone()),
+            "export_format" => Ok(self.export_format.clone()),
+            "worker_dir" => Ok(self.worker_dir.clone()),
+            _ => {
+                if let Some(sub) = key.strip_prefix("advanced.") {
+                    if !ADVANCED_KEYS.contains(&sub) {
+                        return Err(VxaError::usage(format!("unknown setting key: {key}")));
+                    }
+                    Ok(self.advanced.get(sub).cloned().unwrap_or_default())
+                } else {
+                    Err(VxaError::usage(format!("unknown setting key: {key}")))
+                }
+            }
+        }
+    }
+
+    /// Validate and assign. Setting an `advanced.*` key to an empty value
+    /// clears the override.
+    pub fn set(&mut self, key: &str, value: &str) -> Result<()> {
+        validate(key, value)?;
+        match key {
+            "python" => self.python = value.to_string(),
+            "mdl" => self.mdl = value.to_string(),
+            "engine" => self.engine = value.to_string(),
+            "device" => self.device = value.to_string(),
+            "gpu_backend" => self.gpu_backend = value.to_string(),
+            "preset" => self.preset = value.to_string(),
+            "language" => self.language = value.to_string(),
+            "export_format" => self.export_format = value.to_string(),
+            "worker_dir" => self.worker_dir = value.to_string(),
+            _ => {
+                let sub = key.strip_prefix("advanced.").expect("validated key");
+                if value.is_empty() {
+                    self.advanced.remove(sub);
+                } else {
+                    self.advanced.insert(sub.to_string(), value.to_string());
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn one_of(key: &str, value: &str, allowed: &[&str]) -> Result<()> {
+    if allowed.contains(&value) {
+        Ok(())
+    } else {
+        Err(VxaError::usage(format!(
+            "invalid value for {key}: {value:?} (expected one of: {})",
+            allowed.join(", ")
+        )))
+    }
+}
+
+/// Validate a `key value` pair without applying it.
+pub fn validate(key: &str, value: &str) -> Result<()> {
+    match key {
+        "python" | "mdl" | "device" | "worker_dir" => Ok(()),
+        "engine" => one_of(key, value, &["auto", "mock", "qwen3"]),
+        "gpu_backend" => one_of(key, value, &["cuda", "vulkan", "cpu"]),
+        "preset" => one_of(key, value, &["fast", "balanced", "best"]),
+        "export_format" => one_of(key, value, &["wav", "flac", "mp3", "m4b"]),
+        "language" => {
+            if value.trim().is_empty() {
+                Err(VxaError::usage("language must not be empty"))
+            } else {
+                Ok(())
+            }
+        }
+        _ => {
+            if let Some(sub) = key.strip_prefix("advanced.") {
+                validate_advanced(sub, value)
+            } else {
+                Err(VxaError::usage(format!("unknown setting key: {key}")))
+            }
+        }
+    }
+}
+
+fn validate_advanced(sub: &str, value: &str) -> Result<()> {
+    if value.is_empty() {
+        return Ok(()); // clears the override
+    }
+    let usage = |m: String| Err(VxaError::usage(m));
+    match sub {
+        "temperature" | "top_p" | "repetition_penalty" => match value.parse::<f64>() {
+            Ok(v) if v.is_finite() && v >= 0.0 => Ok(()),
+            _ => usage(format!(
+                "advanced.{sub} must be a non-negative number, got {value:?}"
+            )),
+        },
+        "top_k" | "max_new_tokens" | "chunk_chars" => match value.parse::<u64>() {
+            Ok(v) if v >= 1 => Ok(()),
+            _ => usage(format!(
+                "advanced.{sub} must be a positive integer, got {value:?}"
+            )),
+        },
+        "model_size" => {
+            let valid = {
+                let (num, suffix) = value.split_at(value.len().saturating_sub(1));
+                suffix == "B" && !num.is_empty() && num.parse::<f64>().is_ok()
+            };
+            if valid {
+                Ok(())
+            } else {
+                usage(format!(
+                    "advanced.model_size must look like \"1.7B\", got {value:?}"
+                ))
+            }
+        }
+        _ => usage(format!("unknown setting key: advanced.{sub}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_load_without_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Settings::load_from(&dir.path().join("missing.json"));
+        assert_eq!(s.engine, "auto");
+        assert_eq!(s.gpu_backend, "cuda");
+        assert_eq!(s.preset, "balanced");
+        assert_eq!(s.language, "ru");
+        assert_eq!(s.export_format, "wav");
+    }
+
+    #[test]
+    fn roundtrip_and_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut s = Settings::default();
+        s.set("engine", "mock").unwrap();
+        s.set("advanced.temperature", "0.42").unwrap();
+        s.save_to(&path).unwrap();
+        let loaded = Settings::load_from(&path);
+        assert_eq!(loaded.get("engine").unwrap(), "mock");
+        assert_eq!(loaded.get("advanced.temperature").unwrap(), "0.42");
+        let list = loaded.list();
+        assert_eq!(list.get("engine").unwrap(), "mock");
+        assert_eq!(list.get("advanced.temperature").unwrap(), "0.42");
+        assert!(list.contains_key("gpu_backend"));
+    }
+
+    #[test]
+    fn unknown_key_is_usage_error() {
+        let mut s = Settings::default();
+        assert_eq!(s.set("bogus", "1").unwrap_err().code(), 1);
+        assert_eq!(s.get("bogus").unwrap_err().code(), 1);
+        assert_eq!(s.set("advanced.bogus", "1").unwrap_err().code(), 1);
+    }
+
+    #[test]
+    fn bad_values_are_usage_errors() {
+        let mut s = Settings::default();
+        assert_eq!(s.set("gpu_backend", "metal").unwrap_err().code(), 1);
+        assert_eq!(s.set("engine", "vllm").unwrap_err().code(), 1);
+        assert_eq!(s.set("preset", "ultra").unwrap_err().code(), 1);
+        assert_eq!(s.set("export_format", "ogg").unwrap_err().code(), 1);
+        assert_eq!(s.set("language", "").unwrap_err().code(), 1);
+        assert_eq!(s.set("advanced.temperature", "hot").unwrap_err().code(), 1);
+        assert_eq!(s.set("advanced.top_k", "0").unwrap_err().code(), 1);
+        assert_eq!(s.set("advanced.model_size", "big").unwrap_err().code(), 1);
+    }
+
+    #[test]
+    fn empty_advanced_value_clears_override() {
+        let mut s = Settings::default();
+        s.set("advanced.top_k", "30").unwrap();
+        assert_eq!(s.get("advanced.top_k").unwrap(), "30");
+        s.set("advanced.top_k", "").unwrap();
+        assert_eq!(s.get("advanced.top_k").unwrap(), "");
+    }
+}

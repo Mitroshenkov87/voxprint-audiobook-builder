@@ -1,3 +1,0 @@
-# `infra.assets`
-
-::: infra.assets

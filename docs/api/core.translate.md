@@ -1,3 +1,0 @@
-# `core.translate`
-
-::: core.translate

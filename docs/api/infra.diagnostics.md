@@ -1,3 +1,0 @@
-# `infra.diagnostics`
-
-::: infra.diagnostics

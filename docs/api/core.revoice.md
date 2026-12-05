@@ -1,3 +1,0 @@
-# `core.revoice`
-
-::: core.revoice

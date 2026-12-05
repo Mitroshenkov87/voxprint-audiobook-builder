@@ -1,3 +1,0 @@
-# `core.languages`
-
-::: core.languages

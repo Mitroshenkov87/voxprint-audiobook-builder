@@ -1,3 +1,0 @@
-# `infra.preload`
-
-::: infra.preload

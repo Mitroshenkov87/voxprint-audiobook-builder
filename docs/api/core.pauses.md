@@ -1,3 +1,0 @@
-# `core.pauses`
-
-::: core.pauses
