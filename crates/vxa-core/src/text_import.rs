@@ -96,11 +96,14 @@ pub fn import_fb2(bytes: &[u8]) -> Result<ImportedText> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                let name = e.local_name().as_ref().to_vec();
+                let name = e.local_name().as_ref().as_bytes().to_vec();
                 match name.as_slice() {
                     b"body" => {
                         // Skip named bodies (notes, comments).
-                        let named = e.attributes().flatten().any(|a| a.key.as_ref() == b"name");
+                        let named = e
+                            .attributes()
+                            .flatten()
+                            .any(|a| a.key.as_ref().as_bytes() == b"name");
                         if !named {
                             in_body = true;
                         }
@@ -130,7 +133,7 @@ pub fn import_fb2(bytes: &[u8]) -> Result<ImportedText> {
                 }
             }
             Ok(Event::Empty(e)) => {
-                if e.local_name().as_ref() == b"empty-line" && in_p {
+                if e.local_name().as_ref().as_bytes() == b"empty-line" && in_p {
                     let para = normalize_ws(&buf);
                     if !para.is_empty() {
                         out.push_str(&para);
@@ -146,11 +149,11 @@ pub fn import_fb2(bytes: &[u8]) -> Result<ImportedText> {
             }
             Ok(Event::CData(e)) => {
                 if in_section_title || in_book_title || in_p {
-                    buf.push_str(&String::from_utf8_lossy(e.as_ref()));
+                    buf.push_str(&String::from_utf8_lossy(e.as_ref().as_bytes()));
                 }
             }
             Ok(Event::End(e)) => {
-                let name = e.local_name().as_ref().to_vec();
+                let name = e.local_name().as_ref().as_bytes().to_vec();
                 match name.as_slice() {
                     b"body" => in_body = false,
                     b"section" if in_body => {
@@ -279,10 +282,13 @@ fn parse_container(xml: &str) -> Option<String> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
-                if e.local_name().as_ref() == b"rootfile" {
+                if e.local_name().as_ref().as_bytes() == b"rootfile" {
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"full-path" {
-                            return Some(String::from_utf8_lossy(attr.value.as_ref()).into_owned());
+                        if attr.key.as_ref().as_bytes() == b"full-path" {
+                            return Some(
+                                String::from_utf8_lossy(attr.value.as_ref().as_bytes())
+                                    .into_owned(),
+                            );
                         }
                     }
                 }
@@ -315,27 +321,30 @@ fn parse_opf(xml: &str) -> Result<OpfPackage> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
-                let name = e.local_name().as_ref().to_vec();
+                let name = e.local_name().as_ref().as_bytes().to_vec();
                 match name.as_slice() {
                     b"item" => {
                         let mut id = None;
                         let mut href = None;
                         let mut media_type = String::new();
                         for attr in e.attributes().flatten() {
-                            match attr.key.as_ref() {
+                            match attr.key.as_ref().as_bytes() {
                                 b"id" => {
                                     id = Some(
-                                        String::from_utf8_lossy(attr.value.as_ref()).into_owned(),
+                                        String::from_utf8_lossy(attr.value.as_ref().as_bytes())
+                                            .into_owned(),
                                     )
                                 }
                                 b"href" => {
                                     href = Some(
-                                        String::from_utf8_lossy(attr.value.as_ref()).into_owned(),
+                                        String::from_utf8_lossy(attr.value.as_ref().as_bytes())
+                                            .into_owned(),
                                     )
                                 }
                                 b"media-type" => {
                                     media_type =
-                                        String::from_utf8_lossy(attr.value.as_ref()).into_owned()
+                                        String::from_utf8_lossy(attr.value.as_ref().as_bytes())
+                                            .into_owned()
                                 }
                                 _ => {}
                             }
@@ -346,9 +355,10 @@ fn parse_opf(xml: &str) -> Result<OpfPackage> {
                     }
                     b"itemref" => {
                         for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"idref" {
+                            if attr.key.as_ref().as_bytes() == b"idref" {
                                 package.spine.push(
-                                    String::from_utf8_lossy(attr.value.as_ref()).into_owned(),
+                                    String::from_utf8_lossy(attr.value.as_ref().as_bytes())
+                                        .into_owned(),
                                 );
                             }
                         }
@@ -366,7 +376,7 @@ fn parse_opf(xml: &str) -> Result<OpfPackage> {
                 }
             }
             Ok(Event::End(e)) => {
-                if e.local_name().as_ref() == b"title" && in_metadata_title {
+                if e.local_name().as_ref().as_bytes() == b"title" && in_metadata_title {
                     in_metadata_title = false;
                     let title = normalize_ws(&buf);
                     if !title.is_empty() && package.title.is_none() {
@@ -436,7 +446,7 @@ fn strip_xhtml(src: &str) -> (String, Option<String>) {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                let name = e.local_name().as_ref().to_vec();
+                let name = e.local_name().as_ref().as_bytes().to_vec();
                 if matches!(name.as_slice(), b"script" | b"style" | b"head") {
                     skip_depth += 1;
                 } else if is_heading(&name) {
@@ -448,7 +458,7 @@ fn strip_xhtml(src: &str) -> (String, Option<String>) {
                 }
             }
             Ok(Event::Empty(e)) => {
-                let name = e.local_name().as_ref().to_vec();
+                let name = e.local_name().as_ref().as_bytes().to_vec();
                 if is_block(&name) {
                     push_marker(&mut out);
                 }
@@ -464,7 +474,7 @@ fn strip_xhtml(src: &str) -> (String, Option<String>) {
             }
             Ok(Event::CData(e)) => {
                 if skip_depth == 0 {
-                    let t = String::from_utf8_lossy(e.as_ref()).into_owned();
+                    let t = String::from_utf8_lossy(e.as_ref().as_bytes()).into_owned();
                     out.push_str(&t);
                     if heading_depth > 0 {
                         heading_buf.push_str(&t);
@@ -472,7 +482,7 @@ fn strip_xhtml(src: &str) -> (String, Option<String>) {
                 }
             }
             Ok(Event::End(e)) => {
-                let name = e.local_name().as_ref().to_vec();
+                let name = e.local_name().as_ref().as_bytes().to_vec();
                 if matches!(name.as_slice(), b"script" | b"style" | b"head") {
                     skip_depth = skip_depth.saturating_sub(1);
                 } else if is_heading(&name) {
@@ -511,7 +521,7 @@ fn push_marker(out: &mut String) {
 
 /// Decode and unescape a text event (UTF-8, standard XML entities).
 fn xml_text(e: &BytesText) -> String {
-    let raw = String::from_utf8_lossy(e.as_ref()).into_owned();
+    let raw = String::from_utf8_lossy(e.as_ref().as_bytes()).into_owned();
     quick_xml::escape::unescape(&raw)
         .map(|c| c.into_owned())
         .unwrap_or(raw)

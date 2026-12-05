@@ -121,5 +121,5 @@ def _syllable(freq: float, seconds: float, rng: random.Random) -> np.ndarray:
     wave = np.zeros(n, dtype=np.float32)
     for k in range(1, 6):
         wave += np.float32(0.5 / k) * np.sin(k * phase)
-    envelope = np.sin(np.pi * np.arange(n, dtype=np.float32) / max(n - 1, 1)) ** 0.7
+    envelope = np.clip(np.sin(np.pi * np.arange(n, dtype=np.float32) / max(n - 1, 1)), 0.0, 1.0) ** 0.7
     return (wave * envelope).astype(np.float32)
