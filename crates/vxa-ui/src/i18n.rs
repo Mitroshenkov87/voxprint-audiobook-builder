@@ -228,7 +228,7 @@ pub fn localize(message: &str) -> String {
         let Some(text) = ru(template) else { continue };
         let args: Vec<String> = if template == "cleared the cache ({} bytes)" {
             args.iter()
-                .map(|a| a.parse().map(bytes).unwrap_or_else(|_| (*a).to_string()))
+                .map(|a| a.parse().map_or_else(|_| (*a).to_string(), bytes))
                 .collect()
         } else {
             args.iter().map(|a| (*a).to_string()).collect()
@@ -271,7 +271,9 @@ mod tests {
 
     #[test]
     fn placeholders_fill_in_order_and_missing_keys_fall_back_to_english() {
-        let _guard = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = LANG_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         set_lang(Lang::En);
         assert_eq!(tf("{} of {}", &[&1, &3]), "1 of 3");
         assert_eq!(t("no such key in the table"), "no such key in the table");
@@ -287,7 +289,9 @@ mod tests {
 
     #[test]
     fn core_messages_are_localized_and_unknown_ones_stay_english() {
-        let _guard = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = LANG_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         set_lang(Lang::Ru);
         assert_eq!(
             localize("split into 3 chapters"),

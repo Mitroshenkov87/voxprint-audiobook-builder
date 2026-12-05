@@ -32,8 +32,7 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
                 s(&v["license"]),
                 v["licence_tag"]
                     .as_str()
-                    .map(|t| format!(" ({t})"))
-                    .unwrap_or_default(),
+                    .map_or_default(|t| format!(" ({t})")),
                 v["installed"].as_bool().unwrap_or(false),
             )
         }),
@@ -62,8 +61,7 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
                 s(&m["license"]),
                 m["licence_tag"]
                     .as_str()
-                    .map(|t| format!(" ({t})"))
-                    .unwrap_or_default(),
+                    .map_or_default(|t| format!(" ({t})")),
             )
         }),
         Action::ModelNeeds { .. } | Action::ModelDownload { .. } => {
@@ -76,8 +74,7 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
                     s(&p["license"]),
                     p["licence_tag"]
                         .as_str()
-                        .map(|t| format!(" ({t})"))
-                        .unwrap_or_default(),
+                        .map_or_default(|t| format!(" ({t})")),
                 )
             });
             if lines.is_empty() {
@@ -90,8 +87,7 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
                         s(&p["license"]),
                         p["licence_tag"]
                             .as_str()
-                            .map(|t| format!(" ({t})"))
-                            .unwrap_or_default(),
+                            .map_or_default(|t| format!(" ({t})")),
                     )
                 });
             }
@@ -106,13 +102,12 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
         Action::SettingsList => data
             .get("settings")
             .and_then(Value::as_object)
-            .map(|settings| {
+            .map_or_default(|settings| {
                 settings
                     .iter()
                     .map(|(k, v)| format!("{k} = {}", s(v)))
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
         Action::PresetList => rows(data, "presets", |p| {
             format!(
                 "{:<9} temperature={} top_p={} top_k={} rep_penalty={} max_tokens={} chunk_chars={} model={}",
@@ -170,8 +165,7 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
 fn rows(data: &Map<String, Value>, key: &str, render: impl Fn(&Value) -> String) -> Vec<String> {
     data.get(key)
         .and_then(Value::as_array)
-        .map(|items| items.iter().map(render).collect())
-        .unwrap_or_default()
+        .map_or_default(|items| items.iter().map(render).collect())
 }
 
 fn compact(v: &Value) -> String {

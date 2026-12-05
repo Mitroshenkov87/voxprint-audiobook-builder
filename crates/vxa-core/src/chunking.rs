@@ -171,8 +171,7 @@ pub fn trailing_pause(text: &str) -> Pause {
     let trimmed = text.trim_end().trim_end_matches(is_closing_quote);
     let mut tail = trimmed.chars().rev();
     match (tail.next(), tail.next()) {
-        (Some('…'), _) => Pause::Ellipsis,
-        (Some('.'), Some('.')) => Pause::Ellipsis,
+        (Some('…'), _) | (Some('.'), Some('.')) => Pause::Ellipsis,
         (Some('.' | '!' | '?'), _) => Pause::Sentence,
         (Some(','), _) => Pause::Comma,
         (Some(';' | ':' | '—' | '–'), _) => Pause::Colon,

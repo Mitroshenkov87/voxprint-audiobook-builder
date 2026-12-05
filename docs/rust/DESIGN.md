@@ -1,9 +1,9 @@
 # Audiobook Builder (Rust) - design
 
-Status: rewrite of the PySide6 app. The Rust app owns UI, projects, text, chapters, audio assembly, export and the CLI.
+The Rust app owns UI, projects, text, chapters, audio assembly, export and the CLI.
 Models run in a separate Python worker process. Models are fetched and removed only through VOXPrint MDL
 (`voxprint-mdl`, voxprint-common v0.8.0 = ab7f1a04095cd998a590963649be69e4ee11a246) and live in the shared store
-`~/.local/share/voxprint-ai-suite/models` (`VOXPRINT_HOME` overrides the suite home). UI in Russian (default) or English. Linux first.
+`~/.local/share/voxprint-ai-suite/models` (`VOXPRINT_HOME` overrides the suite home). UI in English (default) or Russian. Linux first.
 
 ## Layout
 - `Cargo.toml` - cargo workspace (edition 2024, resolver 3).
@@ -79,9 +79,18 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
   applies it BEFORE the automatic pass. The worker (`stress.py`) converts U+0301 to `+`, runs RUAccent 1.6.0
   (omograph turbo2, CPU, files from the MDL tree only, never the Hugging Face cache) and converts back. The chunk hash
   includes model, stress flag, pace and the dictionary digest.
-- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. Pauses: `pause_sentence_ms` / `pause_paragraph_ms`
-  replace the fixed 300 ms; blank lines make paragraph joints; `...` or an ellipsis followed by a lowercase letter or a
-  dash does not end a sentence.
+- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. `...` or an ellipsis followed by a lowercase letter or
+  a dash does not end a sentence.
+- Chunks and pauses (`chunking.rs`, `audio::join_chunks`): text is cut at sentence ends first; only a sentence longer than
+  `chunk_chars` is cut, at the strongest punctuation that fits (`;` `:` dash, then `,`, then a space); a short sentence is
+  not packed onto a long chunk. The RU model defaults to `chunk_chars` 100 (`advanced.chunk_chars` still wins). Each
+  chunk carries the pause after it, from the punctuation it ends with: comma 250 ms, colon/semicolon/dash 350 ms (both
+  capped by the sentence pause), sentence end = `pause_sentence_ms`, `...` = 1.3x that, paragraph end =
+  `pause_paragraph_ms`, all divided by the pace. The model's own leading and trailing silence is cut to 40 ms
+  (8 ms fades) before joining, so the pause is the real speech-to-speech silence. `narrate sample` uses the same logic.
+- Seed: `seed` setting, `random` (default; a new seed per run, shown in the result and sent to the worker with every
+  chunk) or a whole number (same take every time). A random seed is not part of the chunk cache key, so an interrupted
+  run resumes; a fixed seed is.
 - Mirrors: `Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf` and
   `Mitroshenkov87/voxprint-mirror-ruaccent-accentuator`, pinned revisions, per-file sha256, mirror first. Only runtime
   files are mirrored (the original's evaluation detector is not).

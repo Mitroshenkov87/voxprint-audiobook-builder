@@ -14,7 +14,7 @@ scripts/install-linux.sh --qwen3        # /opt/voxprint-ai-suite/audiobook-build
 
 ## UI
 ```bash
-voxprint-audiobook-ui                   # tabs: Project, Voices, Narrate, Export, Models, Settings, Training
+voxprint-audiobook-ui                   # pages: Book, Voices, Training, Models, Settings
 voxprint-audiobook-ui --script steps.json --exit-when-done   # headless (xvfb-run) agent/smoke mode
 ```
 `steps.json` is a JSON array of `{"cli": "<command path>", "args": {...}}`, the same actions as the CLI.
@@ -52,8 +52,9 @@ voxprint-audiobook --project ~/Books/Duel project model ru            # this boo
 voxprint-audiobook --project ~/Books/Duel stress set замок "з+амок"    # per-word stress, applied before the automatic pass
 voxprint-audiobook --project ~/Books/Duel stress list|remove|preview
 voxprint-audiobook settings set pace 0.9                               # 0.75-1.25, pitch kept
-voxprint-audiobook settings set pause_sentence_ms 350
+voxprint-audiobook settings set pause_sentence_ms 350                  # sentence end, speech to speech; comma/colon/... follow from it
 voxprint-audiobook settings set pause_paragraph_ms 800
+voxprint-audiobook settings set seed 12345                             # same take every time; "random" (default) = new take, seed shown
 voxprint-audiobook narrate sample --voice levi --model ru --text "Если вы слышите мой голос..." --out levi-ru.wav
 ```
 A stress is written `з+амок` (plus before the vowel) or `зАмок`, or with U+0301 after the vowel. Marks are only

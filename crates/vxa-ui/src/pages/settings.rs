@@ -278,8 +278,7 @@ impl App {
         let current = |key: &str| {
             self.settings
                 .get(key)
-                .map(String::as_str)
-                .unwrap_or_default()
+                .map_or_default(String::as_str)
                 .to_string()
         };
         let mut changed = Vec::new();

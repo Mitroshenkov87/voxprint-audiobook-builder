@@ -878,7 +878,7 @@ fn narrate_chapter_book_and_export() {
         .join("cache")
         .join("audiobook-builder")
         .join("jobs");
-    let leftover = std::fs::read_dir(&jobs).map(|d| d.count()).unwrap_or(0);
+    let leftover = std::fs::read_dir(&jobs).map_or(0, std::iter::Iterator::count);
     assert_eq!(leftover, 0, "chunk cache of a finished chapter was kept");
 
     // narrate book -> every chapter has audio.

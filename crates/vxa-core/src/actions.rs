@@ -762,10 +762,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             let mut data = Map::new();
             data.insert("chapters".to_string(), json!(chapters.len()));
             data.insert("files".to_string(), json!(chapters));
-            data.insert(
-                "seconds".to_string(),
-                json!((total * 100.0).round() / 100.0),
-            );
+            data.insert("seconds".to_string(), json!(narration::round2(total)));
             Ok(Outcome::ok(
                 format!(
                     "book narrated: {} chapters, {:.1} s total",
@@ -783,7 +780,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             data.insert("chapters".to_string(), json!(exported.chapters));
             data.insert(
                 "seconds".to_string(),
-                json!((exported.seconds * 100.0).round() / 100.0),
+                json!(narration::round2(exported.seconds)),
             );
             Ok(Outcome::ok(
                 format!(
@@ -865,9 +862,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             let needed: Vec<String> = unique
                 .iter()
                 .filter(|id| {
-                    models::get(id)
-                        .map(|m| m.state(&blobs) != models::ModelState::Installed)
-                        .unwrap_or(false)
+                    models::get(id).is_ok_and(|m| m.state(&blobs) != models::ModelState::Installed)
                 })
                 .cloned()
                 .collect();
@@ -1019,8 +1014,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 voice_name: voice_name.clone().unwrap_or_else(|| {
                     dataset_abs
                         .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "voice".to_string())
+                        .map_or_else(|| "voice".to_string(), |n| n.to_string_lossy().into_owned())
                 }),
                 dataset_dir: dataset_abs.to_string_lossy().into_owned(),
                 ..TrainingConfig::default()
@@ -1431,7 +1425,7 @@ pub fn cancelled(cancel: &AtomicBool) -> bool {
     cancel.load(Ordering::SeqCst)
 }
 
-/// Real LoRA training through the worker (`train` op, CUDA). The voice
+/// Real `LoRA` training through the worker (`train` op, CUDA). The voice
 /// package lands in `<project>/trained/<voice id>/`.
 fn run_training(
     project_dir: &std::path::Path,

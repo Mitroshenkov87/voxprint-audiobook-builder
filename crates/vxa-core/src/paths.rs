@@ -31,7 +31,7 @@ fn data_base() -> PathBuf {
     }
 }
 
-/// Suite home, shared by every VOXPrint app: `$VOXPRINT_HOME`, else
+/// Suite home, shared by every `VOXPrint` app: `$VOXPRINT_HOME`, else
 /// `%LOCALAPPDATA%\VOXPrint AI Suite` (Windows) or
 /// `$XDG_DATA_HOME/voxprint-ai-suite` (`~/.local/share/voxprint-ai-suite`).
 pub fn suite_home() -> PathBuf {
@@ -82,7 +82,7 @@ pub fn models_dir_source() -> &'static str {
 }
 
 /// Write `models_dir` into `suite.json`, keeping every other key. Files
-/// already downloaded stay where they are; every VOXPrint app reads the new
+/// already downloaded stay where they are; every `VOXPrint` app reads the new
 /// root from then on.
 pub fn set_suite_models_dir(dir: &std::path::Path) -> std::io::Result<()> {
     let file = suite_settings_file();
@@ -167,10 +167,10 @@ pub fn dir_size(dir: &std::path::Path) -> u64 {
         return 0;
     };
     entries
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .map(|entry| match entry.file_type() {
             Ok(kind) if kind.is_dir() => dir_size(&entry.path()),
-            Ok(kind) if kind.is_file() => entry.metadata().map(|m| m.len()).unwrap_or(0),
+            Ok(kind) if kind.is_file() => entry.metadata().map_or(0, |m| m.len()),
             _ => 0,
         })
         .sum()
@@ -261,10 +261,7 @@ pub fn find_on_path(name: &str) -> Option<PathBuf> {
 #[cfg(unix)]
 fn is_executable(path: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    path.is_file()
-        && std::fs::metadata(path)
-            .map(|m| m.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
+    path.is_file() && std::fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
 }
 
 #[cfg(not(unix))]

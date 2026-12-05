@@ -459,13 +459,12 @@ impl App {
     pub(crate) fn chapter_sample(&self) -> String {
         vxa_core::project::Project::open(&self.project_path())
             .ok()
-            .map(|project| {
+            .map_or_default(|project| {
                 vxa_core::actions::project_text_sample(&project)
                     .chars()
                     .take(400)
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// The project folder in use.
@@ -790,8 +789,7 @@ impl App {
                     .data
                     .get("out")
                     .and_then(Value::as_str)
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| self.project_path().join("audio"));
+                    .map_or_else(|| self.project_path().join("audio"), PathBuf::from);
                 self.result_bar = Some(ResultBar {
                     page: Page::Book,
                     text: t("Narration finished. The audio is in the project's audio folder; temporary files were removed.").to_string(),
@@ -856,15 +854,16 @@ impl App {
                 });
             }
             "stress list" => {
-                self.stress_words = data
-                    .get("words")
-                    .and_then(Value::as_object)
-                    .map(|map| {
-                        map.iter()
-                            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                self.stress_words =
+                    data.get("words")
+                        .and_then(Value::as_object)
+                        .map_or_default(|map| {
+                            map.iter()
+                                .map(|(k, v)| {
+                                    (k.clone(), v.as_str().unwrap_or_default().to_string())
+                                })
+                                .collect()
+                        });
             }
             "stress preview" => {
                 self.stress_preview = Some(str_field(data.get("text")));
@@ -889,7 +888,7 @@ impl App {
                 self.chapters = data
                     .get("chapters")
                     .and_then(Value::as_array)
-                    .map(|rows| {
+                    .map_or_default(|rows| {
                         rows.iter()
                             .map(|row| ChapterRow {
                                 index: row.get("index").and_then(Value::as_u64).unwrap_or(0) as u32,
@@ -897,8 +896,7 @@ impl App {
                                 audio: opt_str_field(row.get("audio")),
                             })
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
                 if self
                     .chapter_n
                     .is_none_or(|n| n as usize > self.chapters.len())
@@ -916,7 +914,7 @@ impl App {
                 self.voices = data
                     .get("voices")
                     .and_then(Value::as_array)
-                    .map(|rows| {
+                    .map_or_default(|rows| {
                         rows.iter()
                             .map(|row| {
                                 let id = str_field(row.get("id"));
@@ -935,24 +933,23 @@ impl App {
                                         .get("installed")
                                         .and_then(Value::as_bool)
                                         .unwrap_or(false),
-                                    reader: known.map(|v| v.reader.clone()).unwrap_or_default(),
+                                    reader: known.map_or_default(|v| v.reader.clone()),
                                     package: known
                                         .map(|v| v.package.clone())
                                         .filter(|p| !p.is_empty()),
-                                    model_id: known.map(|v| v.model_id.clone()).unwrap_or_default(),
+                                    model_id: known.map_or_default(|v| v.model_id.clone()),
                                     id,
                                 }
                             })
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
             }
             "model list" => {
                 let partials = partial_bytes();
                 self.models = data
                     .get("models")
                     .and_then(Value::as_array)
-                    .map(|rows| {
+                    .map_or_default(|rows| {
                         rows.iter()
                             .map(|row| {
                                 let id = str_field(row.get("id"));
@@ -972,8 +969,7 @@ impl App {
                                 }
                             })
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
                 if !self.start_page_chosen {
                     self.start_page_chosen = true;
                     if self.narrator_missing() {
@@ -985,7 +981,7 @@ impl App {
                 self.storage = data
                     .get("locations")
                     .and_then(Value::as_array)
-                    .map(|rows| {
+                    .map_or_default(|rows| {
                         rows.iter()
                             .map(|row| StorageRow {
                                 key: str_field(row.get("key")),
@@ -999,8 +995,7 @@ impl App {
                                 note: str_field(row.get("note")),
                             })
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
             }
             "settings list" => {
                 if let Some(map) = data.get("settings").and_then(Value::as_object) {
@@ -1048,14 +1043,13 @@ impl App {
                 let engines = data
                     .get("engines")
                     .and_then(Value::as_array)
-                    .map(|engines| {
+                    .map_or_default(|engines| {
                         engines
                             .iter()
                             .filter_map(Value::as_str)
                             .collect::<Vec<_>>()
                             .join(", ")
-                    })
-                    .unwrap_or_default();
+                    });
                 self.worker_info = Some(engines);
             }
             _ => {}
@@ -1718,9 +1712,7 @@ pub(crate) fn feature_label(feature: &str, voices: &[VoiceRow]) -> String {
 }
 
 /// A byte count in the interface language.
-pub(crate) fn fmt_bytes(bytes: u64) -> String {
-    i18n::bytes(bytes)
-}
+pub(crate) use i18n::bytes as fmt_bytes;
 
 fn str_field(value: Option<&Value>) -> String {
     value

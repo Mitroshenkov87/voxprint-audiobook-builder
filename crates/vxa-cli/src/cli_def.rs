@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 use vxa_core::actions::Action;
 
-/// VOXPrint Audiobook Builder.
+/// `VOXPrint` Audiobook Builder.
 #[derive(Parser, Debug)]
 #[command(
     name = "voxprint-audiobook",
@@ -98,7 +98,7 @@ pub enum Commands {
         #[command(subcommand)]
         command: PresetCmd,
     },
-    /// Voice training (LoRA on Qwen3-TTS; real run needs CUDA).
+    /// Voice training (`LoRA` on Qwen3-TTS; real run needs CUDA).
     Training {
         #[command(subcommand)]
         command: TrainingCmd,
@@ -227,7 +227,7 @@ pub enum StorageCmd {
     Show,
     /// Delete the cache folder's contents.
     ClearCache,
-    /// Change the shared models folder for every VOXPrint app and move the
+    /// Change the shared models folder for every `VOXPrint` app and move the
     /// files already downloaded there (--keep-files leaves them behind).
     SetModelsDir {
         dir: PathBuf,
@@ -333,7 +333,7 @@ pub enum TrainingCmd {
         #[arg(long)]
         source_url: Option<String>,
     },
-    /// Train the voice (LoRA, needs an NVIDIA GPU); --dry-run only validates and plans.
+    /// Train the voice (`LoRA`, needs an NVIDIA GPU); --dry-run only validates and plans.
     Start {
         /// Validate the config and print the plan without training.
         #[arg(long)]
