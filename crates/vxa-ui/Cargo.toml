@@ -1,0 +1,25 @@
+[package]
+name = "vxa-ui"
+description = "voxprint-audiobook-ui desktop UI (craft-ui / egui)"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "vxa_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "voxprint-audiobook-ui"
+path = "src/main.rs"
+
+[dependencies]
+vxa-core = { path = "../vxa-core" }
+craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3", features = ["app"] }
+craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3" }
+craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "a9797dd9d04e35352e98b61bd9e4d99504cffdd3" }
+egui = { version = "0.37", default-features = false }
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
