@@ -8,7 +8,13 @@
 
 pub mod app;
 pub mod dispatch;
-pub mod panels;
+pub mod files;
+pub mod i18n;
+pub mod kit;
+pub mod pages;
+pub mod picker;
+pub mod prefs;
+pub mod reveal;
 pub mod script;
 
 pub use app::{App, AppArgs};
@@ -25,6 +31,11 @@ pub const UI_ACTIONS: &[&str] = &[
     "voice list",
     "voice pick",
     "voice preview",
+    "voice import",
+    "voice remove",
+    "storage show",
+    "storage clear-cache",
+    "storage set-models-dir",
     "narrate sample",
     "narrate chapter",
     "narrate book",

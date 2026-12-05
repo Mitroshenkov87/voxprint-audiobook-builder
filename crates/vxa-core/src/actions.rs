@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use crate::chapters::{self, SplitMode};
 use crate::error::{Result, VxaError};
 use crate::export;
+use crate::fsmove;
 use crate::mdl;
 use crate::models;
 use crate::narration;
@@ -62,6 +63,26 @@ pub enum Action {
         id: String,
         text: Option<String>,
         out: Option<PathBuf>,
+    },
+    VoiceImport {
+        path: PathBuf,
+        name: Option<String>,
+        gender: Option<String>,
+        language: Option<String>,
+        license: Option<String>,
+        /// Copy instead of move: the original stays where it is.
+        keep_source: bool,
+    },
+    VoiceRemove {
+        id: String,
+    },
+    StorageShow,
+    StorageClearCache,
+    StorageSetModelsDir {
+        dir: PathBuf,
+        /// Leave the files already downloaded in the old folder instead of
+        /// moving them to the new one.
+        keep_files: bool,
     },
     NarrateSample {
         voice: String,
@@ -308,6 +329,31 @@ pub static REGISTRY: &[ActionInfo] = &[
         cli: "worker status",
         ui_label: "Worker status",
         ui_panel: "Worker",
+    },
+    ActionInfo {
+        cli: "voice import",
+        ui_label: "Add voice",
+        ui_panel: "Voices",
+    },
+    ActionInfo {
+        cli: "voice remove",
+        ui_label: "Delete voice",
+        ui_panel: "Voices",
+    },
+    ActionInfo {
+        cli: "storage show",
+        ui_label: "Storage",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "storage clear-cache",
+        ui_label: "Clear cache",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "storage set-models-dir",
+        ui_label: "Change models folder",
+        ui_panel: "Settings",
     },
     ActionInfo {
         cli: "actions",
@@ -922,6 +968,172 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
+        Action::VoiceImport {
+            path,
+            name,
+            gender,
+            language,
+            license,
+            keep_source,
+        } => {
+            let voice = voices::import_package(
+                path,
+                &voices::ImportOptions {
+                    name: name.clone(),
+                    gender: gender.clone(),
+                    language: language.clone(),
+                    license: license.clone(),
+                    keep_source: *keep_source,
+                },
+            )?;
+            let mut data = Map::new();
+            data.insert("id".to_string(), json!(voice.id));
+            data.insert("name".to_string(), json!(voice.name));
+            data.insert("license".to_string(), json!(voice.license));
+            data.insert("package".to_string(), json!(voice.package));
+            Ok(Outcome::ok(
+                format!(
+                    "added voice {} ({}); the file was {}",
+                    voice.name,
+                    voice.id,
+                    if *keep_source { "copied" } else { "moved" }
+                ),
+                data,
+            ))
+        }
+        Action::VoiceRemove { id } => {
+            let voice = voices::get(id)?;
+            let mut data = Map::new();
+            data.insert("id".to_string(), json!(voice.id));
+            if let Some(removed) = voices::remove_user_voice(id)? {
+                data.insert("kind".to_string(), json!("added"));
+                data.insert("entry".to_string(), json!(removed.entry));
+                data.insert("package".to_string(), json!(removed.package));
+                return Ok(Outcome::ok(format!("deleted voice {}", voice.name), data));
+            }
+            // A catalog voice: remove its voice model from the shared store;
+            // the narrator (base model) stays. It can be downloaded again.
+            data.insert("kind".to_string(), json!("catalog"));
+            data.insert("model_id".to_string(), json!(voice.model_id));
+            if !models::is_installed(&voice.model_id) {
+                return Err(VxaError::usage(format!(
+                    "voice {} is not on disk; nothing to delete",
+                    voice.name
+                )));
+            }
+            let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
+            worker
+                .request(
+                    "model_remove",
+                    json!({"model_id": voice.model_id, "app": "audiobook-builder"}),
+                    None,
+                )
+                .map_err(to_vxa)?;
+            Ok(Outcome::ok(
+                format!(
+                    "deleted voice {} from disk (it can be downloaded again from Models)",
+                    voice.name
+                ),
+                data,
+            ))
+        }
+        Action::StorageShow => {
+            let rows = storage_rows();
+            let mut data = Map::new();
+            data.insert("locations".to_string(), json!(rows));
+            Ok(Outcome::ok(
+                format!("{} storage locations", rows.len()),
+                data,
+            ))
+        }
+        Action::StorageClearCache => {
+            let dir = paths::cache_dir();
+            let freed = paths::dir_size(&dir);
+            if dir.is_dir() {
+                std::fs::remove_dir_all(&dir)?;
+            }
+            std::fs::create_dir_all(&dir)?;
+            let mut data = Map::new();
+            data.insert("dir".to_string(), json!(dir));
+            data.insert("freed".to_string(), json!(freed));
+            Ok(Outcome::ok(
+                format!("cleared the cache ({freed} bytes)"),
+                data,
+            ))
+        }
+        Action::StorageSetModelsDir { dir, keep_files } => {
+            if !dir.is_absolute() {
+                return Err(VxaError::usage(format!(
+                    "the models folder must be an absolute path, got {}",
+                    dir.display()
+                )));
+            }
+            if paths::models_dir_source() == "env" {
+                return Err(VxaError::usage(
+                    "VOXPRINT_MODELS_DIR is set in the environment and wins over the setting; unset it first",
+                ));
+            }
+            std::fs::create_dir_all(dir)?;
+            let old = paths::models_dir();
+            let mut report = fsmove::MoveReport::default();
+            if !keep_files && old != *dir {
+                if !fsmove::same_volume(&old, dir) {
+                    let need = paths::dir_size(&old);
+                    if let Some(free) = paths::free_space(dir)
+                        && free < need
+                    {
+                        return Err(VxaError::usage(format!(
+                            "not enough free space in {}: {} needed, {} free",
+                            dir.display(),
+                            human_bytes(need),
+                            human_bytes(free)
+                        )));
+                    }
+                }
+                let mut last = std::time::Instant::now();
+                let mut last_fraction = -1.0f64;
+                let mut forward = |done: u64, total: u64, file: &str| {
+                    let fraction = if total == 0 {
+                        1.0
+                    } else {
+                        done as f64 / total as f64
+                    };
+                    let finished = done >= total;
+                    if finished
+                        || (fraction - last_fraction >= 0.005
+                            && last.elapsed() >= std::time::Duration::from_millis(100))
+                    {
+                        last = std::time::Instant::now();
+                        last_fraction = fraction;
+                        sink.progress("move-models", Some(fraction), file);
+                    }
+                };
+                report = fsmove::move_tree(&old, dir, &mut forward, cancel, &mut || {
+                    paths::set_suite_models_dir(dir).map_err(VxaError::from)
+                })?;
+            } else {
+                paths::set_suite_models_dir(dir)?;
+            }
+            let mut data = Map::new();
+            data.insert("dir".to_string(), json!(dir));
+            data.insert("previous".to_string(), json!(old));
+            data.insert("file".to_string(), json!(paths::suite_settings_file()));
+            data.insert("moved".to_string(), json!(report.moved));
+            data.insert("skipped".to_string(), json!(report.skipped));
+            data.insert("bytes".to_string(), json!(report.bytes));
+            let tail = if *keep_files {
+                format!("files already in {} were not moved", old.display())
+            } else {
+                format!("{} files moved from {}", report.moved, old.display())
+            };
+            Ok(Outcome::ok(
+                format!(
+                    "models folder is now {} for every VOXPrint app; {tail}",
+                    dir.display(),
+                ),
+                data,
+            ))
+        }
         Action::Actions => {
             let rows: Vec<Value> = REGISTRY
                 .iter()
@@ -932,6 +1144,85 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             Ok(Outcome::ok(format!("{} actions", REGISTRY.len()), data))
         }
     }
+}
+
+/// A byte count for a message: "4.8 GB".
+fn human_bytes(n: u64) -> String {
+    let n = n as f64;
+    if n >= 1e9 {
+        format!("{:.1} GB", n / 1e9)
+    } else if n >= 1e6 {
+        format!("{:.1} MB", n / 1e6)
+    } else {
+        format!("{:.0} KB", n / 1e3)
+    }
+}
+
+/// The storage locations `storage show` reports, in the order a user reads them.
+fn storage_rows() -> Vec<Value> {
+    let mut rows = Vec::new();
+    let mut push =
+        |key: &str, path: Option<PathBuf>, measure: bool, changeable: bool, note: &str| {
+            let Some(path) = path else { return };
+            let size = if measure { paths::dir_size(&path) } else { 0 };
+            rows.push(json!({
+                "key": key,
+                "path": path,
+                "exists": path.exists(),
+                "size": size,
+                "changeable": changeable,
+                "note": note,
+                "free": paths::free_space(&path),
+            }));
+        };
+    push(
+        "install",
+        paths::install_dir(),
+        false,
+        false,
+        "program files",
+    );
+    push(
+        "models",
+        Some(paths::models_dir()),
+        true,
+        paths::models_dir_source() != "env",
+        paths::models_dir_source(),
+    );
+    push(
+        "voices",
+        Some(paths::user_voices_dir()),
+        true,
+        false,
+        "trained and imported voices",
+    );
+    push(
+        "projects",
+        Some(paths::projects_root()),
+        true,
+        true,
+        "default folder for new projects",
+    );
+    let resumable = crate::jobs::pending().len();
+    push(
+        "cache",
+        Some(paths::cache_dir()),
+        true,
+        false,
+        if resumable > 0 {
+            "resumable"
+        } else {
+            "safe to clear"
+        },
+    );
+    push(
+        "settings",
+        Some(paths::config_dir()),
+        false,
+        false,
+        "settings.json, ui.json",
+    );
+    rows
 }
 
 /// True when the cancel flag is set (helper for callers driving [`run`]).
@@ -1004,6 +1295,13 @@ fn run_training(
                 };
                 let entry = crate::voices::register_user_voice(&voice)?;
                 data.insert("voice_entry".to_string(), json!(entry));
+                // Keep the package and the short log; the loose copies of the
+                // package's files are duplicates.
+                let package_path = PathBuf::from(package);
+                if let Some(out_dir) = package_path.parent() {
+                    let removed = crate::jobs::tidy_training_output(out_dir, &package_path);
+                    data.insert("tidied".to_string(), json!(removed.len()));
+                }
             }
             for key in ["voice_id", "output_dir", "package", "meta"] {
                 if let Some(field) = v.get(key) {
@@ -1043,7 +1341,7 @@ mod tests {
             assert!(!info.ui_label.is_empty());
             assert!(!info.ui_panel.is_empty());
         }
-        assert_eq!(REGISTRY.len(), 27);
+        assert_eq!(REGISTRY.len(), 32);
     }
 
     #[test]
@@ -1073,7 +1371,7 @@ mod tests {
         assert_eq!(outcome.code, 1);
         let outcome = run(&Action::Actions, &mut NullSink, &cancel);
         assert!(outcome.ok);
-        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 27);
+        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 32);
     }
 
     #[test]
