@@ -1380,7 +1380,7 @@ fn pace_and_pauses_change_the_chapter_length() {
     assert!(long_pauses > normal + 0.5, "{long_pauses} vs {normal}");
     run_ok(
         &env,
-        &["--json", "settings", "set", "pause_sentence_ms", "600"],
+        &["--json", "settings", "set", "pause_sentence_ms", "750"],
     );
     run_ok(&env, &["--json", "settings", "set", "pace", "0.8"]);
     let slow = seconds(&["narrate", "chapter", "1"]);

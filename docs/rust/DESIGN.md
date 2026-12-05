@@ -79,12 +79,12 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
   applies it BEFORE the automatic pass. The worker (`stress.py`) converts U+0301 to `+`, runs RUAccent 1.6.0
   (omograph turbo2, CPU, files from the MDL tree only, never the Hugging Face cache) and converts back. The chunk hash
   includes model, stress flag, pace and the dictionary digest.
-- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. Default 1.0 (no stretch: the owner rejects a "slowed cassette" sound; a calm delivery has to come from the voice, its training data and reference clip). Pauses default 600 ms (sentence) / 1000 ms (paragraph), taken from the median pauses of human audiobook readers (see docs/rust/AUDIOBOOK-NORMS.md), comma 320 ms, colon/dash 420 ms, all divided by the pace. `...` or an ellipsis followed by a lowercase letter or
+- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. Default 1.0 (no stretch: the owner rejects a "slowed cassette" sound; a calm delivery has to come from the voice, its training data and reference clip). Pauses default 750 ms (sentence) / 1300 ms (paragraph), set for calm, immersive reading (see docs/rust/AUDIOBOOK-NORMS.md), comma 380 ms, colon/dash 480 ms, all divided by the pace. `...` or an ellipsis followed by a lowercase letter or
   a dash does not end a sentence.
 - Chunks and pauses (`chunking.rs`, `audio::join_chunks`): text is cut at sentence ends first; only a sentence longer than
   `chunk_chars` is cut, at the strongest punctuation that fits (`;` `:` dash, then `,`, then a space); a short sentence is
   not packed onto a long chunk. The RU model defaults to `chunk_chars` 100 (`advanced.chunk_chars` still wins). Each
-  chunk carries the pause after it, from the punctuation it ends with: comma 320 ms, colon/semicolon/dash 420 ms (both
+  chunk carries the pause after it, from the punctuation it ends with: comma 380 ms, colon/semicolon/dash 480 ms (both
   capped by the sentence pause), sentence end = `pause_sentence_ms`, `...` = 1.3x that, paragraph end =
   `pause_paragraph_ms`, all divided by the pace. The model's own leading and trailing silence is cut to 40 ms
   (8 ms fades) before joining, so the pause is the real speech-to-speech silence. `narrate sample` uses the same logic. The language sent to the worker comes from the text (`tts_model::text_language`, same Cyrillic detection as the model choice; `--language` overrides), never from the voice.
