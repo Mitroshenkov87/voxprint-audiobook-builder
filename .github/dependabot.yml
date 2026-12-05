@@ -1,9 +1,9 @@
-# Dependency update PRs: weekly for pip, monthly for the GitHub Actions; few open PRs at a time.
+# Dependency update PRs: weekly for the worker's pip deps and the Rust crates, monthly for the GitHub Actions; few open PRs at a time.
 # PyTorch / transformers / huggingface_hub / qwen-* are pinned on purpose (verified with the models): their PRs are ignored here.
 version: 2
 updates:
   - package-ecosystem: pip
-    directory: /
+    directory: /worker
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -16,6 +16,11 @@ updates:
       - dependency-name: qwen-tts
       - dependency-name: qwen-tts-hf
       - dependency-name: qwen-asr
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
   - package-ecosystem: github-actions
     directory: /
     schedule:
