@@ -768,3 +768,38 @@ fn worker_status_reports_hello_and_devices() {
     assert!(engines.iter().any(|e| e == "mock"));
     assert!(!result["devices"].is_null());
 }
+
+#[test]
+fn relative_project_and_output_paths_reach_the_worker() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let cwd = env.projects.clone();
+    let run_in = |args: &[&str]| -> Value {
+        let output = env
+            .command()
+            .current_dir(&cwd)
+            .args(args)
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        let text = String::from_utf8(output).unwrap();
+        serde_json::from_str(text.lines().last().unwrap()).unwrap()
+    };
+    run_in(&["--json", "project", "create", "rel", "--title", "Rel"]);
+    std::fs::write(cwd.join("rel.txt"), "Глава 1\nКороткий текст.\n").unwrap();
+    run_in(&["--json", "--project", "rel", "text", "import", "rel.txt"]);
+    run_in(&["--json", "--project", "rel", "chapters", "split"]);
+    run_in(&["--json", "--project", "rel", "voice", "pick", "noa"]);
+    let narrated = run_in(&["--json", "--project", "rel", "narrate", "chapter", "1"]);
+    assert_eq!(narrated["ok"], true);
+    assert!(cwd.join("rel/audio/chapter-001.wav").is_file());
+    let sample = run_in(&[
+        "--json", "narrate", "sample", "--voice", "noa", "--text", "Да.", "--out", "s.wav",
+    ]);
+    assert_eq!(sample["ok"], true);
+    assert!(cwd.join("s.wav").is_file());
+}

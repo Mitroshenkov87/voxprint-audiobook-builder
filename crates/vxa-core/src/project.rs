@@ -46,7 +46,8 @@ fn default_preset() -> String {
 impl Project {
     /// Create a new project at `dir`. Fails when `project.json` already exists.
     pub fn create(dir: &Path, title: &str, language: &str) -> Result<Project> {
-        let dir = dir.to_path_buf();
+        // Absolute, so paths handed to the worker (another cwd) stay valid.
+        let dir = std::path::absolute(dir)?;
         if dir.join("project.json").exists() {
             return Err(VxaError::failed(format!(
                 "a project already exists in {}",
@@ -80,7 +81,7 @@ impl Project {
         })?;
         let mut project: Project = serde_json::from_str(&text)
             .map_err(|e| VxaError::failed(format!("corrupt {}: {e}", file.display())))?;
-        project.dir = dir.to_path_buf();
+        project.dir = std::path::absolute(dir)?;
         Ok(project)
     }
 

@@ -38,6 +38,8 @@ pub fn synthesize_to(
     out: &Path,
     sink: &mut dyn Sink,
 ) -> Result<()> {
+    // The worker runs in its own folder: always hand it an absolute path.
+    let out = &std::path::absolute(out)?;
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent)?;
     }
