@@ -1,5 +1,5 @@
-//! The Training panel: the TrainingConfig form, Save config, Dry run and the
-//! status. Real training is not started by this build.
+//! The Training panel: the TrainingConfig form, Save config, Dry run, Start
+//! training (real LoRA run, needs an NVIDIA GPU) and the status.
 
 use std::path::PathBuf;
 
@@ -26,7 +26,7 @@ impl App {
 
         Notice::new(
             Tone::Info,
-            "This build does not start real training; Dry run validates the config and shows the plan.",
+            "Dry run validates the config and shows the plan. Start training runs a real LoRA training on the NVIDIA GPU (about 2-10 minutes per 30 minutes of speech); the voice lands in the project's trained/ folder.",
         )
         .show(ui);
 
@@ -87,6 +87,10 @@ impl App {
                         batch_size: self.tr_batch.map(|v| v as u32),
                         grad_accum: self.tr_grad_accum.map(|v| v as u32),
                         adapter_scale: self.tr_adapter_scale,
+                        gender: None,
+                        license: None,
+                        speaker: None,
+                        source_url: None,
                     },
                     Purpose::AfterTrainingChange,
                 ));
@@ -96,6 +100,19 @@ impl App {
                     Action::TrainingStart {
                         dir: dir.clone(),
                         dry_run: true,
+                    },
+                    Purpose::AfterTrainingChange,
+                ));
+            }
+            if Button::new("Start training")
+                .variant(Variant::PRIMARY)
+                .show(ui)
+                .clicked()
+            {
+                actions.push((
+                    Action::TrainingStart {
+                        dir: dir.clone(),
+                        dry_run: false,
                     },
                     Purpose::AfterTrainingChange,
                 ));

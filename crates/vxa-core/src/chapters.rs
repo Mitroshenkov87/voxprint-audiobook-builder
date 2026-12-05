@@ -15,7 +15,17 @@ pub const AUTO_SIZE_LIMIT: usize = 50_000;
 pub const DEFAULT_MAX_CHARS: usize = 20_000;
 
 static HEADING_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^\s*(chapter|глава|часть|part)\s+[\dIVXLCDMivxlcdm]+\b").unwrap()
+    // Numbers (`Глава 1`, `Chapter IV`) or spelled ordinals as Russian books usually print them
+    // (`Глава первая`, `Часть двадцать третья`, `Chapter One`).
+    Regex::new(concat!(
+        r"(?i)^\s*(chapter|глава|часть|part)\s+(?:[\dIVXLCDMivxlcdm]+\b|",
+        r"(?:(?:двадцать|тридцать|сорок|пятьдесят)\s+)?",
+        r"(?:перв|втор|трет|четв[её]рт|пят|шест|седьм|восьм|девят|десят|одиннадцат|двенадцат|",
+        r"тринадцат|четырнадцат|пятнадцат|шестнадцат|семнадцат|восемнадцат|девятнадцат|двадцат|",
+        r"тридцат|сороков|пятидесят)(?:ая|ья)\s*\.?\s*$|",
+        r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)"
+    ))
+    .unwrap()
 });
 static MARKDOWN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6}\s+\S").unwrap());
 static SEPARATOR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\*\*\*\s*$").unwrap());
@@ -251,6 +261,25 @@ pub fn split_by_size(text: &str, max_chars: usize) -> Vec<(String, String)> {
 mod tests {
     use super::*;
     use crate::project::Project;
+
+    #[test]
+    fn heading_mode_spelled_ordinals() {
+        let text = "Глава первая\nТекст один.\n\nГлава вторая\nТекст два.\n\nГЛАВА ДВАДЦАТЬ ТРЕТЬЯ\nТри.\n\nChapter One\nFour.";
+        let parts = split_by_headings(text);
+        let titles: Vec<&str> = parts.iter().map(|p| p.0.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "Глава первая",
+                "Глава вторая",
+                "ГЛАВА ДВАДЦАТЬ ТРЕТЬЯ",
+                "Chapter One"
+            ]
+        );
+        // A sentence that merely starts with the word is not a heading.
+        let plain = split_by_headings("Часть первая книги была скучной, но дальше\nтекст");
+        assert!(!has_real_heading(&plain));
+    }
 
     #[test]
     fn heading_mode_russian() {

@@ -344,7 +344,7 @@ fn models_list_needs_and_download_plan() {
 }
 
 #[test]
-fn training_config_and_refusal_without_dry_run() {
+fn training_config_and_real_start_on_empty_dataset() {
     let env = TestEnv::new();
     let dir = env.project_dir("train");
     let dir_str = dir.to_string_lossy().into_owned();
@@ -385,13 +385,22 @@ fn training_config_and_refusal_without_dry_run() {
     );
     assert_eq!(status["state"], "none");
 
-    // Real training is refused with code 2.
-    let refused = run_fail(
+    // A real start on an empty dataset fails with code 2 and status "failed".
+    let failed = run_fail(
         &env,
         &["--json", "--project", &dir_str, "training", "start"],
         2,
     );
-    assert!(refused["message"].as_str().unwrap().contains("--dry-run"));
+    let message = failed["message"].as_str().unwrap();
+    assert!(
+        message.contains("clips") || message.contains("CUDA"),
+        "{message}"
+    );
+    let status = run_ok(
+        &env,
+        &["--json", "--project", &dir_str, "training", "status"],
+    );
+    assert_eq!(status["state"], "failed");
 
     // Out-of-range values are usage errors.
     run_fail(

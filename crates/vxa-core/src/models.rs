@@ -203,6 +203,10 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
         .or_else(|| feature.strip_prefix("voice:"))
     {
         let voice = voices::get(voice_id)?;
+        if !voice.package.is_empty() {
+            // A trained voice is a local package: only the base model downloads.
+            return Ok(vec![voice.base_model_id.clone()]);
+        }
         return Ok(vec![voice.base_model_id.clone(), voice.model_id.clone()]);
     }
     match feature {
@@ -220,7 +224,7 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
         "all-ready-voices" => {
             let mut ids = vec!["qwen3-tts-1.7b-base".to_string()];
             for voice in voices::catalog()? {
-                if voice.ready && !ids.contains(&voice.model_id) {
+                if voice.ready && voice.package.is_empty() && !ids.contains(&voice.model_id) {
                     ids.push(voice.model_id.clone());
                 }
             }

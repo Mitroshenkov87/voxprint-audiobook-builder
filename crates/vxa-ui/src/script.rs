@@ -175,6 +175,10 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             batch_size: opt_u32("batch_size"),
             grad_accum: opt_u32("grad_accum"),
             adapter_scale: opt_f64("adapter_scale"),
+            gender: opt_str("gender"),
+            license: opt_str("license"),
+            speaker: opt_str("speaker"),
+            source_url: opt_str("source_url"),
         }),
         "training start" => Ok(Action::TrainingStart {
             dir: dir("dir"),
