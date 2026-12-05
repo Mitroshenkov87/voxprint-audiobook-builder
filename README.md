@@ -12,7 +12,14 @@ separate Python model worker (Qwen3-TTS). Models come only through VOXPrint MDL 
 Ready voices (no training needed): Levi and Natan (male), Miriam and Noa (female), Russian, CC0-1.0, from
 [voxprint-voices-ru](https://huggingface.co/Mitroshenkov87/voxprint-voices-ru).
 
-License: [Apache-2.0](LICENSE)
+## Licence
+
+The program's own code is [Apache License 2.0](LICENSE). Copyright 2026 Aleksandr Mitroshenkov.
+
+Third-party software, models and voices have their own licences — they are not all Apache-2.0.
+See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and in the app:
+Help > Licences.
+
 
 ## ☕ Support the Project
 

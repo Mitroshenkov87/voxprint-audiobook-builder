@@ -1,0 +1,24 @@
+accepted = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "0BSD",
+    "BSL-1.0",
+    "NCSA",
+    "OpenSSL",
+    "MPL-2.0",
+    "Unlicense",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+]
+# Our crates are Apache-2.0; listed in NOTICE, not in the third-party crate appendix.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
