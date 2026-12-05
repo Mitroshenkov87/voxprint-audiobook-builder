@@ -198,6 +198,18 @@ pub fn needs_in(feature: &str, blobs: &Path) -> Result<Needs> {
 }
 
 fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
+    // `a+b`: the parts of both features, each model once.
+    if feature.contains('+') {
+        let mut ids: Vec<String> = Vec::new();
+        for part in feature.split('+') {
+            for id in feature_model_ids(part)? {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+        return Ok(ids);
+    }
     if let Some(voice_id) = feature
         .strip_prefix("narrate:")
         .or_else(|| feature.strip_prefix("voice:"))
@@ -221,6 +233,10 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
                 format!("llama-cpp-{backend}"),
             ])
         }
+        crate::tts_model::RU_FEATURE => Ok(vec![
+            crate::tts_model::RU_MODEL.to_string(),
+            crate::tts_model::STRESS_DATA.to_string(),
+        ]),
         "all-ready-voices" => {
             let mut ids = vec!["qwen3-tts-1.7b-base".to_string()];
             for voice in voices::catalog()? {
@@ -231,7 +247,7 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
             Ok(ids)
         }
         other => Err(VxaError::usage(format!(
-            "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm, llm:<cuda|vulkan|cpu> or all-ready-voices)"
+            "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm, llm:<cuda|vulkan|cpu>, russian or all-ready-voices)"
         ))),
     }
 }
@@ -248,7 +264,7 @@ mod tests {
     #[test]
     fn catalog_loads() {
         let models = catalog().unwrap();
-        assert_eq!(models.len(), 11);
+        assert_eq!(models.len(), 13);
         let base = get("qwen3-tts-1.7b-base").unwrap();
         assert_eq!(base.license, "Apache-2.0");
         assert!(base.size() > 4_000_000_000);

@@ -13,11 +13,35 @@ use crate::error::{Result, VxaError};
 use crate::presets::{self, Preset};
 use crate::project::Project;
 use crate::settings::Settings;
+use crate::stress::{self, StressDict};
+use crate::tts_model::{self, Resolved};
 use crate::voices::{self, Voice};
 use crate::worker::{WorkerClient, to_vxa};
 
-/// Silence inserted between chunks of one chapter.
-pub const CHUNK_GAP_MS: u32 = 300;
+/// How a text is spoken: which checkpoint, stress marks, pace.
+#[derive(Clone, Debug)]
+pub struct Tts {
+    /// MDL id of the checkpoint the worker loads.
+    pub model_id: String,
+    /// Run the automatic stress pass (RU model only).
+    pub stress: bool,
+    /// Speaking pace, 1.0 = as generated.
+    pub pace: f64,
+}
+
+impl Tts {
+    pub fn new(resolved: &Resolved, settings: &Settings) -> Tts {
+        Tts {
+            model_id: resolved.model_id.clone(),
+            stress: resolved.stress,
+            pace: settings.pace_value(),
+        }
+    }
+
+    fn cache_key(&self) -> String {
+        format!("{}|{}|{:.3}", self.model_id, self.stress, self.pace)
+    }
+}
 
 /// What a narrate action produced.
 #[derive(Clone, Debug)]
@@ -26,18 +50,33 @@ pub struct Narrated {
     pub chunks: usize,
     pub cached: usize,
     pub seconds: f64,
+    /// MDL id of the checkpoint that narrated.
+    pub model_id: String,
+    /// Stress marks were inserted (Russian model).
+    pub stressed: bool,
+}
+
+/// Who speaks and how: the voice, the sampling preset and the text language.
+pub struct Speaker<'a> {
+    pub voice: &'a Voice,
+    pub preset: &'a Preset,
+    pub language: &'a str,
 }
 
 /// One worker `synthesize` call writing `out`.
 pub fn synthesize_to(
     worker: &WorkerClient,
-    voice: &Voice,
-    preset: &Preset,
-    language: &str,
+    speaker: &Speaker,
     text: &str,
     out: &Path,
+    tts: &Tts,
     sink: &mut dyn Sink,
 ) -> Result<()> {
+    let Speaker {
+        voice,
+        preset,
+        language,
+    } = *speaker;
     // The worker runs in its own folder: always hand it an absolute path.
     let out = &std::path::absolute(out)?;
     if let Some(parent) = out.parent() {
@@ -49,6 +88,9 @@ pub fn synthesize_to(
         "preset": serde_json::to_value(preset)?,
         "out": out,
         "language": language,
+        "tts_model_id": tts.model_id,
+        "stress": tts.stress,
+        "pace": tts.pace,
     });
     let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
         sink.progress(stage, fraction, message);
@@ -72,21 +114,30 @@ pub fn narrate_sample(
     text: &str,
     out: &Path,
     preset_name: Option<&str>,
+    model_choice: Option<&str>,
     sink: &mut dyn Sink,
 ) -> Result<Narrated> {
     if text.trim().is_empty() {
         return Err(VxaError::usage("text must not be empty".to_string()));
     }
     let voice = voices::get(voice_id)?;
+    let resolved = tts_model::resolve(model_choice, settings, &voice.language, text, false)?;
+    if !resolved.note.is_empty() {
+        sink.progress("note", None, &resolved.note);
+    }
+    let tts = Tts::new(&resolved, settings);
     let preset = presets::resolved(preset_name.unwrap_or(&settings.preset), settings)?;
     let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
     synthesize_to(
         &worker,
-        &voice,
-        &preset,
-        &voice.language.clone(),
+        &Speaker {
+            voice: &voice,
+            preset: &preset,
+            language: &voice.language,
+        },
         text,
         out,
+        &tts,
         sink,
     )?;
     let seconds = audio::wav_seconds(out)?;
@@ -95,11 +146,13 @@ pub fn narrate_sample(
         chunks: 1,
         cached: 0,
         seconds,
+        model_id: tts.model_id.clone(),
+        stressed: tts.stress,
     })
 }
 
 /// `narrate chapter`: chunk, synthesize missing chunks (resume via the
-/// content-hash cache), then concatenate with 300 ms gaps.
+/// content-hash cache), then concatenate with the pause settings (sentence and paragraph gaps).
 pub fn narrate_chapter(
     settings: &Settings,
     project_dir: &Path,
@@ -128,14 +181,36 @@ fn narrate_chapter_with(
     let preset = presets::resolved(&project.preset, settings)?;
 
     let chapter = project.chapter(n)?.clone();
+    let declined = project.ru_offer_declined;
     let text = std::fs::read_to_string(project.dir.join(&chapter.text_file))
         .map_err(|e| VxaError::failed(format!("cannot read {}: {e}", chapter.text_file)))?;
-    let chunks = chunking::chunk_text(&text, preset.chunk_chars);
+    let chunks = chunking::chunk_paragraphs(&text, preset.chunk_chars);
     if chunks.is_empty() {
         return Err(VxaError::failed(format!(
             "chapter {n} has no text to narrate"
         )));
     }
+
+    let sample: String = text.chars().take(5000).collect();
+    let resolved = tts_model::resolve(
+        project.tts_model.as_deref(),
+        settings,
+        &project.language,
+        &sample,
+        declined,
+    )?;
+    if !resolved.note.is_empty() {
+        sink.progress("note", None, &resolved.note);
+    }
+    let tts = Tts::new(&resolved, settings);
+    let dict = StressDict::load(&project.dir)?;
+    let dict_digest = if tts.stress {
+        dict.digest()
+    } else {
+        String::new()
+    };
+    let sentence_gap = settings.sentence_pause_ms();
+    let paragraph_gap = settings.paragraph_pause_ms();
 
     // Chunks are intermediate files: they live in the app's job cache (the
     // resume cache of this chapter), never in the project folder.
@@ -144,12 +219,23 @@ fn narrate_chapter_with(
 
     let total = chunks.len();
     let mut paths = Vec::with_capacity(total);
+    let mut gaps = Vec::with_capacity(total);
     let mut cached = 0usize;
-    for (i, chunk_text) in chunks.iter().enumerate() {
+    for (i, chunk) in chunks.iter().enumerate() {
+        let chunk_text = &chunk.text;
+        gaps.push(match chunk.pause_after {
+            chunking::Pause::Sentence => sentence_gap,
+            chunking::Pause::Paragraph => paragraph_gap,
+        });
         if cancel.load(Ordering::SeqCst) {
             return Err(VxaError::Cancelled);
         }
-        let hash = chunk_hash(chunk_text, &voice_id, &preset);
+        let hash = chunk_hash(
+            chunk_text,
+            &voice_id,
+            &preset,
+            &format!("{}|{dict_digest}", tts.cache_key()),
+        );
         let path = chunks_dir.join(format!("chapter-{n:03}-{:03}-{hash}.wav", i + 1));
         let fraction = Some(i as f64 / total as f64);
         if path.is_file() {
@@ -161,13 +247,21 @@ fn narrate_chapter_with(
             );
         } else {
             sink.progress("narrate", fraction, &format!("chunk {}/{total}", i + 1));
+            let spoken = if tts.stress {
+                stress::apply_overrides(chunk_text, &dict)
+            } else {
+                chunk_text.clone()
+            };
             synthesize_to(
                 worker,
-                &voice,
-                &preset,
-                &project.language,
-                chunk_text,
+                &Speaker {
+                    voice: &voice,
+                    preset: &preset,
+                    language: &project.language,
+                },
+                &spoken,
                 &path,
+                &tts,
                 sink,
             )?;
         }
@@ -175,7 +269,7 @@ fn narrate_chapter_with(
     }
 
     let out = project.audio_dir().join(format!("chapter-{n:03}.wav"));
-    audio::concat(&paths, &out, CHUNK_GAP_MS)?;
+    audio::concat_gaps(&paths, &out, &gaps)?;
     let seconds = audio::wav_seconds(&out)?;
 
     project.chapters[n as usize - 1].audio = Some(format!("audio/chapter-{n:03}.wav"));
@@ -190,6 +284,8 @@ fn narrate_chapter_with(
         chunks: total,
         cached,
         seconds,
+        model_id: tts.model_id.clone(),
+        stressed: tts.stress,
     })
 }
 
@@ -244,14 +340,17 @@ pub fn narrate_book(
     Ok(done)
 }
 
-/// Content hash for the chunk cache: text + voice + preset values.
-fn chunk_hash(text: &str, voice_id: &str, preset: &Preset) -> String {
+/// Content hash for the chunk cache: text + voice + preset values + model,
+/// stress and pace (`extra`).
+fn chunk_hash(text: &str, voice_id: &str, preset: &Preset, extra: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(text.as_bytes());
     hasher.update([0]);
     hasher.update(voice_id.as_bytes());
     hasher.update([0]);
     hasher.update(serde_json::to_string(preset).unwrap_or_default().as_bytes());
+    hasher.update([0]);
+    hasher.update(extra.as_bytes());
     let digest = hasher.finalize();
     let mut hex = String::with_capacity(16);
     for byte in digest.iter().take(8) {
@@ -267,6 +366,8 @@ pub fn narrated_json(n: &Narrated) -> Value {
         "chunks": n.chunks,
         "cached": n.cached,
         "seconds": (n.seconds * 100.0).round() / 100.0,
+        "model": n.model_id,
+        "stress": n.stressed,
     })
 }
 
@@ -277,13 +378,14 @@ mod tests {
     #[test]
     fn hash_is_stable_and_distinct() {
         let preset = presets::named("balanced").unwrap();
-        let a = chunk_hash("Привет.", "levi", &preset);
-        let b = chunk_hash("Привет.", "levi", &preset);
+        let a = chunk_hash("Привет.", "levi", &preset, "");
+        let b = chunk_hash("Привет.", "levi", &preset, "");
         assert_eq!(a, b);
         assert_eq!(a.len(), 16);
-        assert_ne!(a, chunk_hash("Привет!", "levi", &preset));
-        assert_ne!(a, chunk_hash("Привет.", "natan", &preset));
+        assert_ne!(a, chunk_hash("Привет!", "levi", &preset, ""));
+        assert_ne!(a, chunk_hash("Привет.", "natan", &preset, ""));
         let best = presets::named("best").unwrap();
-        assert_ne!(a, chunk_hash("Привет.", "levi", &best));
+        assert_ne!(a, chunk_hash("Привет.", "levi", &best, ""));
+        assert_ne!(a, chunk_hash("Привет.", "levi", &preset, "ru|true|1.000"));
     }
 }

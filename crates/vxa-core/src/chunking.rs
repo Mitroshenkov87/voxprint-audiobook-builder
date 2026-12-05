@@ -36,6 +36,11 @@ pub fn split_sentences(text: &str) -> Vec<String> {
             start = text.len();
             break;
         }
+        if is_ellipsis_run(&chars[i..j]) && continues_after(&chars[j..]) {
+            // "Он... ушёл": the sentence goes on after the ellipsis.
+            i = j;
+            continue;
+        }
         if chars[j].1.is_whitespace() {
             push_sentence(&mut out, text, start, chars[j].0);
             let mut k = j;
@@ -57,6 +62,22 @@ pub fn split_sentences(text: &str) -> Vec<String> {
         push_sentence(&mut out, text, start, text.len());
     }
     out
+}
+
+/// A run like `...` or `…` (optionally with closing quotes), not `.` or `?!`.
+fn is_ellipsis_run(run: &[(usize, char)]) -> bool {
+    let terminators = || run.iter().filter(|(_, c)| is_terminator(*c));
+    terminators().any(|(_, c)| *c == '…')
+        || (terminators().all(|(_, c)| *c == '.') && terminators().count() >= 2)
+}
+
+/// After an ellipsis: the text carries on when the next word starts with a
+/// lowercase letter or a dash.
+fn continues_after(rest: &[(usize, char)]) -> bool {
+    match rest.iter().find(|(_, c)| !c.is_whitespace()) {
+        Some((_, c)) => c.is_lowercase() || matches!(c, '-' | '–' | '—'),
+        None => false,
+    }
 }
 
 fn push_sentence(out: &mut Vec<String>, text: &str, start: usize, end: usize) {
@@ -94,6 +115,64 @@ pub fn chunk_text(text: &str, chunk_chars: usize) -> Vec<String> {
         chunks.push(current);
     }
     chunks
+}
+
+/// How long to stay silent after a chunk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pause {
+    /// Between chunks inside a paragraph.
+    Sentence,
+    /// After the last chunk of a paragraph.
+    Paragraph,
+}
+
+/// One synthesis chunk and the pause that follows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chunk {
+    pub text: String,
+    pub pause_after: Pause,
+}
+
+/// Chunk a chapter paragraph by paragraph (blank-line separated): chunks never
+/// cross a paragraph, and the last chunk of each paragraph carries the longer
+/// paragraph pause.
+pub fn chunk_paragraphs(text: &str, chunk_chars: usize) -> Vec<Chunk> {
+    let mut out = Vec::new();
+    for paragraph in split_paragraphs(text) {
+        let pieces = chunk_text(&paragraph, chunk_chars);
+        let count = pieces.len();
+        for (i, piece) in pieces.into_iter().enumerate() {
+            out.push(Chunk {
+                text: piece,
+                pause_after: if i + 1 == count {
+                    Pause::Paragraph
+                } else {
+                    Pause::Sentence
+                },
+            });
+        }
+    }
+    out
+}
+
+/// Split on blank lines; a blank line is an empty or whitespace-only line.
+pub fn split_paragraphs(text: &str) -> Vec<String> {
+    let mut paragraphs = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            if !current.is_empty() {
+                paragraphs.push(current.join(" "));
+                current.clear();
+            }
+        } else {
+            current.push(line.trim());
+        }
+    }
+    if !current.is_empty() {
+        paragraphs.push(current.join(" "));
+    }
+    paragraphs
 }
 
 /// Split a sentence that is longer than `max` at `,` `;` `:` boundaries,
@@ -197,6 +276,34 @@ mod tests {
         assert_eq!(s[1], "Дорого...");
         let s = split_sentences("Многоточие… И дальше.");
         assert_eq!(s, vec!["Многоточие…", "И дальше."]);
+    }
+
+    #[test]
+    fn ellipsis_inside_a_sentence_does_not_split() {
+        let s = split_sentences("Он... ушёл. Она… и тоже. Всё... Конец.");
+        assert_eq!(s, vec!["Он... ушёл.", "Она… и тоже.", "Всё...", "Конец."]);
+        let s = split_sentences("Он замолчал... — Ну?");
+        assert_eq!(s, vec!["Он замолчал... — Ну?"]);
+        // A plain full stop before a lowercase word still ends the sentence.
+        assert_eq!(split_sentences("т. д. и так").len(), 3);
+    }
+
+    #[test]
+    fn paragraphs_get_the_long_pause() {
+        let text = "Раз два три. Четыре.\n\nПять шесть.\n  \nСемь.";
+        let chunks = chunk_paragraphs(text, 12);
+        let kinds: Vec<Pause> = chunks.iter().map(|c| c.pause_after).collect();
+        assert_eq!(chunks[0].text, "Раз два три.");
+        assert_eq!(kinds[0], Pause::Sentence);
+        assert_eq!(*kinds.last().unwrap(), Pause::Paragraph);
+        assert_eq!(
+            chunks
+                .iter()
+                .filter(|c| c.pause_after == Pause::Paragraph)
+                .count(),
+            3
+        );
+        assert!(chunks.iter().all(|c| !c.text.contains('\n')));
     }
 
     #[test]

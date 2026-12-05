@@ -88,7 +88,9 @@ def build_file_tree(descriptor: dict[str, Any], home: Path, model_id: str) -> tu
     return tree, model_root
 
 
-def qwen3_unavailable_reason(mdl_json: Path | None, home: Path, *, check_files: bool = True) -> str | None:
+def qwen3_unavailable_reason(
+    mdl_json: Path | None, home: Path, *, check_files: bool = True, model_id: str = BASE_MODEL_ID
+) -> str | None:
     """None when the qwen3 engine can run, else a human-readable reason."""
     if importlib.util.find_spec("torch") is None:
         return "torch is not installed (install the worker with the 'qwen3' extra)"
@@ -99,13 +101,13 @@ def qwen3_unavailable_reason(mdl_json: Path | None, home: Path, *, check_files: 
             return "no MDL descriptor configured (params mdl_json or env VXA_MDL_JSON)"
         return None
     try:
-        files = descriptor_model(load_descriptor(mdl_json), BASE_MODEL_ID).get("files") or []
+        files = descriptor_model(load_descriptor(mdl_json), model_id).get("files") or []
     except WorkerError as exc:
         return exc.message
     blobs = blobs_dir(home)
     missing = [item["path"] for item in files if not (blobs / item["sha256"]).is_file()]
     if missing:
-        return f"{len(missing)} model files missing from {blobs} (download {BASE_MODEL_ID} first)"
+        return f"{len(missing)} model files missing from {blobs} (download {model_id} first)"
     return None
 
 

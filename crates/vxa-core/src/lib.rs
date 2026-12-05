@@ -19,8 +19,10 @@ pub mod paths;
 pub mod presets;
 pub mod project;
 pub mod settings;
+pub mod stress;
 pub mod text_import;
 pub mod training;
+pub mod tts_model;
 pub mod voices;
 pub mod worker;
 

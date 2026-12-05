@@ -85,7 +85,7 @@ pub fn write_wav(
     path: &Path,
     spec: hound::WavSpec,
     chunks: &[&Samples],
-    gap_samples: usize,
+    gap_samples: &[usize],
 ) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -95,7 +95,12 @@ pub fn write_wav(
         .map_err(|e| VxaError::failed(format!("cannot write {}: {e}", tmp.display())))?;
     for (i, samples) in chunks.iter().enumerate() {
         if i > 0 {
-            write_silence(&mut writer, spec, gap_samples)?;
+            let gap = gap_samples
+                .get(i - 1)
+                .or_else(|| gap_samples.last())
+                .copied()
+                .unwrap_or(0);
+            write_silence(&mut writer, spec, gap)?;
         }
         match samples {
             Samples::I16(v) => {
@@ -158,6 +163,12 @@ fn write_silence(
 /// them. Every input must share the first file's sample rate, channels and
 /// sample format (no resampling).
 pub fn concat(paths: &[std::path::PathBuf], out: &Path, gap_ms: u32) -> Result<()> {
+    concat_gaps(paths, out, &[gap_ms])
+}
+
+/// Like [`concat`] with one silence length per joint: `gaps_ms[i]` goes between
+/// file `i` and file `i + 1` (the last value repeats when the list is short).
+pub fn concat_gaps(paths: &[std::path::PathBuf], out: &Path, gaps_ms: &[u32]) -> Result<()> {
     if paths.is_empty() {
         return Err(VxaError::failed("nothing to concatenate".to_string()));
     }
@@ -180,10 +191,15 @@ pub fn concat(paths: &[std::path::PathBuf], out: &Path, gap_ms: u32) -> Result<(
         }
         decoded.push(wav);
     }
-    let gap_samples = (u64::from(spec.sample_rate) * u64::from(gap_ms) / 1000) as usize
-        * usize::from(spec.channels);
+    let gap_samples: Vec<usize> = gaps_ms
+        .iter()
+        .map(|gap_ms| {
+            (u64::from(spec.sample_rate) * u64::from(*gap_ms) / 1000) as usize
+                * usize::from(spec.channels)
+        })
+        .collect();
     let refs: Vec<&Samples> = decoded.iter().map(|w| &w.samples).collect();
-    write_wav(out, spec, &refs, gap_samples)
+    write_wav(out, spec, &refs, &gap_samples)
 }
 
 #[cfg(test)]
@@ -204,6 +220,23 @@ mod tests {
             writer.write_sample((v * 32767.0) as i16).unwrap();
         }
         writer.finalize().unwrap();
+    }
+
+    #[test]
+    fn concat_gaps_per_joint() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b, c) = (
+            tmp.path().join("a.wav"),
+            tmp.path().join("b.wav"),
+            tmp.path().join("c.wav"),
+        );
+        write_tone(&a, 8000, 8000, 220.0);
+        write_tone(&b, 8000, 8000, 220.0);
+        write_tone(&c, 8000, 8000, 220.0);
+        let out = tmp.path().join("o.wav");
+        concat_gaps(&[a, b, c], &out, &[500, 1000]).unwrap();
+        // 3 x 1.0 s + 0.5 s + 1.0 s
+        assert!((wav_seconds(&out).unwrap() - 4.5).abs() < 0.01);
     }
 
     #[test]

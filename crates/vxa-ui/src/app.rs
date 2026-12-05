@@ -58,6 +58,8 @@ pub(crate) struct ProjectInfo {
     pub voice: Option<String>,
     pub preset: String,
     pub dir: String,
+    /// The book's own model choice (`auto`, `base`, `ru`), `None` = follow Settings.
+    pub tts_model: Option<String>,
 }
 
 /// One chapter of the Book page.
@@ -94,6 +96,8 @@ pub(crate) struct ModelRow {
     pub state: String,
     /// Bytes an interrupted download already has on disk (`.partial` files).
     pub partial: u64,
+    /// Bytes still to download (files other models already brought are not counted).
+    pub missing: u64,
 }
 
 /// One row of the Storage page (from `storage show`).
@@ -159,6 +163,8 @@ pub(crate) enum PendingDialog {
     ClearCache,
     /// Change the models folder to this one (the files move with it, or not).
     MoveModels { to: PathBuf },
+    /// The optional Russian model offer for the book in this folder.
+    RussianOffer { dir: String, ids: Vec<String> },
 }
 
 /// A command from the menu bar or a shortcut.
@@ -201,6 +207,19 @@ pub struct App {
     pub(crate) chapters: Vec<ChapterRow>,
     pub(crate) chapter_n: Option<u32>,
     pub(crate) split_mode: String,
+    /// The book's stress dictionary (`stress list`): word -> marked form.
+    pub(crate) stress_words: BTreeMap<String, String>,
+    pub(crate) stress_word: String,
+    pub(crate) stress_form: String,
+    pub(crate) stress_error: Option<String>,
+    /// The last "Show marks" result.
+    pub(crate) stress_preview: Option<String>,
+    /// What the narration will use for this book (`project model`).
+    pub(crate) model_note: Option<String>,
+    /// Books the Russian-model offer was already shown for in this session.
+    pub(crate) russian_asked: std::collections::BTreeSet<String>,
+    /// The "Russian narration (optional)" box of the download list.
+    pub(crate) pick_russian: bool,
     pub(crate) progress: Option<(String, Option<f64>, String)>,
     pub(crate) log: VecDeque<String>,
     pub(crate) export_format: String,
@@ -216,6 +235,10 @@ pub struct App {
     // Settings.
     pub(crate) settings: BTreeMap<String, String>,
     pub(crate) set_preset: String,
+    pub(crate) set_tts_model: String,
+    pub(crate) set_pace: String,
+    pub(crate) set_pause_sentence: String,
+    pub(crate) set_pause_paragraph: String,
     pub(crate) set_engine: String,
     pub(crate) set_device: String,
     pub(crate) set_gpu_backend: String,
@@ -297,6 +320,14 @@ impl App {
             chapters: Vec::new(),
             chapter_n: None,
             split_mode: "auto".to_string(),
+            stress_words: BTreeMap::new(),
+            stress_word: String::new(),
+            stress_form: String::new(),
+            stress_error: None,
+            stress_preview: None,
+            model_note: None,
+            russian_asked: std::collections::BTreeSet::new(),
+            pick_russian: false,
             progress: None,
             log: VecDeque::new(),
             export_format: "mp3".to_string(),
@@ -306,6 +337,10 @@ impl App {
             download: None,
             settings: BTreeMap::new(),
             set_preset: "balanced".to_string(),
+            set_tts_model: "auto".to_string(),
+            set_pace: String::new(),
+            set_pause_sentence: String::new(),
+            set_pause_paragraph: String::new(),
             set_engine: String::new(),
             set_device: String::new(),
             set_gpu_backend: String::new(),
@@ -402,6 +437,33 @@ impl App {
             },
             Purpose::Probe,
         );
+        self.queue_once(
+            Action::StressList {
+                dir: self.project_path(),
+            },
+            Purpose::Probe,
+        );
+        self.queue_once(
+            Action::ProjectModel {
+                dir: self.project_path(),
+                choice: None,
+                declined: None,
+            },
+            Purpose::RussianOffer,
+        );
+    }
+
+    /// The first words of the book, for "Show marks".
+    pub(crate) fn chapter_sample(&self) -> String {
+        vxa_core::project::Project::open(&self.project_path())
+            .ok()
+            .map(|project| {
+                vxa_core::actions::project_text_sample(&project)
+                    .chars()
+                    .take(400)
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The project folder in use.
@@ -659,6 +721,38 @@ impl App {
             }
             Purpose::Result => {}
             Purpose::ConfirmNeeds { feature } => self.open_needs_dialog(ctx, &feature, &outcome),
+            Purpose::AfterStress => {
+                if outcome.ok {
+                    self.stress_error = None;
+                    self.queue_once(
+                        Action::StressList {
+                            dir: self.project_path(),
+                        },
+                        Purpose::Probe,
+                    );
+                } else {
+                    self.stress_error = Some(i18n::localize(&outcome.message));
+                }
+            }
+            Purpose::RussianOffer => {
+                let dir = self.project_dir.clone();
+                if outcome.ok
+                    && outcome
+                        .data
+                        .get("offer_download")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                    && !self.russian_asked.contains(&dir)
+                {
+                    self.queue.push_back((
+                        Action::ModelNeeds {
+                            feature: vxa_core::tts_model::RU_FEATURE.to_string(),
+                        },
+                        Purpose::ConfirmRussian { dir },
+                    ));
+                }
+            }
+            Purpose::ConfirmRussian { dir } => self.open_russian_offer(ctx, &dir, &outcome),
             Purpose::Script { .. } => {
                 if let Some(runner) = self.script.as_mut() {
                     if !outcome.ok {
@@ -756,6 +850,37 @@ impl App {
                     voice: opt_str_field(data.get("voice")),
                     preset: str_field(data.get("preset")),
                     dir: str_field(data.get("dir")),
+                    tts_model: opt_str_field(data.get("tts_model")),
+                });
+            }
+            "stress list" => {
+                self.stress_words = data
+                    .get("words")
+                    .and_then(Value::as_object)
+                    .map(|map| {
+                        map.iter()
+                            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+            }
+            "stress preview" => {
+                self.stress_preview = Some(str_field(data.get("text")));
+            }
+            "stress set" => {
+                self.stress_error = None;
+                self.stress_word.clear();
+                self.stress_form.clear();
+            }
+            "project model" => {
+                let model = str_field(data.get("model"));
+                let note = str_field(data.get("note"));
+                self.model_note = Some(if !note.is_empty() {
+                    i18n::localize(&note)
+                } else if model == vxa_core::tts_model::RU_MODEL {
+                    t("This book is narrated with the Russian model and stress marks.").to_string()
+                } else {
+                    t("This book is narrated with the base model.").to_string()
                 });
             }
             "chapters list" => {
@@ -833,6 +958,10 @@ impl App {
                                     label: str_field(row.get("label")),
                                     purpose: str_field(row.get("purpose")),
                                     size: row.get("size").and_then(Value::as_u64).unwrap_or(0),
+                                    missing: row
+                                        .get("missing_bytes")
+                                        .and_then(Value::as_u64)
+                                        .unwrap_or(0),
                                     license: str_field(row.get("license")),
                                     licence_tag: opt_str_field(row.get("licence_tag")),
                                     state: str_field(row.get("state")),
@@ -884,6 +1013,12 @@ impl App {
                 self.set_preset = Some(get("preset"))
                     .filter(|p| !p.is_empty())
                     .unwrap_or_else(|| "balanced".to_string());
+                self.set_tts_model = Some(get("tts_model"))
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or_else(|| "auto".to_string());
+                self.set_pace = get("pace");
+                self.set_pause_sentence = get("pause_sentence_ms");
+                self.set_pause_paragraph = get("pause_paragraph_ms");
                 self.set_engine = get("engine");
                 self.set_device = get("device");
                 self.set_gpu_backend = get("gpu_backend");
@@ -1011,6 +1146,69 @@ impl App {
         }
     }
 
+    /// The optional Russian model offer: the book is Russian and the model is
+    /// not installed. Download / Use base model (with the "Don't show again"
+    /// box: stop asking for this book) / Not now.
+    fn open_russian_offer(&mut self, ctx: &egui::Context, dir: &str, outcome: &Outcome) {
+        if !outcome.ok || self.russian_asked.contains(dir) {
+            return;
+        }
+        let rows: Vec<Value> = outcome
+            .data
+            .get("parts")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let ids: Vec<String> = rows
+            .iter()
+            .filter_map(|row| row.get("id").and_then(Value::as_str).map(str::to_string))
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let total: u64 = rows
+            .iter()
+            .map(|row| {
+                row.get("missing_bytes")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0)
+            })
+            .sum();
+        let lines: Vec<Label> = rows
+            .iter()
+            .map(|row| {
+                let label = row.get("label").and_then(Value::as_str).unwrap_or("model");
+                let size = fmt_bytes(
+                    row.get("missing_bytes")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0),
+                );
+                let license = row
+                    .get("license")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown");
+                Label::from(format!("{label} — {size} — {license}"))
+            })
+            .collect();
+        let prompt = StandardPrompt::custom(tf(
+            "This book is in Russian. A Russian narration model follows the stress marks and reads Russian more naturally. It is an optional download of {} into the shared VOXPrint model folder ({}). Without it the regular model reads the book.",
+            &[&fmt_bytes(total), &vxa_core::paths::models_dir().display()],
+        ))
+        .title(t("Russian narration model"))
+        .lines(lines)
+        .button(PromptChoice::Proceed, t("Download"))
+        .button(PromptChoice::Alternate, t("Use base model"))
+        .button(PromptChoice::Cancel, t("Not now"))
+        .dont_show_again();
+        if self.dialogs.open_unless_open_in(ctx, prompt).is_ok() {
+            self.russian_asked.insert(dir.to_string());
+            self.pending_dialog = Some(PendingDialog::RussianOffer {
+                dir: dir.to_string(),
+                ids,
+            });
+        }
+    }
+
     /// Open the delete confirmation for one model.
     pub(crate) fn open_remove_dialog(&mut self, ctx: &egui::Context, id: String, label: String) {
         let prompt = StandardPrompt::confirm_delete([label], 1);
@@ -1081,6 +1279,35 @@ impl App {
                 DialogResult::Ok(answer) => Some(answer.choice),
                 _ => None,
             };
+            if let PendingDialog::RussianOffer { dir, ids } = &pending {
+                match &result {
+                    DialogResult::Ok(answer) if answer.choice == PromptChoice::Proceed => {
+                        for id in ids {
+                            self.queue.push_back((
+                                Action::ModelDownload {
+                                    ids: vec![id.clone()],
+                                    yes: true,
+                                },
+                                Purpose::Refresh,
+                            ));
+                        }
+                    }
+                    DialogResult::Ok(answer)
+                        if answer.choice == PromptChoice::Alternate && answer.skip =>
+                    {
+                        self.queue.push_back((
+                            Action::ProjectModel {
+                                dir: PathBuf::from(dir),
+                                choice: None,
+                                declined: Some(true),
+                            },
+                            Purpose::RussianOffer,
+                        ));
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             if let PendingDialog::MoveModels { to } = &pending {
                 match choice {
                     Some(PromptChoice::Proceed) => self.start_models_move(to.clone(), false),
@@ -1117,7 +1344,7 @@ impl App {
                     self.queue
                         .push_back((Action::StorageClearCache, Purpose::AfterStorageChange));
                 }
-                PendingDialog::MoveModels { .. } => {}
+                PendingDialog::MoveModels { .. } | PendingDialog::RussianOffer { .. } => {}
             }
         }
         self.pump(ctx);
@@ -1469,6 +1696,10 @@ pub(crate) fn non_empty(text: &str) -> Option<String> {
 pub(crate) fn feature_label(feature: &str, voices: &[VoiceRow]) -> String {
     match feature {
         "all-ready-voices" => t("Narration with the ready voices").to_string(),
+        "all-ready-voices+russian" => {
+            t("Narration with the ready voices and the Russian model").to_string()
+        }
+        "russian" => t("Russian narration").to_string(),
         "llm" => t("The text model").to_string(),
         other => match other.strip_prefix("narrate:") {
             Some(id) => {

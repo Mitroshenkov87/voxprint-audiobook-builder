@@ -135,6 +135,26 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             text: req_str("text")?,
             out: PathBuf::from(req_str("out")?),
             preset: opt_str("preset"),
+            model: opt_str("model"),
+        }),
+        "project model" => Ok(Action::ProjectModel {
+            dir: dir("dir"),
+            choice: opt_str("choice"),
+            declined: opt_bool("declined"),
+        }),
+        "stress list" => Ok(Action::StressList { dir: dir("dir") }),
+        "stress set" => Ok(Action::StressSet {
+            dir: dir("dir"),
+            word: req_str("word")?,
+            stressed: req_str("stressed")?,
+        }),
+        "stress remove" => Ok(Action::StressRemove {
+            dir: dir("dir"),
+            word: req_str("word")?,
+        }),
+        "stress preview" => Ok(Action::StressPreview {
+            dir: dir("dir"),
+            text: req_str("text")?,
         }),
         "narrate chapter" => Ok(Action::NarrateChapter {
             dir: dir("dir"),
@@ -297,12 +317,14 @@ mod tests {
             text,
             out,
             preset,
+            model,
         } = action
         else {
             panic!("expected NarrateSample");
         };
         assert_eq!(voice, "levi");
         assert_eq!(text, "Привет.");
+        assert_eq!(model, None);
         assert_eq!(out, PathBuf::from("/tmp/sample.wav"));
         assert_eq!(preset, None);
 
