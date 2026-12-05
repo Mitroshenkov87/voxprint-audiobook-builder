@@ -10,6 +10,9 @@ use crate::paths;
 
 /// Allowed range of the `pace` setting.
 pub const PACE_RANGE: (f64, f64) = (0.75, 1.25);
+/// Default pace: a little slower than the model speaks, which is closer to an
+/// audiobook than to a news bulletin (the trained voices copy their reader's tempo).
+pub const DEFAULT_PACE: f64 = 0.9;
 /// Longest allowed pause, milliseconds.
 pub const PAUSE_MAX_MS: u32 = 5000;
 
@@ -42,7 +45,7 @@ pub struct Settings {
     /// Which TTS checkpoint narrates: `auto` (Russian text -> the optional RU
     /// model when installed), `base` or `ru`. A book can override it.
     pub tts_model: String,
-    /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated.
+    /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated, default 0.9.
     pub pace: String,
     /// Silence after the end of a sentence, milliseconds (comma, colon and
     /// `...` pauses are derived from it). Measured speech to speech.
@@ -71,9 +74,9 @@ impl Default for Settings {
             worker_dir: String::new(),
             projects_dir: String::new(),
             tts_model: "auto".to_string(),
-            pace: "1.0".to_string(),
-            pause_sentence_ms: "300".to_string(),
-            pause_paragraph_ms: "700".to_string(),
+            pace: DEFAULT_PACE.to_string(),
+            pause_sentence_ms: "350".to_string(),
+            pause_paragraph_ms: "800".to_string(),
             seed: "random".to_string(),
             advanced: BTreeMap::new(),
         }
@@ -81,11 +84,11 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Speaking pace (validated range; 1.0 on a bad stored value).
+    /// Speaking pace (validated range; the default on a bad stored value).
     pub fn pace_value(&self) -> f64 {
         match self.pace.trim().parse::<f64>() {
             Ok(v) if (PACE_RANGE.0..=PACE_RANGE.1).contains(&v) => v,
-            _ => 1.0,
+            _ => DEFAULT_PACE,
         }
     }
 
@@ -99,7 +102,7 @@ impl Settings {
         self.pause_sentence_ms
             .trim()
             .parse()
-            .unwrap_or(300)
+            .unwrap_or(350)
             .min(PAUSE_MAX_MS)
     }
 
@@ -108,7 +111,7 @@ impl Settings {
         self.pause_paragraph_ms
             .trim()
             .parse()
-            .unwrap_or(700)
+            .unwrap_or(800)
             .min(PAUSE_MAX_MS)
     }
 
@@ -408,9 +411,10 @@ mod tests {
     #[test]
     fn pace_and_pause_validation() {
         let mut s = Settings::default();
-        assert_eq!(s.pace_value(), 1.0);
-        assert_eq!(s.sentence_pause_ms(), 300);
-        assert_eq!(s.paragraph_pause_ms(), 700);
+        assert_eq!(s.pace_value(), DEFAULT_PACE);
+        assert_eq!(s.pace, "0.9");
+        assert_eq!(s.sentence_pause_ms(), 350);
+        assert_eq!(s.paragraph_pause_ms(), 800);
         s.set("pace", "0.85").unwrap();
         s.set("pause_sentence_ms", "450").unwrap();
         s.set("pause_paragraph_ms", "1200").unwrap();

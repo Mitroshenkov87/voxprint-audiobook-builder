@@ -131,7 +131,7 @@ impl App {
                 });
             kit::hint(
                 ui,
-                t("Speaking pace from 0.75 (slower) to 1.25 (faster); 1.0 is as generated."),
+                t("Speaking pace from 0.75 (slower) to 1.25 (faster); 1.0 is as generated, 0.9 is the default."),
             );
             Field::new(t("Pause between sentences, ms"))
                 .layout(FieldLayout::Above)

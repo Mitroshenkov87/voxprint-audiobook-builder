@@ -79,7 +79,7 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
   applies it BEFORE the automatic pass. The worker (`stress.py`) converts U+0301 to `+`, runs RUAccent 1.6.0
   (omograph turbo2, CPU, files from the MDL tree only, never the Hugging Face cache) and converts back. The chunk hash
   includes model, stress flag, pace and the dictionary digest.
-- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. `...` or an ellipsis followed by a lowercase letter or
+- Pace: pitch-preserving WSOLA in numpy (`pace.py`), 0.75-1.25. Default 0.9 (audiobook pace; the owner found 1.0 sounded like a news bulletin), pauses default 350 ms (sentence) / 800 ms (paragraph), which at 0.9 become about 390 / 890 ms. `...` or an ellipsis followed by a lowercase letter or
   a dash does not end a sentence.
 - Chunks and pauses (`chunking.rs`, `audio::join_chunks`): text is cut at sentence ends first; only a sentence longer than
   `chunk_chars` is cut, at the strongest punctuation that fits (`;` `:` dash, then `,`, then a space); a short sentence is

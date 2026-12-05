@@ -51,7 +51,7 @@ voxprint-audiobook settings set tts_model auto|base|ru                 # default
 voxprint-audiobook --project ~/Books/Duel project model ru            # this book only (auto|base|ru|inherit)
 voxprint-audiobook --project ~/Books/Duel stress set замок "з+амок"    # per-word stress, applied before the automatic pass
 voxprint-audiobook --project ~/Books/Duel stress list|remove|preview
-voxprint-audiobook settings set pace 0.9                               # 0.75-1.25, pitch kept
+voxprint-audiobook settings set pace 0.85                              # 0.75-1.25, pitch kept; default 0.9 (audiobook pace), 1.0 = as generated
 voxprint-audiobook settings set pause_sentence_ms 350                  # sentence end, speech to speech; comma/colon/... follow from it
 voxprint-audiobook settings set pause_paragraph_ms 800
 voxprint-audiobook settings set seed 12345                             # same take every time; "random" (default) = new take, seed shown
