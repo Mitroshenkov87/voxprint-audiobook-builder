@@ -143,6 +143,10 @@ impl App {
                     .sizing(Sizing::FillWidth)
                     .show(ui);
                 });
+            kit::hint(
+                ui,
+                t("Silence from the end of one sentence to the start of the next. Shorter pauses after commas, colons and dashes follow from it."),
+            );
             Field::new(t("Pause between paragraphs, ms"))
                 .layout(FieldLayout::Above)
                 .show(ui, |ui, _| {
@@ -153,6 +157,17 @@ impl App {
                     .sizing(Sizing::FillWidth)
                     .show(ui);
                 });
+            Field::new(t("Seed"))
+                .layout(FieldLayout::Above)
+                .show(ui, |ui, _| {
+                    TextField::new(t("Seed"), Bind::bound(&mut self.set_seed))
+                        .sizing(Sizing::FillWidth)
+                        .show(ui);
+                });
+            kit::hint(
+                ui,
+                t("Random gives a new take every time (the result shows the seed used); a number repeats the same take."),
+            );
             let engines: Vec<Entry<String>> = ENGINES
                 .iter()
                 .map(|e| Entry::new((*e).to_string(), *e))
@@ -274,6 +289,7 @@ impl App {
             ("pace", &self.set_pace),
             ("pause_sentence_ms", &self.set_pause_sentence),
             ("pause_paragraph_ms", &self.set_pause_paragraph),
+            ("seed", &self.set_seed),
             ("engine", &self.set_engine),
             ("device", &self.set_device),
             ("gpu_backend", &self.set_gpu_backend),

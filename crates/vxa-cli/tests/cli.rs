@@ -717,6 +717,9 @@ fn stress_dictionary_and_book_model_choice() {
         let text = preview["text"].as_str().unwrap();
         assert!(text.contains("замо\u{301}к"), "{text}");
         assert!(text.contains("До\u{301}брый"), "{text}");
+        // `--text` works too, and exactly one of the two is needed.
+        let flagged = run(&["stress", "preview", "--text", "Добрый замок стоял."]);
+        assert_eq!(flagged["text"], preview["text"]);
     }
 
     run(&["stress", "remove", "замка"]);
@@ -820,6 +823,41 @@ fn narrate_chapter_book_and_export() {
     assert!(sample.is_file());
     assert!(sample_result["seconds"].as_f64().unwrap() > 0.0);
     assert!(wav_seconds(&sample) > 0.0);
+    assert_eq!(sample_result["chunks"], Value::from(1));
+    assert!(
+        sample_result["seed"].is_u64(),
+        "the result shows the seed used"
+    );
+
+    // A sample uses the chapter's chunking and pauses, and a fixed seed is reported back.
+    run_ok(&env, &["--json", "settings", "set", "seed", "777"]);
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "advanced.chunk_chars", "30"],
+    );
+    let two = env.projects.join("two.wav");
+    let two_result = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "levi",
+            "--text",
+            "Короткая проверка голоса. Ещё одна короткая фраза здесь.",
+            "--out",
+            &two.to_string_lossy(),
+        ],
+    );
+    assert_eq!(two_result["chunks"], Value::from(2));
+    assert_eq!(two_result["seed"], Value::from(777));
+    assert!(wav_seconds(&two) > wav_seconds(&sample));
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "advanced.chunk_chars", ""],
+    );
+    run_ok(&env, &["--json", "settings", "set", "seed", "random"]);
 
     // narrate chapter 1 -> valid wav.
     let ch1 = run_ok(

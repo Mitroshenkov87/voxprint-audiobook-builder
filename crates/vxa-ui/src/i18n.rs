@@ -110,8 +110,8 @@ const CORE_MESSAGES: &[&str] = &[
     "split into {} chapters",
     "picked voice {} ({})",
     "preview of {} written to {}",
-    "sample written to {} ({} s)",
-    "chapter {} narrated ({} chunks, {} cached, {} s)",
+    "sample written to {} ({} s, seed {})",
+    "chapter {} narrated ({} chunks, {} cached, {} s, seed {})",
     "book narrated: {} chapters, {} s total",
     "exported {} chapters to {} ({})",
     "{}: everything is installed",
@@ -266,8 +266,12 @@ include!("i18n_ru.rs");
 mod tests {
     use super::*;
 
+    /// The language is process-wide: tests that switch it run one at a time.
+    static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn placeholders_fill_in_order_and_missing_keys_fall_back_to_english() {
+        let _guard = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         set_lang(Lang::En);
         assert_eq!(tf("{} of {}", &[&1, &3]), "1 of 3");
         assert_eq!(t("no such key in the table"), "no such key in the table");
@@ -283,6 +287,7 @@ mod tests {
 
     #[test]
     fn core_messages_are_localized_and_unknown_ones_stay_english() {
+        let _guard = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         set_lang(Lang::Ru);
         assert_eq!(
             localize("split into 3 chapters"),

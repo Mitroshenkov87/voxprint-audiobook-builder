@@ -149,8 +149,14 @@ pub enum StressCmd {
     Set { word: String, stressed: String },
     /// Remove an override.
     Remove { word: String },
-    /// Show a text with stress marks as the Russian model will hear it.
-    Preview { text: String },
+    /// Show a text with stress marks as the Russian model will hear it. The
+    /// text is a positional argument or `--text`.
+    Preview {
+        #[arg(conflicts_with = "text_flag", required_unless_present = "text_flag")]
+        text: Option<String>,
+        #[arg(long = "text", id = "text_flag", value_name = "TEXT")]
+        text_flag: Option<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -385,7 +391,10 @@ impl Cli {
                     stressed,
                 },
                 StressCmd::Remove { word } => Action::StressRemove { dir: project, word },
-                StressCmd::Preview { text } => Action::StressPreview { dir: project, text },
+                StressCmd::Preview { text, text_flag } => Action::StressPreview {
+                    dir: project,
+                    text: text.or(text_flag).unwrap_or_default(),
+                },
             },
             Commands::Text { command } => match command {
                 TextCmd::Import { file } => Action::TextImport { dir: project, file },

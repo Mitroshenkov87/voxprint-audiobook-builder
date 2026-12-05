@@ -239,6 +239,7 @@ pub struct App {
     pub(crate) set_pace: String,
     pub(crate) set_pause_sentence: String,
     pub(crate) set_pause_paragraph: String,
+    pub(crate) set_seed: String,
     pub(crate) set_engine: String,
     pub(crate) set_device: String,
     pub(crate) set_gpu_backend: String,
@@ -341,6 +342,7 @@ impl App {
             set_pace: String::new(),
             set_pause_sentence: String::new(),
             set_pause_paragraph: String::new(),
+            set_seed: String::new(),
             set_engine: String::new(),
             set_device: String::new(),
             set_gpu_backend: String::new(),
@@ -1019,6 +1021,7 @@ impl App {
                 self.set_pace = get("pace");
                 self.set_pause_sentence = get("pause_sentence_ms");
                 self.set_pause_paragraph = get("pause_paragraph_ms");
+                self.set_seed = get("seed");
                 self.set_engine = get("engine");
                 self.set_device = get("device");
                 self.set_gpu_backend = get("gpu_backend");

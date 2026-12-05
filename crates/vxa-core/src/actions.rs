@@ -732,9 +732,10 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             data.insert("voice".to_string(), json!(voice));
             Ok(Outcome::ok(
                 format!(
-                    "sample written to {} ({:.1} s)",
+                    "sample written to {} ({:.1} s, seed {})",
                     out.display(),
-                    narrated.seconds
+                    narrated.seconds,
+                    narrated.seed
                 ),
                 data,
             ))
@@ -748,8 +749,8 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             data.insert("chapter".to_string(), json!(n));
             Ok(Outcome::ok(
                 format!(
-                    "chapter {n} narrated ({} chunks, {} cached, {:.1} s)",
-                    narrated.chunks, narrated.cached, narrated.seconds
+                    "chapter {n} narrated ({} chunks, {} cached, {:.1} s, seed {})",
+                    narrated.chunks, narrated.cached, narrated.seconds, narrated.seed
                 ),
                 data,
             ))

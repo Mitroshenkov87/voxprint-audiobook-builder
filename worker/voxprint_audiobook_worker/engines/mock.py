@@ -59,7 +59,7 @@ class MockEngine:
         cancel: threading.Event,
         progress: ProgressFn,
     ) -> dict[str, Any]:
-        del language, params  # the mock voice does not care
+        del language  # the mock voice does not care
         speed = _preset_speed(preset)
         seed = int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "little")
         rng = random.Random(seed)
@@ -99,6 +99,7 @@ class MockEngine:
             "engine": self.name,
             "sample_rate": SAMPLE_RATE,
             "duration_s": round(len(samples) / SAMPLE_RATE, 3),
+            "seed": params.get("seed"),  # echoed; the mock is deterministic by text
         }
 
     def unload(self) -> None:

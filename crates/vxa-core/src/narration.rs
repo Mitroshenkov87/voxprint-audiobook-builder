@@ -27,20 +27,67 @@ pub struct Tts {
     pub stress: bool,
     /// Speaking pace, 1.0 = as generated.
     pub pace: f64,
+    /// Sampling seed of this run (set before every chunk).
+    pub seed: u64,
+    /// The seed comes from the `seed` setting, not a fresh random one.
+    pub seed_fixed: bool,
+}
+
+/// A random seed for one run (a std hasher is randomly keyed per process).
+fn random_seed() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    hasher.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
+    hasher.finish() % 4_294_967_296
 }
 
 impl Tts {
     pub fn new(resolved: &Resolved, settings: &Settings) -> Tts {
+        let fixed = settings.fixed_seed();
         Tts {
             model_id: resolved.model_id.clone(),
             stress: resolved.stress,
             pace: settings.pace_value(),
+            seed: fixed.unwrap_or_else(random_seed),
+            seed_fixed: fixed.is_some(),
         }
     }
 
+    /// What makes a cached chunk reusable. A random seed is left out so an
+    /// interrupted run can resume; a fixed seed changes the voice take, so it counts.
     fn cache_key(&self) -> String {
-        format!("{}|{}|{:.3}", self.model_id, self.stress, self.pace)
+        let seed = if self.seed_fixed {
+            self.seed.to_string()
+        } else {
+            String::new()
+        };
+        format!("{}|{}|{:.3}|{seed}", self.model_id, self.stress, self.pace)
     }
+}
+
+/// Characters per chunk: the preset's, unless `advanced.chunk_chars` is set
+/// (then exactly that); the RU model gets [`tts_model::RU_CHUNK_CHARS`] at most.
+fn chunk_limit(settings: &Settings, preset: &Preset, tts: &Tts) -> usize {
+    if tts.model_id == tts_model::RU_MODEL && !settings.advanced.contains_key("chunk_chars") {
+        preset.chunk_chars.min(tts_model::RU_CHUNK_CHARS)
+    } else {
+        preset.chunk_chars
+    }
+}
+
+/// Silence between chunk `i` and `i + 1`, milliseconds: by the punctuation the
+/// chunk ends with and the user's sentence and paragraph settings, divided by
+/// the pace (a faster read pauses less).
+fn join_pauses(chunks: &[chunking::Chunk], settings: &Settings, pace: f64) -> Vec<u32> {
+    let (sentence, paragraph) = (settings.sentence_pause_ms(), settings.paragraph_pause_ms());
+    chunks
+        .iter()
+        .map(|c| (f64::from(c.pause_after.ms(sentence, paragraph)) / pace).round() as u32)
+        .collect()
 }
 
 /// What a narrate action produced.
@@ -54,6 +101,8 @@ pub struct Narrated {
     pub model_id: String,
     /// Stress marks were inserted (Russian model).
     pub stressed: bool,
+    /// Sampling seed of this run (random unless the `seed` setting is a number).
+    pub seed: u64,
 }
 
 /// Who speaks and how: the voice, the sampling preset and the text language.
@@ -91,6 +140,7 @@ pub fn synthesize_to(
         "tts_model_id": tts.model_id,
         "stress": tts.stress,
         "pace": tts.pace,
+        "seed": tts.seed,
     });
     let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
         sink.progress(stage, fraction, message);
@@ -127,32 +177,46 @@ pub fn narrate_sample(
     }
     let tts = Tts::new(&resolved, settings);
     let preset = presets::resolved(preset_name.unwrap_or(&settings.preset), settings)?;
+    let chunks = chunking::chunk_paragraphs(text, chunk_limit(settings, &preset, &tts));
     let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
-    synthesize_to(
-        &worker,
-        &Speaker {
-            voice: &voice,
-            preset: &preset,
-            language: &voice.language,
-        },
-        text,
-        out,
-        &tts,
-        sink,
-    )?;
+    let speaker = Speaker {
+        voice: &voice,
+        preset: &preset,
+        language: &voice.language,
+    };
+    // The same chunking, silence trimming and punctuation pauses as a chapter.
+    let dir = crate::jobs::sample_dir();
+    let rendered = (|| {
+        let mut paths = Vec::with_capacity(chunks.len());
+        for (i, chunk) in chunks.iter().enumerate() {
+            sink.progress(
+                "narrate",
+                Some(i as f64 / chunks.len() as f64),
+                &format!("chunk {}/{}", i + 1, chunks.len()),
+            );
+            let path = dir.join(format!("sample-{:03}.wav", i + 1));
+            synthesize_to(&worker, &speaker, &chunk.text, &path, &tts, sink)?;
+            paths.push(path);
+        }
+        audio::join_chunks(&paths, out, &join_pauses(&chunks, settings, tts.pace))
+    })();
+    let _ = crate::jobs::finish(&dir);
+    rendered?;
     let seconds = audio::wav_seconds(out)?;
     Ok(Narrated {
         out: out.to_path_buf(),
-        chunks: 1,
+        chunks: chunks.len(),
         cached: 0,
         seconds,
         model_id: tts.model_id.clone(),
         stressed: tts.stress,
+        seed: tts.seed,
     })
 }
 
 /// `narrate chapter`: chunk, synthesize missing chunks (resume via the
-/// content-hash cache), then concatenate with the pause settings (sentence and paragraph gaps).
+/// content-hash cache), then join them with silence trimmed and the pauses
+/// the punctuation and the pause settings ask for.
 pub fn narrate_chapter(
     settings: &Settings,
     project_dir: &Path,
@@ -184,13 +248,6 @@ fn narrate_chapter_with(
     let declined = project.ru_offer_declined;
     let text = std::fs::read_to_string(project.dir.join(&chapter.text_file))
         .map_err(|e| VxaError::failed(format!("cannot read {}: {e}", chapter.text_file)))?;
-    let chunks = chunking::chunk_paragraphs(&text, preset.chunk_chars);
-    if chunks.is_empty() {
-        return Err(VxaError::failed(format!(
-            "chapter {n} has no text to narrate"
-        )));
-    }
-
     let sample: String = text.chars().take(5000).collect();
     let resolved = tts_model::resolve(
         project.tts_model.as_deref(),
@@ -203,14 +260,19 @@ fn narrate_chapter_with(
         sink.progress("note", None, &resolved.note);
     }
     let tts = Tts::new(&resolved, settings);
+    let chunks = chunking::chunk_paragraphs(&text, chunk_limit(settings, &preset, &tts));
+    if chunks.is_empty() {
+        return Err(VxaError::failed(format!(
+            "chapter {n} has no text to narrate"
+        )));
+    }
     let dict = StressDict::load(&project.dir)?;
     let dict_digest = if tts.stress {
         dict.digest()
     } else {
         String::new()
     };
-    let sentence_gap = settings.sentence_pause_ms();
-    let paragraph_gap = settings.paragraph_pause_ms();
+    let pauses = join_pauses(&chunks, settings, tts.pace);
 
     // Chunks are intermediate files: they live in the app's job cache (the
     // resume cache of this chapter), never in the project folder.
@@ -219,14 +281,9 @@ fn narrate_chapter_with(
 
     let total = chunks.len();
     let mut paths = Vec::with_capacity(total);
-    let mut gaps = Vec::with_capacity(total);
     let mut cached = 0usize;
     for (i, chunk) in chunks.iter().enumerate() {
         let chunk_text = &chunk.text;
-        gaps.push(match chunk.pause_after {
-            chunking::Pause::Sentence => sentence_gap,
-            chunking::Pause::Paragraph => paragraph_gap,
-        });
         if cancel.load(Ordering::SeqCst) {
             return Err(VxaError::Cancelled);
         }
@@ -269,7 +326,7 @@ fn narrate_chapter_with(
     }
 
     let out = project.audio_dir().join(format!("chapter-{n:03}.wav"));
-    audio::concat_gaps(&paths, &out, &gaps)?;
+    audio::join_chunks(&paths, &out, &pauses)?;
     let seconds = audio::wav_seconds(&out)?;
 
     project.chapters[n as usize - 1].audio = Some(format!("audio/chapter-{n:03}.wav"));
@@ -286,6 +343,7 @@ fn narrate_chapter_with(
         seconds,
         model_id: tts.model_id.clone(),
         stressed: tts.stress,
+        seed: tts.seed,
     })
 }
 
@@ -368,6 +426,7 @@ pub fn narrated_json(n: &Narrated) -> Value {
         "seconds": (n.seconds * 100.0).round() / 100.0,
         "model": n.model_id,
         "stress": n.stressed,
+        "seed": n.seed,
     })
 }
 

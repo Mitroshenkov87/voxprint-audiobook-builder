@@ -42,6 +42,14 @@ pub fn narration_dir_in(root: &Path, project_dir: &Path, chapter: u32) -> PathBu
     root.join(format!("narrate-{}-ch{chapter:03}", key_of(project_dir)))
 }
 
+/// A fresh scratch folder for the chunks of one `narrate sample` run.
+pub fn sample_dir() -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    jobs_root().join(format!("sample-{}-{nanos}", std::process::id()))
+}
+
 /// Delete a finished job's folder. A missing folder is fine.
 pub fn finish(dir: &Path) -> std::io::Result<()> {
     match std::fs::remove_dir_all(dir) {

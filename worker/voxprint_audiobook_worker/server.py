@@ -17,6 +17,7 @@ import os
 import queue
 import sys
 import threading
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -337,12 +338,25 @@ def _create_engine(name: str) -> Engine:
     return Qwen3Engine()
 
 
+class _QuietHarmless(logging.Filter):
+    """Drop library notices that appear on every take and mean nothing to the user."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if "code_predictor_config is None" in message:
+            return False
+        return not ("repetition_penalty" in message and "inputs_embeds" in message)
+
+
 def main() -> int:
     logging.basicConfig(
         stream=sys.stderr,
         level=logging.INFO,
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
     )
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(_QuietHarmless())
+    warnings.filterwarnings("ignore", message=r".*repetition_penalty.*inputs_embeds.*")
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
