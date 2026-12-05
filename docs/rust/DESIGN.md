@@ -76,7 +76,17 @@ steps, needed models, VRAM estimate). A real run is not started by this build (o
   in `crates/vxa-ui/assets/fluent-theme.json` (accent #005FB8 light, #60CDFF dark), System/Light/Dark in Settings.
   All widgets are craft-ui; no platform-only UI code.
 - Interface text goes through `vxa_ui::i18n::t` (English key, Russian table in `i18n_ru.rs`); a test fails on an
-  untranslated literal. Window preferences (theme, language, compact nav) live in `<config>/ui.json`.
+  untranslated literal. Core messages are translated in the UI layer by template (`i18n::localize`), model text by
+  `i18n::dynamic`; the core stays English. English is the default language; Russian is complete and selectable
+  (Settings, View menu). `scripts/install-linux.sh --lang en|ru` (asked in a terminal) writes the start language;
+  there is no Windows installer in this repo yet, so its language page is still to build. Window preferences (theme,
+  language, compact nav) live in `<config>/ui.json`.
+- No glass: Mica, Acrylic and translucent tints are not used (owner, 2026-12-05). Flat solid surfaces only.
+- Files: every path field has a system picker (`craft-dialogs`; `picker.rs`), dropped files are read in `files.rs`.
+  Add voice picks a file, then moves it (never copies) into the voices folder after validation; `--keep-source`
+  copies. Changing the models folder asks first and moves the files with progress (`vxa_core::fsmove`: rename on one
+  volume; otherwise copy, SHA-256 check, commit the setting, then delete the originals; a stop leaves the old folder
+  whole). `VXA_PICK_ANSWER` answers pickers in tests and screenshots.
 - Every model, voice, project, finished chapter and trained voice has "Show in folder" (`vxa_ui::reveal`).
 
 ## Where files go

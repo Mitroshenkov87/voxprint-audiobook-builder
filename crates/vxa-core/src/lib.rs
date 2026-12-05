@@ -10,6 +10,7 @@ pub mod chapters;
 pub mod chunking;
 pub mod error;
 pub mod export;
+pub mod fsmove;
 pub mod jobs;
 pub mod mdl;
 pub mod models;

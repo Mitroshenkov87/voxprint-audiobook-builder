@@ -121,12 +121,14 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             gender: opt_str("gender"),
             language: opt_str("language"),
             license: opt_str("license"),
+            keep_source: opt_bool("keep_source").unwrap_or(false),
         }),
         "voice remove" => Ok(Action::VoiceRemove { id: req_str("id")? }),
         "storage show" => Ok(Action::StorageShow),
         "storage clear-cache" => Ok(Action::StorageClearCache),
         "storage set-models-dir" => Ok(Action::StorageSetModelsDir {
             dir: PathBuf::from(req_str("dir")?),
+            keep_files: opt_bool("keep_files").unwrap_or(false),
         }),
         "narrate sample" => Ok(Action::NarrateSample {
             voice: req_str("voice")?,

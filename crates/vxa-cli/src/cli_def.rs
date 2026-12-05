@@ -161,7 +161,8 @@ pub enum VoiceCmd {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Add a trained voice package (.zip, or a folder holding one).
+    /// Add a trained voice package (.zip, or a folder holding one). The file is
+    /// moved into the voices folder; --keep-source copies it instead.
     Import {
         path: PathBuf,
         /// Voice name (default: the package's voice.json).
@@ -174,6 +175,9 @@ pub enum VoiceCmd {
         /// Licence id, e.g. CC0-1.0 (default: the package's voice.json).
         #[arg(long)]
         license: Option<String>,
+        /// Copy the package and leave the original where it is.
+        #[arg(long)]
+        keep_source: bool,
     },
     /// Delete a voice: an added voice entirely, a catalog voice's model from
     /// disk (it can be downloaded again).
@@ -186,8 +190,13 @@ pub enum StorageCmd {
     Show,
     /// Delete the cache folder's contents.
     ClearCache,
-    /// Move the shared models folder for every VOXPrint app (files are not moved).
-    SetModelsDir { dir: PathBuf },
+    /// Change the shared models folder for every VOXPrint app and move the
+    /// files already downloaded there (--keep-files leaves them behind).
+    SetModelsDir {
+        dir: PathBuf,
+        #[arg(long)]
+        keep_files: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -342,19 +351,23 @@ impl Cli {
                     gender,
                     language,
                     license,
+                    keep_source,
                 } => Action::VoiceImport {
                     path,
                     name,
                     gender,
                     language,
                     license,
+                    keep_source,
                 },
                 VoiceCmd::Remove { id } => Action::VoiceRemove { id },
             },
             Commands::Storage { command } => match command {
                 StorageCmd::Show => Action::StorageShow,
                 StorageCmd::ClearCache => Action::StorageClearCache,
-                StorageCmd::SetModelsDir { dir } => Action::StorageSetModelsDir { dir },
+                StorageCmd::SetModelsDir { dir, keep_files } => {
+                    Action::StorageSetModelsDir { dir, keep_files }
+                }
             },
             Commands::Narrate { command } => match command {
                 NarrateCmd::Sample {

@@ -860,8 +860,8 @@ fn voice_import_and_remove_round_trip() {
         "imported package lives in the suite data folder"
     );
     assert!(
-        package.is_file(),
-        "the user's own file is copied, not moved"
+        !package.exists(),
+        "the user's file is moved into the voices folder, not copied"
     );
 
     let listed = run_ok(&env, &["--json", "voice", "list"]);
@@ -873,8 +873,10 @@ fn voice_import_and_remove_round_trip() {
             .any(|v| v["id"] == "ada")
     );
 
-    // Same name again is refused.
+    // Same name again is refused, and the refused file stays where it is.
+    write_voice_package(&package, "Ada");
     run_fail(&env, &["--json", "voice", "import", &package_str], 1);
+    assert!(package.is_file(), "a refused import leaves the file alone");
 
     let removed = run_ok(&env, &["--json", "voice", "remove", "ada"]);
     assert_eq!(removed["kind"], "added");
@@ -887,6 +889,75 @@ fn voice_import_and_remove_round_trip() {
             .iter()
             .any(|v| v["id"] == "ada")
     );
+}
+
+#[test]
+fn voice_import_keep_source_copies() {
+    let env = TestEnv::new();
+    let package = env.projects.join("bea.zip");
+    std::fs::create_dir_all(&env.projects).unwrap();
+    write_voice_package(&package, "Bea");
+    let added = run_ok(
+        &env,
+        &[
+            "--json",
+            "voice",
+            "import",
+            "--keep-source",
+            &package.to_string_lossy(),
+        ],
+    );
+    assert!(PathBuf::from(added["package"].as_str().unwrap()).is_file());
+    assert!(package.is_file(), "--keep-source leaves the original");
+}
+
+#[test]
+fn set_models_dir_moves_the_downloaded_files() {
+    let env = TestEnv::new();
+    let shown = run_ok(&env, &["--json", "storage", "show"]);
+    let old = PathBuf::from(
+        shown["locations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["key"] == "models")
+            .unwrap()["path"]
+            .as_str()
+            .unwrap(),
+    );
+    std::fs::create_dir_all(old.join("blobs")).unwrap();
+    std::fs::write(old.join("blobs/abc"), b"model bytes").unwrap();
+    let new = env.projects.join("models-elsewhere");
+    let moved = run_ok(
+        &env,
+        &[
+            "--json",
+            "storage",
+            "set-models-dir",
+            &new.to_string_lossy(),
+        ],
+    );
+    assert_eq!(moved["moved"], 1);
+    assert_eq!(
+        std::fs::read(new.join("blobs/abc")).unwrap(),
+        b"model bytes"
+    );
+    assert!(!old.join("blobs/abc").exists());
+    // --keep-files only changes the setting.
+    let third = env.projects.join("models-third");
+    std::fs::write(new.join("blobs/def"), b"more").unwrap();
+    let kept = run_ok(
+        &env,
+        &[
+            "--json",
+            "storage",
+            "set-models-dir",
+            "--keep-files",
+            &third.to_string_lossy(),
+        ],
+    );
+    assert_eq!(kept["moved"], 0);
+    assert!(new.join("blobs/def").is_file());
 }
 
 #[test]

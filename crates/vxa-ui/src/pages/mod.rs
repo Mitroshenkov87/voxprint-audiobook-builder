@@ -171,6 +171,7 @@ impl App {
             .fill()
             .scroll(Scroll::vertical())
             .show(ui, |ui, _| {
+                self.drop_hint(ui);
                 self.result_notice(ui);
                 match self.page {
                     Page::Book => self.book_page(ui),
@@ -294,7 +295,7 @@ impl App {
                 t("Add"),
                 t("Voice package (.zip) or a folder with one"),
                 t(
-                    "A trained voice package: adapter weights, a reference sample and voice.json. Cloning from a bare recording is not available yet.",
+                    "A trained voice package (.zip). The file is moved into your voices folder, not copied. Cloning from a bare recording is not available yet.",
                 ),
             ),
             PathDialog::ModelsDir => (
@@ -302,7 +303,7 @@ impl App {
                 t("Change"),
                 t("Folder"),
                 t(
-                    "All VOXPrint apps share this store. Files already downloaded are not moved: move them yourself or download them again.",
+                    "All VOXPrint apps share this store. The models you have downloaded move to the new folder with it.",
                 ),
             ),
             PathDialog::ProjectsDir => (
@@ -313,6 +314,7 @@ impl App {
             ),
         };
         let mut open = true;
+        let mut browse = false;
         let form = &mut self.path_form;
         let shown = Dialog::new(title)
             .opened(Bind::bound(&mut open))
@@ -322,6 +324,7 @@ impl App {
             ])
             .show(ui, |ui, _| {
                 Text::new(hint).shade(Shade::Muted).show(ui);
+                ui.add_space(6.0);
                 if kind == PathDialog::NewProject {
                     Field::new(t("Title"))
                         .layout(FieldLayout::Above)
@@ -334,9 +337,7 @@ impl App {
                 Field::new(path_label)
                     .layout(FieldLayout::Above)
                     .show(ui, |ui, _| {
-                        TextField::new(path_label, Bind::bound(&mut form.path))
-                            .sizing(Sizing::FillWidth)
-                            .show(ui);
+                        browse = path_row(ui, path_label, &mut form.path);
                     });
                 if kind == PathDialog::AddVoice {
                     Field::new(t("Name"))
@@ -377,18 +378,26 @@ impl App {
                 }
             });
         let accepted = shown.output.picked == Some(0);
+        if browse {
+            self.browse_form(ui.ctx(), kind);
+        }
         if accepted {
-            self.accept_path_dialog(kind);
+            self.accept_path_dialog(ui.ctx(), kind);
         } else if shown.output.closed.is_some() || !open {
             self.path_dialog = None;
         }
     }
 
-    fn accept_path_dialog(&mut self, kind: PathDialog) {
+    fn accept_path_dialog(&mut self, ctx: &egui::Context, kind: PathDialog) {
         let form = &self.path_form;
         let path = std::path::PathBuf::from(form.path.trim());
         if form.path.trim().is_empty() {
             self.path_form.error = Some(t("Enter a path.").to_string());
+            return;
+        }
+        if kind == PathDialog::ModelsDir {
+            self.path_dialog = None;
+            self.confirm_models_move(ctx, path);
             return;
         }
         let item = match kind {
@@ -426,13 +435,11 @@ impl App {
                     gender: non_empty(&form.gender),
                     language: non_empty(&form.language),
                     license: non_empty(&form.license),
+                    keep_source: false,
                 },
                 Purpose::AfterVoiceChange,
             ),
-            PathDialog::ModelsDir => (
-                Action::StorageSetModelsDir { dir: path },
-                Purpose::AfterStorageChange,
-            ),
+            PathDialog::ModelsDir => unreachable!("the models folder asks first"),
             PathDialog::ProjectsDir => (
                 Action::SettingsSet {
                     key: "projects_dir".to_string(),
@@ -457,6 +464,15 @@ impl App {
         }
         self.path_dialog = None;
     }
+}
+
+/// A path field with a Browse button after it. Returns true on the pass
+/// Browse was pressed; the caller opens the system picker.
+pub(crate) fn path_row(ui: &mut Ui, label: &str, value: &mut String) -> bool {
+    craft_ui::patterns::form_dialogs::PathRow::new(label.to_string(), Bind::bound(value))
+        .button(t("Browse…"))
+        .show(ui)
+        .browse
 }
 
 /// A raised surface card with the page's regular padding (used by pages that

@@ -59,7 +59,9 @@ impl App {
             kit::card_title(ui, t("Recordings"));
             kit::hint(ui, t("A folder with clean recordings of one speaker (WAV, 24 kHz or more) and their texts."));
             Field::new(t("Dataset folder")).layout(FieldLayout::Above).show(ui, |ui, _| {
-                TextField::new(t("Dataset folder"), Bind::bound(&mut self.tr_dataset)).sizing(Sizing::FillWidth).show(ui);
+                if super::path_row(ui, t("Dataset folder"), &mut self.tr_dataset) {
+                    self.browse_dataset(ui.ctx());
+                }
             });
             Field::new(t("Voice name")).layout(FieldLayout::Above).show(ui, |ui, _| {
                 TextField::new(t("Voice name"), Bind::bound(&mut self.tr_voice_name)).sizing(Sizing::FillWidth).show(ui);

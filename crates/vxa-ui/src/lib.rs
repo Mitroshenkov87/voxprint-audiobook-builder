@@ -8,9 +8,11 @@
 
 pub mod app;
 pub mod dispatch;
+pub mod files;
 pub mod i18n;
 pub mod kit;
 pub mod pages;
+pub mod picker;
 pub mod prefs;
 pub mod reveal;
 pub mod script;

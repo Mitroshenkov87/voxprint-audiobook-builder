@@ -56,7 +56,7 @@ impl Default for UiPrefs {
     fn default() -> Self {
         UiPrefs {
             theme: ThemeMode::System,
-            language: Lang::Ru,
+            language: Lang::default(),
             compact_nav: false,
         }
     }
