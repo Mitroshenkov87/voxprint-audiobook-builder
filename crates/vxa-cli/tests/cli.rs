@@ -824,6 +824,46 @@ fn narrate_chapter_book_and_export() {
     assert!(sample_result["seconds"].as_f64().unwrap() > 0.0);
     assert!(wav_seconds(&sample) > 0.0);
     assert_eq!(sample_result["chunks"], Value::from(1));
+    // The text language comes from the text, not from the (Russian) voice.
+    assert_eq!(sample_result["language"], "ru");
+    let english = env.projects.join("english.wav");
+    let english_result = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "levi",
+            "--text",
+            "Good news from the world of technology: the bulletin for today.",
+            "--out",
+            &english.to_string_lossy(),
+        ],
+    );
+    assert_eq!(
+        english_result["language"], "en",
+        "levi is a ru voice, the text is English"
+    );
+    // An explicit --language wins over detection.
+    let forced = env.projects.join("forced.wav");
+    let forced_result = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "levi",
+            "--text",
+            "Good news from the world of technology: the bulletin for today.",
+            "--language",
+            "ru",
+            "--out",
+            &forced.to_string_lossy(),
+        ],
+    );
+    assert_eq!(forced_result["language"], "ru");
     assert!(
         sample_result["seed"].is_u64(),
         "the result shows the seed used"

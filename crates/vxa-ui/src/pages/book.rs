@@ -529,6 +529,7 @@ impl App {
                 id: id.to_string(),
                 text: None,
                 out: Some(out),
+                language: None,
             },
             Purpose::Result,
         ));

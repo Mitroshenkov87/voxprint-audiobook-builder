@@ -87,7 +87,7 @@ else `python3`). Stdin/stdout carry UTF-8 JSON lines; stderr is the worker log.
   chunk carries the pause after it, from the punctuation it ends with: comma 250 ms, colon/semicolon/dash 350 ms (both
   capped by the sentence pause), sentence end = `pause_sentence_ms`, `...` = 1.3x that, paragraph end =
   `pause_paragraph_ms`, all divided by the pace. The model's own leading and trailing silence is cut to 40 ms
-  (8 ms fades) before joining, so the pause is the real speech-to-speech silence. `narrate sample` uses the same logic.
+  (8 ms fades) before joining, so the pause is the real speech-to-speech silence. `narrate sample` uses the same logic. The language sent to the worker comes from the text (`tts_model::text_language`, same Cyrillic detection as the model choice; `--language` overrides), never from the voice.
 - Seed: `seed` setting, `random` (default; a new seed per run, shown in the result and sent to the worker with every
   chunk) or a whole number (same take every time). A random seed is not part of the chunk cache key, so an interrupted
   run resumes; a fixed seed is.

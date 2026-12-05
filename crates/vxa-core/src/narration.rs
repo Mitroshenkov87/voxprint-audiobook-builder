@@ -103,6 +103,8 @@ pub struct Narrated {
     pub stressed: bool,
     /// Sampling seed of this run (random unless the `seed` setting is a number).
     pub seed: u64,
+    /// Text language the worker was told (`ru`, `en`, ...).
+    pub language: String,
 }
 
 /// Who speaks and how: the voice, the sampling preset and the text language.
@@ -157,21 +159,44 @@ pub fn synthesize_to(
     Ok(())
 }
 
-/// `narrate sample`: one synthesize call.
+/// What `narrate sample` should say and how.
+pub struct SampleRequest<'a> {
+    pub voice_id: &'a str,
+    pub text: &'a str,
+    pub out: &'a Path,
+    pub preset: Option<&'a str>,
+    pub model: Option<&'a str>,
+    /// Text language (`ru`, `en`, ...); `None` = detected from the text.
+    pub language: Option<&'a str>,
+}
+
+/// `narrate sample`: chunk, synthesize and join a short text. The text
+/// language comes from the text (or `language`), never from the voice.
 pub fn narrate_sample(
     settings: &Settings,
-    voice_id: &str,
-    text: &str,
-    out: &Path,
-    preset_name: Option<&str>,
-    model_choice: Option<&str>,
+    request: &SampleRequest,
     sink: &mut dyn Sink,
 ) -> Result<Narrated> {
+    let SampleRequest {
+        voice_id,
+        text,
+        out,
+        preset: preset_name,
+        model: model_choice,
+        language: language_override,
+    } = *request;
     if text.trim().is_empty() {
         return Err(VxaError::usage("text must not be empty".to_string()));
     }
     let voice = voices::get(voice_id)?;
-    let resolved = tts_model::resolve(model_choice, settings, &voice.language, text, false)?;
+    let declared = language_override
+        .filter(|l| !l.trim().is_empty())
+        .unwrap_or(&settings.language);
+    let language = match language_override.filter(|l| !l.trim().is_empty()) {
+        Some(forced) => forced.trim().to_lowercase(),
+        None => tts_model::text_language(declared, text),
+    };
+    let resolved = tts_model::resolve(model_choice, settings, declared, text, false)?;
     if !resolved.note.is_empty() {
         sink.progress("note", None, &resolved.note);
     }
@@ -182,7 +207,7 @@ pub fn narrate_sample(
     let speaker = Speaker {
         voice: &voice,
         preset: &preset,
-        language: &voice.language,
+        language: &language,
     };
     // The same chunking, silence trimming and punctuation pauses as a chapter.
     let dir = crate::jobs::sample_dir();
@@ -211,6 +236,7 @@ pub fn narrate_sample(
         model_id: tts.model_id.clone(),
         stressed: tts.stress,
         seed: tts.seed,
+        language,
     })
 }
 
@@ -259,6 +285,7 @@ fn narrate_chapter_with(
     if !resolved.note.is_empty() {
         sink.progress("note", None, &resolved.note);
     }
+    let language = tts_model::text_language(&project.language, &sample);
     let tts = Tts::new(&resolved, settings);
     let chunks = chunking::chunk_paragraphs(&text, chunk_limit(settings, &preset, &tts));
     if chunks.is_empty() {
@@ -314,7 +341,7 @@ fn narrate_chapter_with(
                 &Speaker {
                     voice: &voice,
                     preset: &preset,
-                    language: &project.language,
+                    language: &language,
                 },
                 &spoken,
                 &path,
@@ -344,6 +371,7 @@ fn narrate_chapter_with(
         model_id: tts.model_id.clone(),
         stressed: tts.stress,
         seed: tts.seed,
+        language,
     })
 }
 
@@ -432,6 +460,7 @@ pub fn narrated_json(n: &Narrated) -> Value {
         "model": n.model_id,
         "stress": n.stressed,
         "seed": n.seed,
+        "language": n.language,
     })
 }
 

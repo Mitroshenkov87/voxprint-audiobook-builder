@@ -113,6 +113,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             id: req_str("id")?,
             text: opt_str("text"),
             out: opt_str("out").map(PathBuf::from),
+            language: opt_str("language"),
         }),
         "voice import" => Ok(Action::VoiceImport {
             path: PathBuf::from(req_str("path")?),
@@ -135,6 +136,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             out: PathBuf::from(req_str("out")?),
             preset: opt_str("preset"),
             model: opt_str("model"),
+            language: opt_str("language"),
         }),
         "project model" => Ok(Action::ProjectModel {
             dir: dir("dir"),
@@ -316,10 +318,12 @@ mod tests {
             out,
             preset,
             model,
+            language,
         } = action
         else {
             panic!("expected NarrateSample");
         };
+        assert_eq!(language, None);
         assert_eq!(voice, "levi");
         assert_eq!(text, "Привет.");
         assert_eq!(model, None);

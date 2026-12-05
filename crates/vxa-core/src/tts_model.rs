@@ -99,6 +99,32 @@ pub fn effective_choice(project_choice: Option<&str>, settings: &Settings) -> St
     }
 }
 
+/// The language to tell the worker for a text: detected from the text itself
+/// (the same detection as for the model choice), never from the voice. Russian
+/// text is `ru`; other text keeps `declared` unless that says `ru`, then `en`.
+/// A text too short to judge keeps `declared`.
+pub fn text_language(declared: &str, text: &str) -> String {
+    let declared = declared.trim().to_lowercase();
+    let declared = if declared.is_empty() {
+        "ru"
+    } else {
+        declared.as_str()
+    };
+    if text.chars().filter(|c| c.is_alphabetic()).count() < MIN_LETTERS_TO_DETECT {
+        return declared.to_string();
+    }
+    if stress::is_russian(text) {
+        "ru".to_string()
+    } else if declared == "ru" {
+        "en".to_string()
+    } else {
+        declared.to_string()
+    }
+}
+
+/// Letters a text needs before its own script decides the language.
+const MIN_LETTERS_TO_DETECT: usize = 20;
+
 /// Resolve for a text (language is detected from the text itself, with the
 /// declared language as a tie-breaker for very short texts).
 pub fn resolve(
@@ -108,7 +134,7 @@ pub fn resolve(
     sample: &str,
     declined: bool,
 ) -> Result<Resolved> {
-    let russian = if sample.chars().filter(|c| c.is_alphabetic()).count() >= 20 {
+    let russian = if sample.chars().filter(|c| c.is_alphabetic()).count() >= MIN_LETTERS_TO_DETECT {
         stress::is_russian(sample)
     } else {
         declared_language.eq_ignore_ascii_case("ru") || stress::is_russian(sample)
@@ -124,6 +150,24 @@ pub fn resolve(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_text_language_comes_from_the_text_not_the_voice() {
+        let en = "Good news from the world of technology: the bulletin for today.";
+        let ru = "Хорошие новости из мира технологий: выпуск на сегодня.";
+        // English text is English even when the default or declared language is ru.
+        assert_eq!(text_language("ru", en), "en");
+        assert_eq!(text_language("en", en), "en");
+        // Russian text is Russian whatever was declared.
+        assert_eq!(text_language("en", ru), "ru");
+        assert_eq!(text_language("ru", ru), "ru");
+        // Other declared languages are kept for non-Russian text.
+        assert_eq!(text_language("de", en), "de");
+        // Too short to judge: the declared language decides; empty means ru.
+        assert_eq!(text_language("en", "Да."), "en");
+        assert_eq!(text_language("", "Hi."), "ru");
+        assert_eq!(text_language(" EN ", "Hi."), "en");
+    }
 
     #[test]
     fn auto_follows_language_and_install() {
