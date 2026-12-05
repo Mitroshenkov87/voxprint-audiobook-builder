@@ -50,18 +50,22 @@ PACKAGE_FILES = (
 
 
 def train_lora(params: dict[str, Any], cancel: threading.Event, progress: ProgressFn) -> dict[str, Any]:
-    import torch
-
     values = _validate(params)
     out_raw = params.get("output_dir")
     if not out_raw:
         raise WorkerError(1, "train: params.output_dir is required")
     output_dir = Path(str(out_raw)).expanduser()
     voice_id = _voice_id(values["voice_name"])
+    rows = _rows(values["dataset_dir"])
+    try:
+        import torch
+    except ImportError:
+        raise WorkerError(
+            2, "train: PyTorch is missing from the worker env; set it up with scripts/worker-env.sh"
+        ) from None
     if not torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu":
         raise WorkerError(2, "train: CUDA is not available (training needs an NVIDIA GPU; device=cpu forces CPU)")
     device = "cuda" if torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu" else "cpu"
-    rows = _rows(values["dataset_dir"])
     language = str(params.get("language") or "russian")
     started = time.time()
 
