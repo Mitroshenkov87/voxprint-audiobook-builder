@@ -51,7 +51,9 @@ recording itself, and clips over 20 s are skipped. So:
 
 The tool needs no speech recognition: it takes the longest silences as the line boundaries and checks that the number of
 speech runs equals the number of lines (exit code 2 and a report otherwise; nothing is written). Output is
-`b05-03.wav` + `b05-03.txt` pairs (24 kHz mono, 0.15 s padding). Then open the folder in the app's voice training.
+`b05-03.wav` + `b05-03.txt` pairs (24 kHz mono, 0.15 s padding). Then open the folder in the app's voice training. In the Windows install the scripts, PDFs and the splitter are under
+`<install folder>\docs\recording-scripts` and `<install folder>\scripts`; run the splitter with the app's own Python
+(`<install folder>\share\worker\.venv\Scripts\python.exe`) and ffmpeg on PATH.
 Record each range of blocks into its own file and pass the same range with `--blocks` (for example a file with only blocks
 5-11 gets `--blocks 5-11`).
 

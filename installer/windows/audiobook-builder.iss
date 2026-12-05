@@ -87,6 +87,10 @@ Source: "{#Root}\worker\pyproject.toml"; DestDir: "{app}\share\worker"; Flags: i
 Source: "{#Root}\worker\README.md"; DestDir: "{app}\share\worker"; Flags: ignoreversion
 Source: "{#Root}\scripts\worker-env.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "{#Root}\scripts\windows-post-install.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "{#Root}\scripts\split_recording.py"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "{#Root}\docs\recording-scripts\*.txt"; DestDir: "{app}\docs\recording-scripts"; Flags: ignoreversion
+Source: "{#Root}\docs\recording-scripts\*.pdf"; DestDir: "{app}\docs\recording-scripts"; Flags: ignoreversion
+Source: "{#Root}\docs\recording-scripts\README.md"; DestDir: "{app}\docs\recording-scripts"; Flags: ignoreversion
 Source: "{#UvExe}"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#Root}\LICENSE"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Root}\NOTICE"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -96,6 +100,7 @@ Source: "{#Root}\licenses\*"; DestDir: "{app}\docs\licenses"; Flags: ignoreversi
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\bin\voxprint-audiobook-ui.exe"
+Name: "{group}\Recording scripts"; Filename: "{app}\docs\recording-scripts"
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\bin\voxprint-audiobook-ui.exe"; Tasks: desktopicon
 
