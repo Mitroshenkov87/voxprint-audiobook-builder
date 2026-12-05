@@ -168,6 +168,8 @@ pub(crate) enum MenuCmd {
     Path(PathDialog),
     ShowProjectFolder,
     Storage,
+    About,
+    Licences,
     Theme(ThemeMode),
     Language(Lang),
     ToggleCompact,
@@ -252,6 +254,8 @@ pub struct App {
 
     /// The last outcome message, for the status bar.
     pub(crate) last_message: Option<(bool, String)>,
+    pub(crate) show_about: bool,
+    pub(crate) show_licences: bool,
 }
 
 impl App {
@@ -335,6 +339,8 @@ impl App {
             dismissed: BTreeSet::new(),
             result_bar: None,
             last_message: None,
+            show_about: false,
+            show_licences: false,
         };
         app.apply_prefs();
         if !script_mode {
@@ -1270,6 +1276,12 @@ impl App {
                 {
                     pick(MenuCmd::Storage);
                 }
+                if MenuItem::new(t("About")).show(ui).ran {
+                    pick(MenuCmd::About);
+                }
+                if MenuItem::new(t("Licences")).show(ui).ran {
+                    pick(MenuCmd::Licences);
+                }
             }),
         ];
         MenuBar::new(t("Main menu"), titles).show(ui);
@@ -1288,6 +1300,8 @@ impl App {
                 self.page = Page::Settings;
                 self.settings_tab = SettingsTab::Storage;
             }
+            MenuCmd::About => self.show_about = true,
+            MenuCmd::Licences => self.show_licences = true,
             MenuCmd::Theme(mode) => self.set_prefs(|p| p.theme = mode),
             MenuCmd::Language(lang) => self.set_prefs(|p| p.language = lang),
             MenuCmd::ToggleCompact => self.set_prefs(|p| p.compact_nav = !p.compact_nav),
@@ -1375,6 +1389,8 @@ impl ShellApp for App {
             .body(|ui, _cx, app: &mut App| app.page_body(ui))
             .show(ui, self);
         self.path_dialog_ui(ui);
+        crate::licences::show_about(ui, &mut self.show_about, &mut self.show_licences);
+        crate::licences::show_licences(ui, &mut self.show_licences);
         self.dialogs.run(ui);
         self.handle_dialog_results(ui.ctx());
         self.models_move_ui(ui);

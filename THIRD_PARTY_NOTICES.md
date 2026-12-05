@@ -1,453 +1,1140 @@
 # Third-party notices
 
-VOXPrint AI Audiobook Builder (c) Aleksandr Mitroshenkov, built with AI assistance. Version 1.0.0-rc.8.
+VOXPrint AI Audiobook Builder. Copyright 2026 Aleksandr Mitroshenkov. The program itself is Apache-2.0; see LICENSE and NOTICE.
 
-Voxprint stands on the open-source projects and models listed below. Every component keeps its own licence;
-the full licence texts are in the `licenses/` folder next to this file. This file is generated from
-`credits.json` by `tools/gen_notices.py` - edit `credits.json`, not this file.
+Third-party software, models and voices have their own licences. Those terms are not all Apache-2.0; please read them. This program is an independent project and is not affiliated with other products or services with similar names.
 
-## Models (downloaded on first start; not part of the installer)
+This file is generated from `credits.json` by `tools/gen_notices.py`. Edit `credits.json`, then
+regenerate. The Rust crate appendix is generated with `cargo about generate --workspace about-crates.hbs`
+into `licenses/rust-crates.md`.
 
-### Qwen3-TTS-12Hz-1.7B-Base / 0.6B-Base
+## This program
 
-* Purpose: Base text-to-speech models that your voice is trained on
+* VOXPrint AI Audiobook Builder: Apache-2.0 — <https://github.com/Mitroshenkov87/voxprint-audiobook-builder>
+* Licence text: [`LICENSE`](LICENSE), [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+## User interface
+
+### storytold/craft-libs (craft-ui, craft-theme, craft-behavior)
+
+* Purpose: Desktop UI toolkit this window is built on.
+* Licence: MIT OR Apache-2.0
+* Project: <https://github.com/storytold/craft-libs>
+* Status: bundled
+* Note: Used at git revision a9797dd9d04e35352e98b61bd9e4d99504cffdd3.
+
+### egui / eframe (storytold fork of emilk/egui)
+
+* Purpose: Immediate-mode GUI that craft-ui sits on. Default fonts ship with epaint_default_fonts.
+* Licence: (MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0
+* Project: <https://github.com/storytold/egui>
+* Status: bundled
+* Note: Font files are under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0 (licenses/OFL-1.1.txt, licenses/Ubuntu-font-1.0.txt).
+
+## Models (downloaded through MDL; not in the installer)
+
+### Qwen3-TTS-12Hz-1.7B-Base
+
+* Purpose: Base text-to-speech model that ready and trained voices adapt. Downloaded through VOXPrint MDL, not part of the installer.
 * Licence: Apache-2.0
 * Project: <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base>
-* Status: downloaded on first start
-* Licence text: [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+* Status: downloaded on first use
+* Note: Copyright Alibaba Cloud / Qwen team. Used unmodified. A suite mirror may be tried first.
 
-### Qwen3-ForcedAligner-0.6B
+### Huihui Gemma 4 12B abliterated Q4_K_M (GGUF)
 
-* Purpose: Neural forced aligner: matches every word of the text to a moment in the recording
+* Purpose: Optional on-demand text model for speaker marks and book structure, run by llama.cpp.
 * Licence: Apache-2.0
-* Project: <https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B>
-* Status: downloaded on first start
-* Licence text: [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+* Project: <https://huggingface.co/mradermacher/Huihui-gemma-4-12B-it-abliterated-GGUF>
+* Status: downloaded on request
+* Note: Base model: Gemma 4 12B Instruct by Google DeepMind (https://huggingface.co/google/gemma-4-12B-it, also Apache-2.0; see https://ai.google.dev/gemma/docs/gemma_4_license). Abliteration: huihui-ai/Huihui-gemma-4-12B-it-abliterated. GGUF quantization: mradermacher, revision a1aefdaefe83e63588bab0d7850d968955e58b75. Used unmodified. This is not the official Unsloth GGUF of the stock instruct model.
 
-### Qwen3-ASR-1.7B / 0.6B
+## Voices (CC0-1.0, from voxprint-voices-ru)
 
-* Purpose: Speech recognition: transcribes recordings without a text and checks recordings, samples and the spoken consent (1.7B on GPUs with 8 GB of video memory or more, else 0.6B)
-* Licence: Apache-2.0
-* Project: <https://huggingface.co/Qwen/Qwen3-ASR-1.7B>
-* Status: downloaded on first start
-* Licence text: [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+### Levi
 
-### MMS-300M forced aligner (MahmoudAshraf/mms-300m-1130-forced-aligner)
+* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: Виталий (LibriVox).
 
-* Purpose: Optional backup aligner model (only if the optional ctc-forced-aligner package is installed). NON-COMMERCIAL licence!
-* Licence: CC-BY-NC-4.0
-* Project: <https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner>
-* Status: optional, not bundled
-* Licence text: [`licenses/CC-BY-NC-4.0.txt`](licenses/CC-BY-NC-4.0.txt)
+### Natan
 
-### SAGE FRED-T5 distilled 95M (ai-forever/sage-fredt5-distilled-95m)
+* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: Victor Seremet (LibriVox).
 
-* Purpose: Optional Russian spelling and punctuation proposer for book preparation (downloaded on request, about 365 MB; every proposal is checked by a validator)
-* Licence: MIT
-* Project: <https://huggingface.co/ai-forever/sage-fredt5-distilled-95m>
-* Status: downloaded on first start
-* Licence text: [`licenses/sage-fredt5.txt`](licenses/sage-fredt5.txt)
+### Miriam
 
-### DNSMOS P.835 (microsoft/DNS-Challenge, sig_bak_ovr.onnx)
+* Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: Maya S (LibriVox).
 
-* Purpose: Predicts the perceived quality (MOS) of a voice sample for the automatic voice check (about 1.2 MB, runs on the CPU). Credit: Reddy, Gopal, Cutler, "DNSMOS P.835", ICASSP 2022, Microsoft; used unmodified
-* Licence: CC-BY-4.0 (model) / MIT (reference code)
-* Project: <https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS>
-* Status: downloaded on first start
-* Licence text: [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt), [`licenses/dnsmos-code.txt`](licenses/dnsmos-code.txt)
+### Noa
 
-### DeepFilterNet3 (deep-filter 0.5.6, Rikorose/DeepFilterNet)
+* Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: Hanna Ponomarenko (LibriVox).
 
-* Purpose: Optional noise clean-up of a noisy training recording (downloaded on request from the Train window, about 27 MB, runs on the CPU; the program embeds the DeepFilterNet3 model). Credit: Schröter, Rosenkranz, Escalante-B., Maier, "DeepFilterNet: Perceptually Motivated Real-Time Speech Enhancement", INTERSPEECH 2023; used unmodified
-* Licence: MIT OR Apache-2.0 (MIT chosen)
-* Project: <https://github.com/Rikorose/DeepFilterNet>
-* Status: downloaded on first start
-* Licence text: [`licenses/deepfilternet.txt`](licenses/deepfilternet.txt)
+### Shimon
 
-### OpenVoice V2 tone-colour converter (myshell-ai/OpenVoice)
+* Purpose: Russian male voice in the catalog (not marked ready).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: in the voice catalog
+* Note: Reader: Create (LibriVox). Listed in app/voices.json; not a ready voice yet.
 
-* Purpose: Direct re-voice: converts a recording into a library voice while keeping timing and intonation (part of the standard model download, about 130 MB; NVIDIA GPU when CUDA is available). MyShell OpenVoice V2; inference code and weights used unmodified
-* Licence: MIT
-* Project: <https://github.com/myshell-ai/OpenVoice>
-* Status: downloaded on first start
-* Licence text: [`licenses/openvoice.txt`](licenses/openvoice.txt)
+### Rivka
 
-### Gemma 4 12B Instruct (GGUF Q4_K_M, unsloth/gemma-4-12b-it-GGUF, base google/gemma-4-12B-it)
+* Purpose: Russian female voice in the catalog (not marked ready).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: in the voice catalog
+* Note: Reader: Irina Grinberg (LibriVox). Listed in app/voices.json; not a ready voice yet.
 
-* Purpose: Optional AI text model for literary translation and preparing the text for narration (downloaded on request from the Narrate window, about 7.1 GB, needs about 10 GB of video memory). Gemma 4 by Google DeepMind; quantized GGUF by Unsloth; used unmodified
-* Licence: Apache-2.0
-* Project: <https://huggingface.co/google/gemma-4-12B-it>
-* Status: downloaded on first start
-* Licence text: [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+## Runtimes (downloaded through MDL)
 
-### Opus-MT translation models (Helsinki-NLP/opus-mt-tc-big-en-zle, tc-big-zle-en, tc-big-zle-de, tc-big-de-zle; opus-mt-tc-bible-big-deu_eng_fra_por_spa-gmw, gmw-deu_eng_fra_por_spa; opus-mt-ru-en, en-ru)
+### llama.cpp (build b11476, CUDA / Vulkan / CPU)
 
-* Purpose: Offline machine translation of a book before narration (English, Russian, German; Russian <-> German directly). Opus-MT tc-big, CC-BY-4.0, about 480 MB per direction, for Russian with English or German. English <-> German uses Opus-MT tc-bible-big, Apache-2.0, about 900 MB per direction (the same Hugging Face files as VOXPrint AI Movie Dubber; a target-language token is prepended). The 2020 Opus-MT models (about 300 MB) remain a fallback for Russian <-> English. Credit: OPUS-MT, University of Helsinki / Helsinki-NLP - J. Tiedemann, M. Aulamo, D. Bakshandaeva, M. Boggia, S.-A. Grönroos, T. Nieminen, A. Raganato, Y. Scherrer, R. Vázquez, S. Virpioja: "Democratizing neural machine translation with OPUS-MT", Language Resources and Evaluation 58 (2024); Tiedemann and Thottingal (2020). Machine translation quality varies.
-* Licence: CC-BY-4.0 / Apache-2.0
-* Project: <https://huggingface.co/Helsinki-NLP>
-* Status: downloaded on first start
-* Licence text: [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt), [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
-
-## Libraries and programs shipped with VOXPrint
-
-### llama.cpp (llama-server, build b11476, Vulkan)
-
-* Purpose: Runs the optional AI text model (pre-built llama-server program, downloaded together with it, about 33 MB)
+* Purpose: Runs the optional GGUF text model. The matching runtime tarball is downloaded through MDL and unpacked into the app cache.
 * Licence: MIT
 * Project: <https://github.com/ggml-org/llama.cpp>
-* Status: downloaded on first start
-* Licence text: [`licenses/llama.cpp.txt`](licenses/llama.cpp.txt)
+* Status: downloaded on request
+* Note: Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified.
 
-### SentencePiece
+## Python worker
 
-* Purpose: Text tokenizer of the Opus-MT translation models
-* Licence: Apache-2.0
-* Project: <https://github.com/google/sentencepiece>
-* Status: bundled
-* Licence text: [`licenses/sentencepiece.txt`](licenses/sentencepiece.txt)
+### qwen-tts (qwen-tts-hf 0.1.1.post1)
 
-### qwen-tts
-
-* Purpose: Qwen3-TTS model code (speech synthesis and the audio tokenizer), installed as the qwen-tts-hf compatibility build
+* Purpose: Qwen3-TTS model code used by the Python worker.
 * Licence: Apache-2.0
 * Project: <https://github.com/QwenLM/Qwen3-TTS>
-* Status: bundled
-* Licence text: [`licenses/qwen-tts.txt`](licenses/qwen-tts.txt)
-
-### qwen-asr
-
-* Purpose: Runs the Qwen3 forced aligner and Qwen3-ASR speech recognition
-* Licence: Apache-2.0
-* Project: <https://github.com/QwenLM/Qwen3-ASR>
-* Status: bundled
-* Licence text: [`licenses/qwen-asr.txt`](licenses/qwen-asr.txt)
-
-### qwen-omni-utils
-
-* Purpose: Audio/media helpers required by qwen-asr
-* Licence: Apache-2.0
-* Project: <https://github.com/QwenLM/Qwen2-VL>
-* Status: bundled
-* Licence text: [`licenses/qwen-omni-utils.txt`](licenses/qwen-omni-utils.txt)
+* Status: bundled with the worker
 
 ### PyTorch (torch)
 
-* Purpose: Neural-network engine
-* Licence: BSD-3-Clause (plus bundled third-party components)
+* Purpose: Neural-network engine for narration and training.
+* Licence: BSD-3-Clause
 * Project: <https://pytorch.org>
-* Status: bundled
-* Licence text: [`licenses/pytorch.txt`](licenses/pytorch.txt)
+* Status: bundled with the worker
+* Note: PyTorch also bundles further third-party notices; see licenses/pytorch.txt.
 
 ### torchaudio
 
-* Purpose: Audio processing for PyTorch
+* Purpose: Audio helpers for PyTorch.
 * Licence: BSD-2-Clause
 * Project: <https://github.com/pytorch/audio>
-* Status: bundled
-* Licence text: [`licenses/torchaudio.txt`](licenses/torchaudio.txt)
+* Status: bundled with the worker
 
 ### Transformers
 
-* Purpose: Loads and runs the models
+* Purpose: Loads and runs the TTS model.
 * Licence: Apache-2.0
 * Project: <https://github.com/huggingface/transformers>
-* Status: bundled
-* Licence text: [`licenses/transformers.txt`](licenses/transformers.txt)
+* Status: bundled with the worker
 
 ### PEFT
 
-* Purpose: LoRA voice adapters: training, saving and merging
+* Purpose: LoRA voice adapters: load, train and save.
 * Licence: Apache-2.0
 * Project: <https://github.com/huggingface/peft>
-* Status: bundled
-* Licence text: [`licenses/peft.txt`](licenses/peft.txt)
+* Status: bundled with the worker
 
 ### Accelerate
 
-* Purpose: Device and memory management
+* Purpose: Device and memory management for training and inference.
 * Licence: Apache-2.0
 * Project: <https://github.com/huggingface/accelerate>
-* Status: bundled
-* Licence text: [`licenses/accelerate.txt`](licenses/accelerate.txt)
-
-### huggingface_hub
-
-* Purpose: Downloads the models
-* Licence: Apache-2.0
-* Project: <https://github.com/huggingface/huggingface_hub>
-* Status: bundled
-* Licence text: [`licenses/huggingface_hub.txt`](licenses/huggingface_hub.txt)
+* Status: bundled with the worker
 
 ### safetensors
 
-* Purpose: Safe model weight files
+* Purpose: Safe model weight files.
 * Licence: Apache-2.0
 * Project: <https://github.com/huggingface/safetensors>
-* Status: bundled
-* Licence text: [`licenses/safetensors.txt`](licenses/safetensors.txt)
-
-### bitsandbytes
-
-* Purpose: 8-bit optimizer that saves video memory
-* Licence: MIT
-* Project: <https://github.com/bitsandbytes-foundation/bitsandbytes>
-* Status: optional, not bundled
-* Licence text: [`licenses/bitsandbytes.txt`](licenses/bitsandbytes.txt)
-
-### faster-qwen3-tts
-
-* Purpose: Optional fast speech decoding with CUDA Graphs (downloaded only on request)
-* Licence: MIT
-* Project: <https://github.com/andimarafioti/faster-qwen3-tts>
-* Status: optional, not bundled
-* Licence text: [`licenses/faster-qwen3-tts.txt`](licenses/faster-qwen3-tts.txt)
-
-### PySide6 / Qt for Python
-
-* Purpose: The window and all interface elements
-* Licence: LGPL-3.0-only (also available as GPL-2.0/3.0 or commercial; used under LGPL-3.0)
-* Project: <https://pyside.org>
-* Status: bundled
-* Licence text: [`licenses/qt-lgpl-3.0.txt`](licenses/qt-lgpl-3.0.txt), [`licenses/gpl-3.0.txt`](licenses/gpl-3.0.txt)
-* Note: Used unmodified and dynamically linked. Prefer the folder-type build (build.bat onedir) so the Qt/PySide6 libraries can be replaced. Source: https://code.qt.io and https://pyside.org.
-
-### NumPy
-
-* Purpose: Numerical arrays
-* Licence: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
-* Project: <https://numpy.org>
-* Status: bundled
-* Licence text: [`licenses/numpy.txt`](licenses/numpy.txt)
-
-### SciPy
-
-* Purpose: Signal processing (filtering, resampling)
-* Licence: BSD-3-Clause
-* Project: <https://scipy.org>
-* Status: bundled
-* Licence text: [`licenses/scipy.txt`](licenses/scipy.txt)
-
-### librosa
-
-* Purpose: Audio analysis
-* Licence: ISC
-* Project: <https://librosa.org>
-* Status: bundled
-* Licence text: [`licenses/librosa.txt`](licenses/librosa.txt)
-
-### python-soundfile
-
-* Purpose: Reading and writing WAV/FLAC files (uses libsndfile, LGPL, shipped in the wheel)
-* Licence: BSD-3-Clause
-* Project: <https://github.com/bastibe/python-soundfile>
-* Status: bundled
-* Licence text: [`licenses/soundfile.txt`](licenses/soundfile.txt)
-
-### pydub
-
-* Purpose: Opening MP3 and other audio formats
-* Licence: MIT
-* Project: <http://pydub.com>
-* Status: bundled
-* Licence text: [`licenses/pydub.txt`](licenses/pydub.txt)
-
-### imageio-ffmpeg
-
-* Purpose: Provides the ffmpeg program used to decode audio formats
-* Licence: BSD-2-Clause (wrapper)
-* Project: <https://github.com/imageio/imageio-ffmpeg>
-* Status: bundled
-* Licence text: [`licenses/imageio-ffmpeg.txt`](licenses/imageio-ffmpeg.txt)
-
-### FFmpeg (executable inside imageio-ffmpeg)
-
-* Purpose: Audio decoding (separate program, run as a subprocess)
-* Licence: GPL-3.0 build (--enable-gpl --enable-version3, verified in the Windows 7.1 binary of imageio-ffmpeg 0.6.0)
-* Project: <https://ffmpeg.org>
-* Status: bundled
-* Licence text: [`licenses/gpl-3.0.txt`](licenses/gpl-3.0.txt)
-* Note: Separate executable, not linked into Voxprint. Source code: https://ffmpeg.org/download.html#get-sources (build scripts of the binary: https://github.com/imageio/imageio-binaries). The GPL text is in licenses/gpl-3.0.txt.
+* Status: bundled with the worker
 
 ### einops
 
-* Purpose: Tensor reshaping used by the models
+* Purpose: Tensor rearranging used by the TTS stack.
 * Licence: MIT
 * Project: <https://github.com/arogozhnikov/einops>
-* Status: bundled
-* Licence text: [`licenses/einops.txt`](licenses/einops.txt)
+* Status: bundled with the worker
 
 ### ONNX Runtime
 
-* Purpose: Neural-network runtime required by qwen-tts
+* Purpose: ONNX inference used by the Qwen3 extra.
 * Licence: MIT
-* Project: <https://onnxruntime.ai>
-* Status: bundled
-* Licence text: [`licenses/onnxruntime.txt`](licenses/onnxruntime.txt)
+* Project: <https://github.com/microsoft/onnxruntime>
+* Status: bundled with the worker
 
-### nagisa
+### NumPy
 
-* Purpose: Japanese word segmentation required by qwen-asr
-* Licence: MIT
-* Project: <https://github.com/taishi-i/nagisa>
-* Status: bundled
-* Licence text: [`licenses/nagisa.txt`](licenses/nagisa.txt)
+* Purpose: Numerical arrays in the worker.
+* Licence: BSD-3-Clause
+* Project: <https://numpy.org>
+* Status: bundled with the worker
 
-### pysox
+### python-soundfile
 
-* Purpose: Python wrapper required by qwen-tts (the SoX program itself is not shipped)
+* Purpose: Reading and writing WAV files.
+* Licence: BSD-3-Clause
+* Project: <https://github.com/bastibe/python-soundfile>
+* Status: bundled with the worker
+* Note: The wheel ships libsndfile, which is LGPL-2.1 (licenses/LGPL-2.1.txt).
+* Flag: weak copyleft — shipped and disclosed; see the compliance notes below.
+
+### libsndfile (in the soundfile wheel)
+
+* Purpose: C library used by python-soundfile for WAV I/O. Shipped as a shared library in the wheel.
+* Licence: LGPL-2.1
+* Project: <https://github.com/libsndfile/libsndfile>
+* Status: bundled with the worker
+* Note: Weak copyleft. The program links to the bundled shared library and does not modify it. Licence text: licenses/LGPL-2.1.txt.
+* Flag: weak copyleft — shipped and disclosed; see the compliance notes below.
+
+### librosa
+
+* Purpose: Audio resampling during voice training (librosa.resample).
+* Licence: ISC
+* Project: <https://librosa.org>
+* Status: bundled with the worker
+
+### soxr / libsoxr (python-soxr)
+
+* Purpose: Resampler used by librosa.resample on the training path. The wheel includes libsoxr.
+* Licence: LGPL-2.1-or-later
+* Project: <https://github.com/dofuuz/python-soxr>
+* Status: bundled with the worker
+* Note: Weak copyleft. The program uses the wheel as shipped and does not modify it. Licence text: licenses/LGPL-2.1.txt.
+* Flag: weak copyleft — shipped and disclosed; see the compliance notes below.
+
+### huggingface_hub
+
+* Purpose: Hub client pulled in by Transformers and related packages.
+* Licence: Apache-2.0
+* Project: <https://github.com/huggingface/huggingface_hub>
+* Status: bundled with the worker
+
+### tokenizers
+
+* Purpose: Tokenizers used by Transformers.
+* Licence: Apache-2.0
+* Project: <https://github.com/huggingface/tokenizers>
+* Status: bundled with the worker
+
+### voxprint-common
+
+* Purpose: Shared VOXPrint MDL client used by the worker (optional mdl extra).
+* Licence: Apache-2.0
+* Project: <https://github.com/Mitroshenkov87/voxprint-common>
+* Status: bundled with the worker
+
+### sox (pysox)
+
+* Purpose: Declared in the worker's optional qwen3 extra. The Audiobook worker and qwen-tts do not import it.
 * Licence: BSD-3-Clause
 * Project: <https://github.com/rabitt/pysox>
+* Status: declared, not imported by this app
+* Note: This is a Python wrapper. The SoX C program, if present on the system, is GPL and is not shipped with this app.
+
+## Rust crates called out separately
+
+### option-ext (Rust crate)
+
+* Purpose: Small Option helpers pulled in transitively (listed because it is MPL-2.0).
+* Licence: MPL-2.0
+* Project: <https://github.com/soc/option-ext>
 * Status: bundled
-* Licence text: [`licenses/sox.txt`](licenses/sox.txt)
-
-### ru-normalizr
-
-* Purpose: Spelling out Russian numbers and abbreviations
-* Licence: MIT
-* Project: <https://github.com/NickZaitsev/ru-normalizr>
-* Status: bundled
-* Licence text: [`licenses/ru-normalizr.txt`](licenses/ru-normalizr.txt)
-
-### rutextnorm
-
-* Purpose: Backup Russian text normalization
-* Licence: MIT
-* Project: <https://github.com/shigabeev/russian_tts_normalization>
-* Status: bundled
-* Licence text: [`licenses/rutextnorm.txt`](licenses/rutextnorm.txt)
-
-### pymorphy3 (+ pymorphy3-dicts-ru)
-
-* Purpose: Russian morphology (word forms)
-* Licence: MIT
-* Project: <https://github.com/no-plagiarism/pymorphy3>
-* Status: bundled
-* Licence text: [`licenses/pymorphy3.txt`](licenses/pymorphy3.txt), [`licenses/pymorphy3-dicts-ru.txt`](licenses/pymorphy3-dicts-ru.txt)
-
-### num2words
-
-* Purpose: Numbers to words
-* Licence: LGPL-2.1
-* Project: <https://github.com/savoirfairelinux/num2words>
-* Status: bundled
-* Licence text: [`licenses/num2words.txt`](licenses/num2words.txt)
-* Note: Pure-Python library used unmodified; the LGPL allows replacing it with another version (it is a normal Python package).
-
-### roman
-
-* Purpose: Roman numerals
-* Licence: ZPL-2.1
-* Project: <https://github.com/zopefoundation/roman>
-* Status: bundled
-* Licence text: [`licenses/roman.txt`](licenses/roman.txt)
-
-### eng_to_ipa
-
-* Purpose: English words in Russian text
-* Licence: MIT (per the GitHub repository; the PyPI package has no licence field)
-* Project: <https://github.com/mphilli/English-to-IPA>
-* Status: bundled
-* Licence text: [`licenses/eng_to_ipa.txt`](licenses/eng_to_ipa.txt)
-
-### packaging
-
-* Purpose: Version comparison for updates
-* Licence: Apache-2.0 OR BSD-2-Clause
-* Project: <https://github.com/pypa/packaging>
-* Status: bundled
-* Licence text: [`licenses/packaging-apache.txt`](licenses/packaging-apache.txt), [`licenses/packaging-bsd.txt`](licenses/packaging-bsd.txt)
-
-### tqdm
-
-* Purpose: Progress bars
-* Licence: MPL-2.0 AND MIT
-* Project: <https://tqdm.github.io>
-* Status: bundled
-* Licence text: [`licenses/tqdm.txt`](licenses/tqdm.txt), [`licenses/MPL-2.0.txt`](licenses/MPL-2.0.txt)
-
-### ctc-forced-aligner
-
-* Purpose: Optional backup aligner; not bundled, installed by the user on request
-* Licence: BSD-2-Clause (upstream repository MahmoudAshraf97/ctc-forced-aligner)
-* Project: <https://github.com/MahmoudAshraf97/ctc-forced-aligner>
-* Status: optional, not bundled
-* Licence text: [`licenses/ctc-forced-aligner.txt`](licenses/ctc-forced-aligner.txt)
-* Note: The PyPI package of this name is published from a fork whose licence metadata is empty; check it before installing.
-
-## Assets
-
-### LJ Speech 1.1 (public-domain speech; reader Linda Johnson, LibriVox; compiled by Keith Ito)
-
-* Purpose: Training speech of the optional fully open example voice (not part of the program; the voice is downloaded separately)
-* Licence: Public domain (CC0-1.0)
-* Project: <https://keithito.com/LJ-Speech-Dataset/>
-* Status: optional, not bundled
-* Licence text: [`licenses/CC0-1.0.txt`](licenses/CC0-1.0.txt)
-
-## Build tools (not shipped, except the PyInstaller bootloader and the Inno Setup installer runtime)
-
-### FFmpeg LGPL build (BtbN/FFmpeg-Builds, downloaded when needed)
-
-* Purpose: Audio decoding. Used only if no working ffmpeg is installed on the computer; downloaded once and checked by a pinned checksum
-* Licence: LGPL-2.1-or-later (no GPL components)
-* Project: <https://github.com/BtbN/FFmpeg-Builds>
-* Status: downloaded on first start
-* Licence text: [`licenses/ffmpeg-lgpl-2.1.txt`](licenses/ffmpeg-lgpl-2.1.txt)
-* Note: Separate executable, not linked into Voxprint. Source code: https://ffmpeg.org/download.html#get-sources (build scripts: https://github.com/BtbN/FFmpeg-Builds).
-
-### uv
-
-* Purpose: Installs packages when building (not shipped)
-* Licence: MIT OR Apache-2.0
-* Project: <https://github.com/astral-sh/uv>
-* Status: build time
-* Licence text: [`licenses/uv-mit.txt`](licenses/uv-mit.txt), [`licenses/uv-apache.txt`](licenses/uv-apache.txt)
-
-### PyInstaller
-
-* Purpose: Packs the program into an application (its bootloader is embedded; the exception allows distribution under any licence)
-* Licence: GPL-2.0-or-later with the bootloader exception
-* Project: <https://pyinstaller.org>
-* Status: build time
-* Licence text: [`licenses/pyinstaller.txt`](licenses/pyinstaller.txt)
-
-### Inno Setup
-
-* Purpose: Creates the installer
-* Licence: Inno Setup License (permissive, custom)
-* Project: <https://jrsoftware.org/isinfo.php>
-* Status: build time
-* Licence text: [`licenses/inno-setup.txt`](licenses/inno-setup.txt)
+* Note: Weak copyleft. Used unmodified as a Rust crate; source remains in the Cargo cache / crates.io. See licenses/MPL-2.0.txt and the crate appendix.
+* Flag: weak copyleft — shipped and disclosed; see the compliance notes below.
 
 ## Important compliance notes
 
-* **Qt / PySide6 (LGPL-3.0).** Qt for Python is used unmodified and is linked dynamically (separate DLL/shared
-  files). You may replace these libraries with your own build of PySide6/Qt: use the folder-type build
-  (`build.bat onedir`), where the libraries are ordinary files. The LGPL-3.0 and GPL-3.0 texts are in
-  `licenses/qt-lgpl-3.0.txt` and `licenses/gpl-3.0.txt`; source code: <https://code.qt.io> and <https://pyside.org>.
-* **FFmpeg (GPL-3.0 build).** The ffmpeg program bundled inside the `imageio-ffmpeg` wheel is a GPL build
-  (`--enable-gpl --enable-version3`, verified in the Windows 7.1 binary of imageio-ffmpeg 0.6.0). It is a separate
-  executable started as a subprocess; it is not linked into Voxprint. Source code:
-  <https://ffmpeg.org/download.html#get-sources>; build scripts of the binary:
-  <https://github.com/imageio/imageio-binaries>. If you do not want to ship a GPL binary, remove it and ship an
-  LGPL build of ffmpeg or require ffmpeg on `PATH`.
-* **AAC / M4B export - patents.** The optional M4B (AAC) export exists only as a convenience for Apple Books
-  compatibility. The AAC codec is patent-encumbered. Voxprint does not provide a patent licence for it, and this
-  project's licence (and the licences listed here) do not grant one. **You are solely responsible for any legal
-  compliance** (patent licensing, royalties, distribution rules in your country or for your use) when you choose
-  this format. The default formats (Opus, MP3 per chapter, FLAC, WAV) are not affected by this note. You can hide and
-  disable the AAC option completely: set the environment variable `VOXPRINT_ENABLE_AAC=0` or put
-  `{"aac_m4b": false}` into `%LOCALAPPDATA%\Voxprint\state\features.json`. The encoders (`aac`, `libopus`,
-  `libmp3lame`) come from the ffmpeg build in use; their presence in the pinned build is checked at run time, and the
-  export stops with a clear message if one is missing.
-* **soynlp (GPLv3) is intentionally excluded.** `qwen-asr` imports it only inside the Korean-language branch of its
-  forced aligner. Voxprint does not install or bundle it; therefore **Korean alignment is unavailable**.
-* **Non-commercial model.** The optional backup aligner model `MahmoudAshraf/mms-300m-1130-forced-aligner` is
-  licensed CC-BY-NC-4.0 (non-commercial). It is used only when the user installs the optional `ctc-forced-aligner`
-  package. The default Qwen models are Apache-2.0.
-* **PyInstaller** is GPL-2.0-or-later with a special exception that allows distributing the embedded bootloader as
-  part of programs under any licence (`licenses/pyinstaller.txt`). **Inno Setup** is distributed under its own
-  permissive licence (`licenses/inno-setup.txt`).
-* Where a licence is stated as verified, it was read from the package metadata (PyPI), the project's repository
-  (GitHub) or the model card (Hugging Face) on 2026-10-03. Packages pulled in indirectly are listed in the
-  appendix of the build-time version of this file.
+The program's own code stays Apache-2.0. Permissive third-party licences (MIT, BSD, ISC,
+CC0, Apache-2.0 and close equivalents) are used as their terms allow, with credit here.
+
+Weak-copyleft items that are actually shipped or linked are listed above and flagged:
+
+- **python-soundfile** — BSD-3-Clause. The wheel ships libsndfile, which is LGPL-2.1 (licenses/LGPL-2.1.txt).
+
+- **libsndfile (in the soundfile wheel)** — LGPL-2.1. Weak copyleft. The program links to the bundled shared library and does not modify it. Licence text: licenses/LGPL-2.1.txt.
+
+- **soxr / libsoxr (python-soxr)** — LGPL-2.1-or-later. Weak copyleft. The program uses the wheel as shipped and does not modify it. Licence text: licenses/LGPL-2.1.txt.
+
+- **option-ext (Rust crate)** — MPL-2.0. Weak copyleft. Used unmodified as a Rust crate; source remains in the Cargo cache / crates.io. See licenses/MPL-2.0.txt and the crate appendix.
+
+No non-commercial (CC-BY-NC or similar) component is used by this Rust app. Earlier notices
+for the retired Python app listed MMS-300M (CC-BY-NC-4.0), Qt/PySide6 (LGPL), OpenVoice,
+Opus-MT, DNSMOS, DeepFilterNet, Qwen3-ASR, Qwen3-ForcedAligner, SAGE FRED-T5, PyInstaller
+and Inno Setup; those are no longer used and their licence texts have been dropped.
+
+The SoX C program is GPL. It is not shipped. The optional `sox` (pysox) Python wrapper is
+BSD-3-Clause and is declared in the worker extra, but this app does not import it.
+
+Full licence texts for the licences in use are in the `licenses/` folder. The complete Rust
+crate inventory (direct and transitive, excluding this project's own crates and dev-only
+dependencies) follows.
+
+## Rust crates (generated)
+
+<!-- Generated by `cargo about generate --workspace about-crates.hbs`. Do not edit by hand. -->
+
+### Overview
+
+- Apache License 2.0 (370)
+- MIT License (97)
+- Unicode License v3 (32)
+- BSD 3-Clause "New" or "Revised" License (4)
+- zlib License (3)
+- BSD 2-Clause "Simplified" License (2)
+- ISC License (1)
+- Mozilla Public License 2.0 (1)
+- SIL Open Font License 1.1 (1)
+- Ubuntu Font Licence v1.0 (1)
+
+### Crates by licence
+
+#### Apache License 2.0
+
+- [xkeysym 0.2.1](https://github.com/notgull/xkeysym)
+
+#### Apache License 2.0
+
+- [cursor-icon 1.2.0](https://github.com/rust-windowing/cursor-icon)
+
+#### Apache License 2.0
+
+- [as-raw-xcb-connection 1.0.1](https://github.com/psychon/as-raw-xcb-connection)
+- [hound 3.5.1](https://github.com/ruuda/hound)
+- [kurbo 0.13.1](https://github.com/linebender/kurbo)
+- [linesweeper 0.5.0](https://github.com/jneem/linesweeper)
+- [nohash-hasher 0.2.0](https://github.com/paritytech/nohash-hasher)
+- [polycool 0.4.0](https://github.com/linebender/kurbo)
+- [raw-window-metal 1.1.0](https://github.com/rust-windowing/raw-window-metal)
+- [siphasher 1.0.4](https://github.com/jedisct1/rust-siphash)
+- [static_assertions 1.1.0](https://github.com/nvzqz/static-assertions-rs)
+- [utf16_iter 1.1.0](https://github.com/hsivonen/utf16_iter)
+- [utf8_iter 1.1.0](https://github.com/hsivonen/utf8_iter)
+- [utf_types 1.0.0](https://github.com/hsivonen/utf_types)
+- [write16 1.0.0](https://github.com/hsivonen/write16)
+- [x11rb-protocol 0.13.2](https://github.com/psychon/x11rb)
+- [x11rb 0.13.2](https://github.com/psychon/x11rb)
+- [zeroize 1.9.2](https://github.com/RustCrypto/utils)
+- [zeroize_derive 1.5.0](https://github.com/RustCrypto/utils)
+
+#### Apache License 2.0
+
+- [linux-raw-sys 0.12.1](https://github.com/sunfishcode/linux-raw-sys)
+- [linux-raw-sys 0.4.15](https://github.com/sunfishcode/linux-raw-sys)
+- [linux-raw-sys 0.9.4](https://github.com/sunfishcode/linux-raw-sys)
+- [rustix 0.38.44](https://github.com/bytecodealliance/rustix)
+- [rustix 1.1.6](https://github.com/bytecodealliance/rustix)
+
+#### Apache License 2.0
+
+- [peniko 0.6.1](https://github.com/linebender/peniko)
+
+#### Apache License 2.0
+
+- [windows-collections 0.3.2](https://github.com/microsoft/windows-rs)
+- [windows-core 0.62.2](https://github.com/microsoft/windows-rs)
+- [windows-future 0.3.2](https://github.com/microsoft/windows-rs)
+- [windows-implement 0.60.2](https://github.com/microsoft/windows-rs)
+- [windows-interface 0.59.3](https://github.com/microsoft/windows-rs)
+- [windows-link 0.101.0](https://github.com/microsoft/windows-rs)
+- [windows-link 0.2.1](https://github.com/microsoft/windows-rs)
+- [windows-numerics 0.3.1](https://github.com/microsoft/windows-rs)
+- [windows-registry 0.6.1](https://github.com/microsoft/windows-rs)
+- [windows-result 0.4.1](https://github.com/microsoft/windows-rs)
+- [windows-strings 0.5.1](https://github.com/microsoft/windows-rs)
+- [windows-sys 0.101.0](https://github.com/microsoft/windows-rs)
+- [windows-sys 0.52.0](https://github.com/microsoft/windows-rs)
+- [windows-sys 0.59.0](https://github.com/microsoft/windows-rs)
+- [windows-sys 0.61.2](https://github.com/microsoft/windows-rs)
+- [windows-targets 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows-threading 0.2.1](https://github.com/microsoft/windows-rs)
+- [windows 0.62.2](https://github.com/microsoft/windows-rs)
+- [windows_aarch64_gnullvm 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_aarch64_msvc 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_i686_gnu 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_i686_gnullvm 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_i686_msvc 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_x86_64_gnu 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_x86_64_gnullvm 0.52.6](https://github.com/microsoft/windows-rs)
+- [windows_x86_64_msvc 0.52.6](https://github.com/microsoft/windows-rs)
+
+#### Apache License 2.0
+
+- [zopfli 0.8.4](https://github.com/zopfli-rs/zopfli)
+
+#### Apache License 2.0
+
+- [zerocopy-derive 0.8.66](https://github.com/google/zerocopy)
+- [zerocopy 0.8.66](https://github.com/google/zerocopy)
+
+#### Apache License 2.0
+
+- [calendrical_calculations 0.2.4](https://github.com/unicode-org/icu4x)
+
+#### Apache License 2.0
+
+- [web-time 1.1.0](https://github.com/daxpedda/web-time)
+
+#### Apache License 2.0
+
+- [moxcms 0.8.1](https://github.com/awxkee/moxcms.git)
+- [pxfm 0.1.30](https://github.com/awxkee/pxfm)
+
+#### Apache License 2.0
+
+- [xcap 0.9.8](https://github.com/nashaofu/xcap.git)
+
+#### Apache License 2.0
+
+- [codespan-reporting 0.13.1](https://github.com/brendanzab/codespan)
+- [self_cell 1.3.0](https://github.com/Voultapher/self_cell)
+- [sys-locale 0.3.2](https://github.com/1Password/sys-locale)
+
+#### Apache License 2.0
+
+- [craft-ui-contract 0.1.0](https://github.com/storytold/craft-libs)
+
+#### Apache License 2.0
+
+- [anstream 1.0.1](https://github.com/rust-cli/anstyle.git)
+- [clap 4.6.10](https://github.com/clap-rs/clap)
+- [clap_builder 4.6.10](https://github.com/clap-rs/clap)
+- [clap_derive 4.6.9](https://github.com/clap-rs/clap)
+- [clap_lex 1.1.2](https://github.com/clap-rs/clap)
+- [serde_spanned 1.1.3](https://github.com/toml-rs/toml)
+- [toml 1.2.3+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_datetime 1.1.3+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_edit 0.25.21+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_parser 1.1.7+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml_writer 1.2.0+spec-1.1.0](https://github.com/toml-rs/toml)
+
+#### Apache License 2.0
+
+- [unicode-general-category 1.1.0](https://github.com/yeslogic/unicode-general-category)
+
+#### Apache License 2.0
+
+- [anstyle-parse 1.0.1](https://github.com/rust-cli/anstyle.git)
+- [anstyle-query 1.1.6](https://github.com/rust-cli/anstyle.git)
+- [anstyle-wincon 3.0.12](https://github.com/rust-cli/anstyle.git)
+- [anstyle 1.0.15](https://github.com/rust-cli/anstyle.git)
+- [cobs 0.3.0](https://github.com/jamesmunns/cobs.rs)
+- [colorchoice 1.0.6](https://github.com/rust-cli/anstyle.git)
+- [crc32fast 1.5.6](https://github.com/srijs/rust-crc32fast)
+- [foreign-types-macros 0.2.4](https://github.com/sfackler/foreign-types)
+- [foreign-types-shared 0.3.1](https://github.com/sfackler/foreign-types)
+- [foreign-types 0.5.0](https://github.com/sfackler/foreign-types)
+- [hex 0.4.3](https://github.com/KokaKiwi/rust-hex)
+- [is_terminal_polyfill 1.70.2](https://github.com/polyfill-rs/is_terminal_polyfill)
+- [jni-sys 0.3.1](https://github.com/jni-rs/jni-sys)
+- [jni-sys 0.4.1](https://github.com/jni-rs/jni-sys)
+- [once_cell_polyfill 1.70.2](https://github.com/polyfill-rs/once_cell_polyfill)
+
+#### Apache License 2.0
+
+- [async-broadcast 0.7.2](https://github.com/smol-rs/async-broadcast)
+
+#### Apache License 2.0
+
+- [futures-core 0.3.34](https://github.com/rust-lang/futures-rs)
+- [futures-io 0.3.34](https://github.com/rust-lang/futures-rs)
+- [futures-task 0.3.34](https://github.com/rust-lang/futures-rs)
+- [futures-util 0.3.34](https://github.com/rust-lang/futures-rs)
+
+#### Apache License 2.0
+
+- [typenum 1.20.1](https://github.com/paholg/typenum)
+
+#### Apache License 2.0
+
+- [ctrlc 3.5.4](https://github.com/Detegr/rust-ctrlc.git)
+
+#### Apache License 2.0
+
+- [iana-time-zone-haiku 0.1.2](https://github.com/strawlab/iana-time-zone)
+- [iana-time-zone 0.1.65](https://github.com/strawlab/iana-time-zone)
+
+#### Apache License 2.0
+
+- [gpu-allocator 0.28.0](https://github.com/Traverse-Research/gpu-allocator)
+
+#### Apache License 2.0
+
+- [memmap2 0.9.12](https://github.com/RazrFalcon/memmap2-rs)
+
+#### Apache License 2.0
+
+- [keyboard-types 0.8.3](https://github.com/rust-windowing/keyboard-types)
+
+#### Apache License 2.0
+
+- [ahash 0.8.16](https://github.com/tkaitchuck/ahash)
+- [arrayvec 0.7.9](https://github.com/bluss/arrayvec)
+- [async-channel 2.5.0](https://github.com/smol-rs/async-channel)
+- [async-executor 1.14.1](https://github.com/smol-rs/async-executor)
+- [async-io 2.6.0](https://github.com/smol-rs/async-io)
+- [async-lock 3.5.0](https://github.com/smol-rs/async-lock)
+- [async-process 2.5.0](https://github.com/smol-rs/async-process)
+- [async-signal 0.2.14](https://github.com/smol-rs/async-signal)
+- [async-task 4.8.0](https://github.com/smol-rs/async-task)
+- [atomic-waker 1.1.2](https://github.com/smol-rs/atomic-waker)
+- [bitflags 1.3.2](https://github.com/bitflags/bitflags)
+- [bitflags 2.13.2](https://github.com/bitflags/bitflags)
+- [blocking 1.7.0](https://github.com/smol-rs/blocking)
+- [bumpalo 3.20.4](https://github.com/fitzgen/bumpalo)
+- [cfg-if 1.0.5](https://github.com/rust-lang/cfg-if)
+- [concurrent-queue 2.5.0](https://github.com/smol-rs/concurrent-queue)
+- [core-foundation-sys 0.8.7](https://github.com/servo/core-foundation-rs)
+- [core-foundation 0.9.4](https://github.com/servo/core-foundation-rs)
+- [core-graphics-types 0.1.3](https://github.com/servo/core-foundation-rs)
+- [core-graphics 0.23.2](https://github.com/servo/core-foundation-rs)
+- [crossbeam-channel 0.5.17](https://github.com/crossbeam-rs/crossbeam)
+- [crossbeam-utils 0.8.23](https://github.com/crossbeam-rs/crossbeam)
+- [data-url 0.3.2](https://github.com/servo/rust-url)
+- [displaydoc 0.2.7](https://github.com/yaahc/displaydoc)
+- [either 1.19.0](https://github.com/rayon-rs/either)
+- [equivalent 1.0.3](https://github.com/indexmap-rs/equivalent)
+- [errno 0.3.15](https://github.com/lambda-fairy/rust-errno)
+- [euclid 0.22.14](https://github.com/servo/euclid)
+- [event-listener-strategy 0.5.4](https://github.com/smol-rs/event-listener-strategy)
+- [event-listener 5.4.2](https://github.com/smol-rs/event-listener)
+- [fastrand 2.5.0](https://github.com/smol-rs/fastrand)
+- [flate2 1.1.11](https://github.com/rust-lang/flate2-rs)
+- [form_urlencoded 1.2.3](https://github.com/servo/rust-url)
+- [futures-lite 2.7.0](https://github.com/smol-rs/futures-lite)
+- [gethostname 1.1.0](https://codeberg.org/swsnr/gethostname.rs.git)
+- [hashbrown 0.16.1](https://github.com/rust-lang/hashbrown)
+- [hashbrown 0.17.2](https://github.com/rust-lang/hashbrown)
+- [heck 0.5.0](https://github.com/withoutboats/heck)
+- [hermit-abi 0.5.3](https://github.com/hermit-os/hermit-rs)
+- [idna 1.1.0](https://github.com/servo/rust-url/)
+- [idna_adapter 1.2.2](https://github.com/hsivonen/idna_adapter)
+- [indexmap 2.14.2](https://github.com/indexmap-rs/indexmap)
+- [itertools 0.15.0](https://github.com/rust-itertools/itertools)
+- [js-sys 0.3.107](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys)
+- [khronos-egl 6.0.0](https://github.com/timothee-haudebourg/khronos-egl)
+- [linux-raw-sys 0.12.1](https://github.com/sunfishcode/linux-raw-sys)
+- [linux-raw-sys 0.4.15](https://github.com/sunfishcode/linux-raw-sys)
+- [linux-raw-sys 0.9.4](https://github.com/sunfishcode/linux-raw-sys)
+- [lock_api 0.4.14](https://github.com/Amanieu/parking_lot)
+- [log 0.4.35](https://github.com/rust-lang/log)
+- [muda 0.21.2](https://github.com/tauri-apps/muda)
+- [num-traits 0.2.19](https://github.com/rust-num/num-traits)
+- [once_cell 1.21.4](https://github.com/matklad/once_cell)
+- [ordered-stream 0.2.0](https://github.com/danieldg/ordered-stream)
+- [parking 2.2.1](https://github.com/smol-rs/parking)
+- [parking_lot 0.12.5](https://github.com/Amanieu/parking_lot)
+- [parking_lot_core 0.9.12](https://github.com/Amanieu/parking_lot)
+- [percent-encoding 2.3.2](https://github.com/servo/rust-url/)
+- [piper 0.2.5](https://github.com/smol-rs/piper)
+- [plain 0.2.3](https://github.com/randomites/plain)
+- [png 0.18.1](https://github.com/image-rs/image-png)
+- [polling 3.12.0](https://github.com/smol-rs/polling)
+- [pollster 1.0.3](https://github.com/zesterer/pollster)
+- [postcard 1.2.0](https://github.com/jamesmunns/postcard)
+- [regex-automata 0.4.19](https://github.com/rust-lang/regex)
+- [regex-syntax 0.8.12](https://github.com/rust-lang/regex)
+- [regex 1.13.2](https://github.com/rust-lang/regex)
+- [renderdoc-sys 1.1.0](https://github.com/ebkalderon/renderdoc-rs)
+- [roxmltree 0.21.2](https://github.com/RazrFalcon/roxmltree)
+- [rustc-hash 1.1.0](https://github.com/rust-lang-nursery/rustc-hash)
+- [rustix 0.38.44](https://github.com/bytecodealliance/rustix)
+- [rustix 1.1.6](https://github.com/bytecodealliance/rustix)
+- [scoped-tls 1.0.1](https://github.com/alexcrichton/scoped-tls)
+- [scopeguard 1.2.0](https://github.com/bluss/scopeguard)
+- [send_wrapper 0.6.0](https://github.com/thk1/send_wrapper)
+- [signal-hook-registry 1.4.8](https://github.com/vorner/signal-hook)
+- [simd_cesu8 1.2.0](https://github.com/seancroach/simd_cesu8)
+- [simplecss 0.2.2](https://github.com/linebender/simplecss)
+- [smallvec 1.16.6](https://github.com/smallvec/smallvec)
+- [smol_str 0.2.2](https://github.com/rust-analyzer/smol_str)
+- [stable_deref_trait 1.2.1](https://github.com/storyyeller/stable_deref_trait)
+- [svgtypes 0.16.2](https://github.com/linebender/svgtypes)
+- [tempfile 3.27.0](https://github.com/Stebalien/tempfile)
+- [unicode-bidi 0.3.18](https://github.com/servo/unicode-bidi)
+- [unicode-properties 0.1.5](https://github.com/unicode-rs/unicode-properties)
+- [unicode-segmentation 1.13.3](https://github.com/unicode-rs/unicode-segmentation)
+- [unicode-width 0.2.3](https://github.com/unicode-rs/unicode-width)
+- [url 2.5.9](https://github.com/servo/rust-url)
+- [uuid 1.29.3](https://github.com/uuid-rs/uuid)
+- [wasm-bindgen-futures 0.4.80](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures)
+- [wasm-bindgen-macro-support 0.2.130](https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support)
+- [wasm-bindgen-macro 0.2.130](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro)
+- [wasm-bindgen-shared 0.2.130](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared)
+- [wasm-bindgen 0.2.130](https://github.com/wasm-bindgen/wasm-bindgen)
+- [web-sys 0.3.107](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys)
+
+#### Apache License 2.0
+
+- [bit-set 0.10.0](https://github.com/contain-rs/bit-set)
+- [bit-vec 0.9.1](https://github.com/contain-rs/bit-vec)
+- [downcast-rs 1.2.1](https://github.com/marcianx/downcast-rs)
+- [presser 0.3.1](https://github.com/EmbarkStudios/presser)
+
+#### Apache License 2.0
+
+- [block-buffer 0.10.4](https://github.com/RustCrypto/utils)
+- [chacha20 0.10.2](https://github.com/RustCrypto/stream-ciphers)
+- [cpufeatures 0.2.17](https://github.com/RustCrypto/utils)
+- [cpufeatures 0.3.1](https://github.com/RustCrypto/utils)
+- [crypto-common 0.1.7](https://github.com/RustCrypto/traits)
+- [digest 0.10.7](https://github.com/RustCrypto/traits)
+- [sha2 0.10.9](https://github.com/RustCrypto/hashes)
+
+#### Apache License 2.0
+
+- [rand_core 0.10.1](https://github.com/rust-random/rand_core)
+
+#### Apache License 2.0
+
+- [getrandom 0.4.3](https://github.com/rust-random/getrandom)
+
+#### Apache License 2.0
+
+- [adler2 2.0.1](https://github.com/oyvindln/adler2)
+- [proc-macro-crate 3.5.0](https://github.com/bkchr/proc-macro-crate)
+
+#### Apache License 2.0
+
+- [async-recursion 1.2.0](https://github.com/dcchut/async-recursion)
+- [glow 0.17.0](https://github.com/grovesNL/glow)
+
+#### Apache License 2.0
+
+- [font-types 0.12.7](https://github.com/googlefonts/fontations)
+- [read-fonts 0.41.0](https://github.com/googlefonts/fontations)
+- [read-fonts 0.43.3](https://github.com/googlefonts/fontations)
+- [read-fonts 0.44.0](https://github.com/googlefonts/fontations)
+- [skrifa 0.44.0](https://github.com/googlefonts/fontations)
+- [skrifa 0.47.0](https://github.com/googlefonts/fontations)
+
+#### Apache License 2.0
+
+- [enumflags2 0.7.12](https://github.com/meithecatte/enumflags2)
+
+#### Apache License 2.0
+
+- [enumflags2_derive 0.7.12](https://github.com/meithecatte/enumflags2)
+
+#### Apache License 2.0
+
+- [ash 0.38.0+1.3.281](https://github.com/ash-rs/ash)
+
+#### Apache License 2.0
+
+- [glutin_wgl_sys 0.6.1](https://github.com/rust-windowing/glutin)
+
+#### Apache License 2.0
+
+- [winit 0.30.13](https://github.com/rust-windowing/winit)
+- [winit 0.30.13](https://github.com/rust-windowing/winit)
+- [dpi 0.1.2](https://github.com/rust-windowing/winit)
+
+#### Apache License 2.0
+
+- [bytemuck 1.25.2](https://github.com/Lokathor/bytemuck)
+- [bytemuck_derive 1.12.1](https://github.com/Lokathor/bytemuck)
+
+#### Apache License 2.0
+
+- [craft-appkit 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-atomic 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-behavior 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-cloud-ui 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-codepage 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-docpath 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-font-catalog 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-fonts-build 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-host 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-i18n 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-keymap 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-pdf 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-platform 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-quit 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-settings 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-svg 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-theme 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-tracked 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui-canvas 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui-macros 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui-panels 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui-patterns 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui-shell 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui-widgets 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-ui 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-win32 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-window 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-xml 0.1.0](https://github.com/storytold/craft-libs)
+- [ecolor 0.37.0](https://github.com/emilk/egui)
+- [eframe 0.37.0](https://github.com/emilk/egui/tree/main/crates/eframe)
+- [egui-wgpu 0.37.0](https://github.com/emilk/egui/tree/main/crates/egui-wgpu)
+- [egui-winit 0.37.0](https://github.com/emilk/egui/tree/main/crates/egui-winit)
+- [egui 0.37.0](https://github.com/emilk/egui)
+- [emath 0.37.0](https://github.com/emilk/egui/tree/main/crates/emath)
+- [epaint 0.37.0](https://github.com/emilk/egui/tree/main/crates/epaint)
+- [epaint_default_fonts 0.37.0](https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts)
+- [vectorcraft-geom 0.18.0](https://crates.io/crates/vectorcraft-geom)
+- [vectorcraft-pathops 0.18.0](https://crates.io/crates/vectorcraft-pathops)
+- [vxa-cli 0.1.0](https://crates.io/crates/vxa-cli)
+- [vxa-core 0.1.0](https://crates.io/crates/vxa-core)
+- [vxa-ui 0.1.0](https://crates.io/crates/vxa-ui)
+- [accesskit 0.25.2](https://github.com/AccessKit/accesskit)
+- [allocator-api2 0.2.22](https://github.com/zakarumych/allocator-api2)
+- [android-activity 0.6.1](https://github.com/rust-mobile/android-activity)
+- [android_system_properties 0.1.7](https://github.com/nical/android_system_properties)
+- [async-trait 0.1.92](https://github.com/dtolnay/async-trait)
+- [color 0.3.3](https://github.com/linebender/color)
+- [constant_time_eq 0.6.2](https://codeberg.org/cesarb/constant_time_eq)
+- [dirs-sys 0.5.0](https://github.com/dirs-dev/dirs-sys-rs)
+- [dirs 6.0.0](https://github.com/soc/dirs-rs)
+- [dirs 7.0.0](https://codeberg.org/dirs/dirs-rs)
+- [dispatch2 0.3.1](https://github.com/madsmtm/objc2)
+- [document-features 0.2.12](https://github.com/slint-ui/document-features)
+- [fdeflate 0.3.7](https://github.com/image-rs/fdeflate)
+- [fearless_simd 0.4.1](https://github.com/linebender/fearless_simd)
+- [gl 0.14.0](https://github.com/brendanzab/gl-rs/)
+- [guillotiere 0.7.0](https://github.com/nical/guillotiere)
+- [half 2.7.1](https://github.com/VoidStarKat/half-rs)
+- [image 0.25.10](https://github.com/image-rs/image)
+- [inventory 0.3.25](https://github.com/dtolnay/inventory)
+- [itoa 1.0.19](https://github.com/dtolnay/itoa)
+- [jni-macros 0.22.4](https://github.com/jni-rs/jni-rs)
+- [jni-sys-macros 0.4.1](https://github.com/jni-rs/jni-sys)
+- [jni 0.22.4](https://github.com/jni-rs/jni-rs)
+- [libc 0.2.191](https://github.com/rust-lang/libc)
+- [linebender_resource_handle 0.1.1](https://github.com/linebender/raw_resource_handle)
+- [litrs 1.1.0](https://github.com/LukasKalbertodt/litrs)
+- [miniz_oxide 0.8.9](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide)
+- [miniz_oxide 0.9.1](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide)
+- [naga-types 30.0.2](https://github.com/gfx-rs/wgpu)
+- [naga 30.0.2](https://github.com/gfx-rs/wgpu)
+- [ndk-context 0.1.1](https://github.com/rust-windowing/android-ndk-rs)
+- [ndk-sys 0.6.0+11769913](https://github.com/rust-mobile/ndk)
+- [ndk 0.9.0](https://github.com/rust-mobile/ndk)
+- [num_enum 0.7.6](https://github.com/illicitonion/num_enum)
+- [num_enum_derive 0.7.6](https://github.com/illicitonion/num_enum)
+- [objc2-app-kit 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-av-foundation 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-avf-audio 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-cloud-kit 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-audio-types 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-audio 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-data 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-foundation 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-graphics 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-image 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-media 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-text 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-core-video 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-image-io 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-media-toolbox 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-metal 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-quartz-core 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-ui-kit 0.3.2](https://github.com/madsmtm/objc2)
+- [pin-project-internal 1.2.0](https://github.com/taiki-e/pin-project)
+- [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite)
+- [pin-project 1.2.0](https://github.com/taiki-e/pin-project)
+- [portable-atomic-util 0.2.8](https://github.com/taiki-e/portable-atomic-util)
+- [portable-atomic 1.15.0](https://github.com/taiki-e/portable-atomic)
+- [proc-macro2 1.0.107](https://github.com/dtolnay/proc-macro2)
+- [profiling 1.0.18](https://github.com/aclysma/profiling)
+- [quote 1.0.47](https://github.com/dtolnay/quote)
+- [r-efi 6.0.0](https://github.com/r-efi/r-efi)
+- [rand 0.10.4](https://github.com/rust-random/rand)
+- [range-alloc 0.1.5](https://github.com/gfx-rs/range-alloc)
+- [raw-window-handle 0.6.2](https://github.com/rust-windowing/raw-window-handle)
+- [resvg 0.48.1](https://github.com/linebender/resvg)
+- [rustc-hash 2.1.4](https://github.com/rust-lang/rustc-hash)
+- [rustversion 1.0.23](https://github.com/dtolnay/rustversion)
+- [serde 1.0.229](https://github.com/serde-rs/serde)
+- [serde_core 1.0.229](https://github.com/serde-rs/serde)
+- [serde_derive 1.0.229](https://github.com/serde-rs/serde)
+- [serde_json 1.0.154](https://github.com/serde-rs/json)
+- [serde_repr 0.1.21](https://github.com/dtolnay/serde-repr)
+- [simdutf8 0.1.5](https://github.com/rusticstuff/simdutf8)
+- [spirv 0.4.0+sdk-1.4.341.0](https://github.com/gfx-rs/rspirv)
+- [syn 2.0.119](https://github.com/dtolnay/syn)
+- [syn 3.0.10](https://github.com/dtolnay/syn)
+- [thiserror-impl 1.0.69](https://github.com/dtolnay/thiserror)
+- [thiserror-impl 2.0.21](https://github.com/dtolnay/thiserror)
+- [thiserror 1.0.69](https://github.com/dtolnay/thiserror)
+- [thiserror 2.0.21](https://github.com/dtolnay/thiserror)
+- [type-map 0.5.1](https://github.com/kardeiz/type-map)
+- [typed-path 0.13.0](https://github.com/chipsenkbeil/typed-path)
+- [typeid 1.0.3](https://github.com/dtolnay/typeid)
+- [unicode-ident 1.0.27](https://github.com/dtolnay/unicode-ident)
+- [usvg 0.48.1](https://github.com/linebender/resvg)
+- [utf8parse 0.2.2](https://github.com/alacritty/vte)
+- [vello_common 0.2.0](https://github.com/linebender/vello)
+- [vello_cpu 0.2.0](https://github.com/linebender/vello)
+- [wgpu-core-deps-apple 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-core-deps-emscripten 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-core-deps-wasm 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-core-deps-windows-linux-android 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-core 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-hal 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-naga-bridge 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu-types 30.0.2](https://github.com/gfx-rs/wgpu)
+- [wgpu 30.0.2](https://github.com/gfx-rs/wgpu)
+- [widestring 1.2.1](https://github.com/VoidStarKat/widestring-rs)
+
+#### Apache License 2.0
+
+- [chrono 0.4.45](https://github.com/chronotope/chrono)
+
+#### BSD 2-Clause "Simplified" License
+
+- [arrayref 0.3.9](https://github.com/droundy/arrayref)
+
+#### BSD 2-Clause "Simplified" License
+
+- [libwayshot-xcap 0.3.3](https://github.com/nashaofu/wayshot)
+
+#### BSD 3-Clause "New" or "Revised" License
+
+- [tiny-skia-path 0.12.0](https://github.com/linebender/tiny-skia/tree/master/path)
+- [tiny-skia 0.12.0](https://github.com/linebender/tiny-skia)
+
+#### BSD 3-Clause "New" or "Revised" License
+
+- [alloc-no-stdlib 3.0.0](https://github.com/dropbox/rust-alloc-no-stdlib)
+
+#### BSD 3-Clause "New" or "Revised" License
+
+- [alloc-stdlib 0.3.0](https://github.com/dropbox/rust-alloc-no-stdlib)
+
+#### ISC License
+
+- [libloading 0.8.9](https://github.com/nagisa/rust_libloading/)
+
+#### MIT License
+
+- [uds_windows 1.2.1](https://github.com/haraldh/rust_uds_windows)
+
+#### MIT License
+
+- [xcb 1.7.1](https://github.com/rust-x-bindings/rust-xcb)
+
+#### MIT License
+
+- [xcb 1.7.1](https://github.com/rust-x-bindings/rust-xcb)
+
+#### MIT License
+
+- [nom 8.0.0](https://github.com/rust-bakery/nom)
+
+#### MIT License
+
+- [float-cmp 0.9.0](https://github.com/mikedilger/float-cmp)
+
+#### MIT License
+
+- [wayland-backend 0.3.17](https://github.com/smithay/wayland-rs)
+- [wayland-client 0.31.15](https://github.com/smithay/wayland-rs)
+- [wayland-cursor 0.31.14](https://github.com/smithay/wayland-rs)
+- [wayland-protocols-wlr 0.3.12](https://github.com/smithay/wayland-rs)
+- [wayland-protocols 0.32.13](https://github.com/smithay/wayland-rs)
+- [wayland-scanner 0.31.11](https://github.com/smithay/wayland-rs)
+- [wayland-server 0.31.14](https://github.com/smithay/wayland-rs)
+- [wayland-sys 0.31.11](https://github.com/smithay/wayland-rs)
+
+#### MIT License
+
+- [ordered-float 5.5.1](https://github.com/reem/rust-ordered-float)
+
+#### MIT License
+
+- [dlib 0.5.3](https://github.com/elinorbgr/dlib)
+
+#### MIT License
+
+- [memoffset 0.9.1](https://github.com/Gilnaa/memoffset)
+
+#### MIT License
+
+- [redox_syscall 0.4.1](https://gitlab.redox-os.org/redox-os/syscall)
+- [redox_syscall 0.5.18](https://gitlab.redox-os.org/redox-os/syscall)
+- [redox_syscall 0.9.5](https://gitlab.redox-os.org/redox-os/kernel)
+
+#### MIT License
+
+- [bytes 1.12.2](https://github.com/tokio-rs/bytes)
+
+#### MIT License
+
+- [smithay-client-toolkit 0.19.2](https://github.com/smithay/client-toolkit)
+
+#### MIT License
+
+- [calloop 0.13.0](https://github.com/Smithay/calloop)
+
+#### MIT License
+
+- [slab 0.4.12](https://github.com/tokio-rs/slab)
+
+#### MIT License
+
+- [tracing-attributes 0.1.31](https://github.com/tokio-rs/tracing)
+- [tracing-core 0.1.36](https://github.com/tokio-rs/tracing)
+- [tracing 0.1.44](https://github.com/tokio-rs/tracing)
+
+#### MIT License
+
+- [pico-args 0.5.0](https://github.com/RazrFalcon/pico-args)
+
+#### MIT License
+
+- [winsafe 0.0.29](https://github.com/rodrigocfd/winsafe)
+
+#### MIT License
+
+- [strict-num 0.1.1](https://github.com/RazrFalcon/strict-num)
+
+#### MIT License
+
+- [calloop-wayland-source 0.3.0](https://github.com/smithay/calloop-wayland-source)
+
+#### MIT License
+
+- [wayland-csd-frame 0.3.0](https://github.com/rust-windowing/wayland-csd-frame)
+
+#### MIT License
+
+- [zbus 5.19.0](https://github.com/z-galaxy/zbus/)
+- [zbus_macros 5.19.0](https://github.com/z-galaxy/zbus/)
+- [zbus_names 4.3.5](https://github.com/z-galaxy/zbus/)
+- [zvariant 5.15.1](https://github.com/z-galaxy/zbus/)
+- [zvariant_derive 5.15.1](https://github.com/z-galaxy/zbus/)
+
+#### MIT License
+
+- [zcheapstr 1.4.0](https://github.com/z-galaxy/zcheapstr/)
+
+#### MIT License
+
+- [synstructure 0.14.0](https://github.com/mystor/synstructure)
+
+#### MIT License
+
+- [libspa-sys 0.10.1](https://gitlab.freedesktop.org/pipewire/pipewire-rs)
+- [libspa 0.10.1](https://gitlab.freedesktop.org/pipewire/pipewire-rs)
+- [pipewire-sys 0.10.1](https://gitlab.freedesktop.org/pipewire/pipewire-rs)
+- [pipewire 0.10.1](https://gitlab.freedesktop.org/pipewire/pipewire-rs)
+
+#### MIT License
+
+- [wayland-protocols 0.32.13](https://github.com/smithay/wayland-rs)
+
+#### MIT License
+
+- [imagesize 0.15.0](https://github.com/Roughsketch/imagesize)
+
+#### MIT License
+
+- [gbm 0.18.0](https://github.com/Smithay/gbm.rs)
+
+#### MIT License
+
+- [rgb 0.8.53](https://github.com/kornelski/rust-rgb)
+
+#### MIT License
+
+- [rfd 0.17.2](https://github.com/PolyMeilex/rfd)
+
+#### MIT License
+
+- [android-properties 0.2.2](https://github.com/miklelappo/android-properties)
+
+#### MIT License
+
+- [xcursor 0.3.12](https://github.com/esposm03/xcursor-rs)
+
+#### MIT License
+
+- [rfd 0.17.2](https://github.com/PolyMeilex/rfd)
+
+#### MIT License
+
+- [libredox 0.1.25](https://gitlab.redox-os.org/redox-os/libredox.git)
+
+#### MIT License
+
+- [core_maths 0.1.1](https://github.com/robertbastian/core_maths)
+
+#### MIT License
+
+- [block2 0.5.1](https://github.com/madsmtm/objc2)
+- [block2 0.6.2](https://github.com/madsmtm/objc2)
+- [brotli-decompressor 6.4.2](https://github.com/dropbox/rust-brotli-decompressor)
+- [cookie-factory 0.3.3](https://github.com/rust-bakery/cookie-factory)
+- [dispatch 0.2.0](http://github.com/SSheldon/rust-dispatch)
+- [dpi 0.1.2](https://github.com/rust-windowing/winit)
+- [drm-fourcc 2.2.0](https://github.com/danielzfranklin/drm-fourcc-rs)
+- [gbm-sys 0.4.0](https://github.com/Drakulix/gbm.rs/tree/master/gbm-sys)
+- [libm 0.2.16](https://github.com/rust-lang/compiler-builtins)
+- [objc-sys 0.3.5](https://github.com/madsmtm/objc2)
+- [objc2-app-kit 0.2.2](https://github.com/madsmtm/objc2)
+- [objc2-encode 4.1.0](https://github.com/madsmtm/objc2)
+- [objc2-foundation 0.2.2](https://github.com/madsmtm/objc2)
+- [objc2-foundation 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-ui-kit 0.2.2](https://github.com/madsmtm/objc2)
+- [objc2 0.5.3](https://github.com/madsmtm/objc2)
+- [objc2 0.6.5](https://github.com/madsmtm/objc2)
+
+#### MIT License
+
+- [tokio 1.54.1](https://github.com/tokio-rs/tokio)
+
+#### MIT License
+
+- [simd-adler32 0.3.10](https://github.com/mcountryman/simd-adler32)
+
+#### MIT License
+
+- [drm-ffi 0.9.1](https://github.com/Smithay/drm-rs)
+- [drm-sys 0.8.1](https://github.com/Smithay/drm-rs)
+- [drm 0.14.1](https://github.com/Smithay/drm-rs)
+- [drm 0.15.0](https://github.com/Smithay/drm-rs)
+- [endi 1.1.1](https://github.com/zeenix/endi)
+- [x11-dl 2.21.0](https://github.com/AltF02/x11-rs.git)
+- [zmij 1.0.23](https://github.com/dtolnay/zmij)
+- [zvariant_utils 4.2.0](https://github.com/z-galaxy/zbus/)
+
+#### MIT License
+
+- [winnow 1.0.5](https://github.com/winnow-rs/winnow)
+
+#### MIT License
+
+- [tracing-core 0.1.36](https://github.com/tokio-rs/tracing)
+- [zip 9.9.0](https://github.com/zip-rs/zip2)
+
+#### MIT License
+
+- [aho-corasick 1.1.5](https://github.com/BurntSushi/aho-corasick)
+- [byteorder-lite 0.1.0](https://github.com/image-rs/byteorder-lite)
+- [memchr 2.8.3](https://github.com/BurntSushi/memchr)
+
+#### MIT License
+
+- [nix 0.32.0](https://github.com/nix-rust/nix)
+
+#### MIT License
+
+- [strsim 0.11.1](https://github.com/rapidfuzz/strsim-rs)
+
+#### MIT License
+
+- [combine 4.6.9](https://github.com/Marwes/combine)
+
+#### MIT License
+
+- [orbclient 0.3.55](https://gitlab.redox-os.org/redox-os/orbclient)
+
+#### MIT License
+
+- [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
+
+#### MIT License
+
+- [redox_users 0.5.3](https://gitlab.redox-os.org/redox-os/users)
+
+#### MIT License
+
+- [xkbcommon-dl 0.4.2](https://github.com/rust-windowing/xkbcommon-dl)
+
+#### MIT License
+
+- [harfrust 0.12.0](https://github.com/harfbuzz/harfrust)
+- [harfrust 0.13.3](https://github.com/harfbuzz/harfrust)
+
+#### MIT License
+
+- [crunchy 0.2.4](https://github.com/eira-fransham/crunchy)
+
+#### MIT License
+
+- [generic-array 0.14.7](https://github.com/fizyk20/generic-array.git)
+
+#### MIT License
+
+- [quick-xml 0.41.0](https://github.com/tafia/quick-xml)
+
+#### Mozilla Public License 2.0
+
+- [option-ext 0.2.0](https://github.com/soc/option-ext.git)
+
+#### SIL Open Font License 1.1
+
+- [epaint_default_fonts 0.37.0](https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts)
+
+#### Ubuntu Font Licence v1.0
+
+- [epaint_default_fonts 0.37.0](https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts)
+
+#### Unicode License v3
+
+- [unicode-ident 1.0.27](https://github.com/dtolnay/unicode-ident)
+
+#### Unicode License v3
+
+- [unicode-properties 0.1.5](https://github.com/unicode-rs/unicode-properties)
+
+#### Unicode License v3
+
+- [fixed_decimal 0.7.3](https://github.com/unicode-org/icu4x)
+- [icu_calendar 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_collator 2.3.1](https://github.com/unicode-org/icu4x)
+- [icu_collections 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_datetime 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_decimal 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_locale_core 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_locale_fallback 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_locale_fallback_data 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_normalizer 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_normalizer_data 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_pattern 0.5.1](https://github.com/unicode-org/icu4x)
+- [icu_plurals 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_properties 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_properties_data 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_provider 2.3.1](https://github.com/unicode-org/icu4x)
+- [icu_provider_adapters 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_provider_blob 2.3.0](https://github.com/unicode-org/icu4x)
+- [icu_time 2.3.0](https://github.com/unicode-org/icu4x)
+- [litemap 0.8.3](https://github.com/unicode-org/icu4x)
+- [potential_utf 0.1.6](https://github.com/unicode-org/icu4x)
+- [tinystr 0.8.5](https://github.com/unicode-org/icu4x)
+- [writeable 0.6.4](https://github.com/unicode-org/icu4x)
+- [yoke-derive 0.8.4](https://github.com/unicode-org/icu4x)
+- [yoke 0.8.4](https://github.com/unicode-org/icu4x)
+- [zerofrom-derive 0.1.8](https://github.com/unicode-org/icu4x)
+- [zerofrom 0.1.8](https://github.com/unicode-org/icu4x)
+- [zerotrie 0.2.5](https://github.com/unicode-org/icu4x)
+- [zerovec-derive 0.11.7](https://github.com/unicode-org/icu4x)
+- [zerovec 0.11.9](https://github.com/unicode-org/icu4x)
+
+#### zlib License
+
+- [zlib-rs 0.6.9](https://github.com/trifectatechfoundation/zlib-rs)
+
+#### zlib License
+
+- [slotmap 1.1.1](https://github.com/orlp/slotmap)
+
+#### zlib License
+
+- [foldhash 0.2.0](https://github.com/orlp/foldhash)
+
