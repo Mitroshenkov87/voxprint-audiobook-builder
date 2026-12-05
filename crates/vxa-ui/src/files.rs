@@ -55,10 +55,10 @@ impl App {
                 .title(t("Import text"))
                 .filter(t("Text files"), &["txt", "md", "fb2", "epub"]),
             PathDialog::Export => {
-                let name = current
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| format!("audiobook.{}", self.export_format));
+                let name = current.file_name().map_or_else(
+                    || format!("audiobook.{}", self.export_format),
+                    |n| n.to_string_lossy().into_owned(),
+                );
                 FileDialog::save()
                     .title(t("Export audiobook"))
                     .file_name(name)

@@ -168,6 +168,9 @@ mod tests {
         for need in [
             "craft-libs",
             "qwen3-tts",
+            "qwen3-tts-ru-stress",
+            "ruaccent",
+            "ruaccent-data",
             "gemma-huihui",
             "llama.cpp",
             "voice-levi",

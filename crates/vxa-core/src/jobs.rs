@@ -42,6 +42,14 @@ pub fn narration_dir_in(root: &Path, project_dir: &Path, chapter: u32) -> PathBu
     root.join(format!("narrate-{}-ch{chapter:03}", key_of(project_dir)))
 }
 
+/// A fresh scratch folder for the chunks of one `narrate sample` run.
+pub fn sample_dir() -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    jobs_root().join(format!("sample-{}-{nanos}", std::process::id()))
+}
+
 /// Delete a finished job's folder. A missing folder is fine.
 pub fn finish(dir: &Path) -> std::io::Result<()> {
     match std::fs::remove_dir_all(dir) {
@@ -65,7 +73,7 @@ pub fn pending_in(root: &Path) -> Vec<PendingJob> {
         return Vec::new();
     };
     let mut out: Vec<PendingJob> = entries
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| {
             let dir = entry.path();
@@ -94,7 +102,7 @@ fn newest_mtime(dir: &Path) -> SystemTime {
         return own;
     };
     entries
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .map(|entry| {
             let path = entry.path();
             if path.is_dir() {
@@ -128,7 +136,7 @@ pub fn purge_stale() -> Vec<PathBuf> {
     let now = SystemTime::now();
     let mut removed = purge_stale_in(&jobs_root(), STALE_AFTER, now);
     if let Ok(entries) = std::fs::read_dir(worker_tmp()) {
-        for entry in entries.filter_map(|entry| entry.ok()) {
+        for entry in entries.filter_map(std::result::Result::ok) {
             let path = entry.path();
             let age = now.duration_since(newest_mtime(&path)).unwrap_or_default();
             if age > Duration::from_secs(24 * 60 * 60) {

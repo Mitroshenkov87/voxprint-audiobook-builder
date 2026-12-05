@@ -1,4 +1,4 @@
-//! CLI front-end of the VOXPrint Audiobook Builder.
+//! CLI front-end of the `VOXPrint` Audiobook Builder.
 //!
 //! With `--json`, stdout carries progress JSON lines and exactly one final
 //! result line; human text always goes to stderr. Exit codes: 0 ok, 1 usage,

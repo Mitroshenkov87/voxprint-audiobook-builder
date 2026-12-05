@@ -12,6 +12,7 @@ use craft_ui::layout_components::Row;
 use craft_ui::menu::{Menu, MenuItem};
 use craft_ui::pickers::Select;
 use craft_ui::style::Variant;
+use craft_ui::text::TextField;
 use egui::Ui;
 use vxa_core::actions::Action;
 
@@ -202,7 +203,7 @@ impl App {
             }
             Some(ChapterCmd::Play(path)) => self.open_file(ui.ctx(), std::path::Path::new(&path)),
             Some(ChapterCmd::Show(path)) => {
-                self.show_in_folder(ui.ctx(), std::path::Path::new(&path))
+                self.show_in_folder(ui.ctx(), std::path::Path::new(&path));
             }
             None => {}
         }
@@ -210,6 +211,10 @@ impl App {
 
     fn side_cards(&mut self, ui: &mut Ui) {
         self.voice_card(ui);
+        ui.add_space(12.0);
+        self.model_card(ui);
+        ui.add_space(12.0);
+        self.stress_card(ui);
         ui.add_space(12.0);
         self.narrate_card(ui);
         ui.add_space(12.0);
@@ -271,6 +276,131 @@ impl App {
         }
         if listen {
             self.queue_preview(&pick);
+        }
+    }
+
+    /// Which model reads this book: the Settings default, Automatic, Base or Russian.
+    fn model_card(&mut self, ui: &mut Ui) {
+        let current = self
+            .project
+            .as_ref()
+            .and_then(|p| p.tts_model.clone())
+            .unwrap_or_else(|| "inherit".to_string());
+        let mut pick = current.clone();
+        let entries = [
+            Entry::new("inherit".to_string(), t("Settings default")),
+            Entry::new("auto".to_string(), t("Automatic")),
+            Entry::new("base".to_string(), t("Base model")),
+            Entry::new("ru".to_string(), t("Russian model")),
+        ];
+        let note = self.model_note.clone();
+        card_stack("model-card").show(ui, |ui, _| {
+            kit::card_title(ui, t("Narration model"));
+            Select::new(t("Narration model"), Bind::bound(&mut pick), &entries).show(ui);
+            if let Some(note) = &note {
+                kit::hint(ui, note);
+            }
+        });
+        if pick != current {
+            self.queue.push_back((
+                Action::ProjectModel {
+                    dir: self.project_path(),
+                    choice: Some(pick),
+                    declined: None,
+                },
+                Purpose::AfterVoicePick,
+            ));
+        }
+    }
+
+    /// The book's own stress marks: they win over the automatic ones.
+    fn stress_card(&mut self, ui: &mut Ui) {
+        let mut remove: Option<String> = None;
+        let mut add = false;
+        let mut check = false;
+        let words: Vec<(String, String)> = self
+            .stress_words
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        card_stack("stress-card").show(ui, |ui, _| {
+            kit::card_title(ui, t("Stress dictionary"));
+            kit::hint(
+                ui,
+                t("Words you fix here are read with your stress; the automatic marks only fill in the rest. Type the word and its stressed form: замОк, зам+ок or with a mark after the vowel."),
+            );
+            for (word, marked) in &words {
+                kit::row(ui, |ui| {
+                    Text::new(format!("{word} → {marked}")).show(ui);
+                    if IconButton::new(icon("trash"))
+                        .label(t("Remove"))
+                        .variant(Variant::GHOST)
+                        .show(ui)
+                        .clicked()
+                    {
+                        remove = Some(word.clone());
+                    }
+                });
+            }
+            kit::row(ui, |ui| {
+                TextField::new(t("Word"), Bind::bound(&mut self.stress_word)).show(ui);
+                TextField::new(t("Stressed form"), Bind::bound(&mut self.stress_form)).show(ui);
+            });
+            kit::row(ui, |ui| {
+                add = Button::new(t("Add"))
+                    .icon(icon("plus"))
+                    .enabled(
+                        !self.stress_word.trim().is_empty() && !self.stress_form.trim().is_empty(),
+                    )
+                    .show(ui)
+                    .clicked();
+                check = Button::new(t("Show marks"))
+                    .enabled(!self.stress_word.trim().is_empty() || !self.chapters.is_empty())
+                    .tooltip(t("Show the typed word, or the start of the chapter, with the stress marks the Russian model will get"))
+                    .show(ui)
+                    .clicked();
+            });
+            if let Some(error) = &self.stress_error {
+                Text::new(error.clone()).shade(Shade::Muted).show(ui);
+            }
+            if let Some(marked) = &self.stress_preview {
+                kit::hint(ui, marked);
+            }
+        });
+        if let Some(word) = remove {
+            self.queue.push_back((
+                Action::StressRemove {
+                    dir: self.project_path(),
+                    word,
+                },
+                Purpose::AfterStress,
+            ));
+        }
+        if add {
+            self.queue.push_back((
+                Action::StressSet {
+                    dir: self.project_path(),
+                    word: self.stress_word.trim().to_string(),
+                    stressed: self.stress_form.trim().to_string(),
+                },
+                Purpose::AfterStress,
+            ));
+        }
+        if check {
+            let text = if self.stress_word.trim().is_empty() {
+                self.chapter_sample()
+            } else {
+                self.stress_word.trim().to_string()
+            };
+            if !text.is_empty() {
+                self.queue.push_back((
+                    Action::StressPreview {
+                        dir: self.project_path(),
+                        text,
+                    },
+                    Purpose::Result,
+                ));
+            }
         }
     }
 
@@ -399,6 +529,7 @@ impl App {
                 id: id.to_string(),
                 text: None,
                 out: Some(out),
+                language: None,
             },
             Purpose::Result,
         ));

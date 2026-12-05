@@ -29,7 +29,7 @@ pub fn import(project: &mut Project, file: &Path) -> Result<ImportedText> {
     let ext = file
         .extension()
         .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .ok_or_else(|| VxaError::usage(format!("cannot tell the format of {}", file.display())))?;
     let bytes = std::fs::read(file)
         .map_err(|e| VxaError::failed(format!("cannot read {}: {e}", file.display())))?;
@@ -75,7 +75,7 @@ pub fn import_txt(bytes: &[u8]) -> Result<ImportedText> {
 
 // --- FB2 -----------------------------------------------------------------
 
-/// FictionBook: `<body>` sections become chapter hints; `<p>` text is kept,
+/// `FictionBook`: `<body>` sections become chapter hints; `<p>` text is kept,
 /// `<empty-line/>` and section titles become paragraph breaks.
 pub fn import_fb2(bytes: &[u8]) -> Result<ImportedText> {
     let xml = decode_utf8(bytes)?;
@@ -281,7 +281,7 @@ fn parse_container(xml: &str) -> Option<String> {
     reader.config_mut().trim_text(true);
     loop {
         match reader.read_event() {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+            Ok(Event::Start(e) | Event::Empty(e)) => {
                 if e.local_name().as_ref().as_bytes() == b"rootfile" {
                     for attr in e.attributes().flatten() {
                         if attr.key.as_ref().as_bytes() == b"full-path" {
@@ -320,7 +320,7 @@ fn parse_opf(xml: &str) -> Result<OpfPackage> {
     let mut buf = String::new();
     loop {
         match reader.read_event() {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+            Ok(Event::Start(e) | Event::Empty(e)) => {
                 let name = e.local_name().as_ref().as_bytes().to_vec();
                 match name.as_slice() {
                     b"item" => {
@@ -333,18 +333,18 @@ fn parse_opf(xml: &str) -> Result<OpfPackage> {
                                     id = Some(
                                         String::from_utf8_lossy(attr.value.as_ref().as_bytes())
                                             .into_owned(),
-                                    )
+                                    );
                                 }
                                 b"href" => {
                                     href = Some(
                                         String::from_utf8_lossy(attr.value.as_ref().as_bytes())
                                             .into_owned(),
-                                    )
+                                    );
                                 }
                                 b"media-type" => {
                                     media_type =
                                         String::from_utf8_lossy(attr.value.as_ref().as_bytes())
-                                            .into_owned()
+                                            .into_owned();
                                 }
                                 _ => {}
                             }
@@ -523,7 +523,7 @@ fn push_marker(out: &mut String) {
 fn xml_text(e: &BytesText) -> String {
     let raw = String::from_utf8_lossy(e.as_ref().as_bytes()).into_owned();
     quick_xml::escape::unescape(&raw)
-        .map(|c| c.into_owned())
+        .map(std::borrow::Cow::into_owned)
         .unwrap_or(raw)
 }
 

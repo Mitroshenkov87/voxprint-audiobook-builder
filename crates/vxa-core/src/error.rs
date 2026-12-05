@@ -24,7 +24,7 @@ impl VxaError {
         VxaError::Failed(message.into())
     }
 
-    /// Exit code matching the voxprint-common cli_protocol (0/1/2/3).
+    /// Exit code matching the voxprint-common `cli_protocol` (0/1/2/3).
     pub fn code(&self) -> i32 {
         match self {
             VxaError::Usage(_) => 1,

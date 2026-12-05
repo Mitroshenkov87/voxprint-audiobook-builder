@@ -8,19 +8,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Result, VxaError};
 use crate::paths;
 
-/// Base (non-`advanced.`) setting keys.
-pub const BASE_KEYS: &[&str] = &[
-    "python",
-    "mdl",
-    "engine",
-    "device",
-    "gpu_backend",
-    "preset",
-    "language",
-    "export_format",
-    "worker_dir",
-    "projects_dir",
-];
+/// Allowed range of the `pace` setting.
+pub const PACE_RANGE: (f64, f64) = (0.75, 1.25);
+/// Longest allowed pause, milliseconds.
+pub const PAUSE_MAX_MS: u32 = 5000;
 
 /// Keys allowed under the `advanced.` prefix (preset overrides).
 pub const ADVANCED_KEYS: &[&str] = &[
@@ -48,6 +39,20 @@ pub struct Settings {
     pub worker_dir: String,
     /// Default folder for new projects; empty = `<suite home>/projects/audiobook-builder`.
     pub projects_dir: String,
+    /// Which TTS checkpoint narrates: `auto` (Russian text -> the optional RU
+    /// model when installed), `base` or `ru`. A book can override it.
+    pub tts_model: String,
+    /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated.
+    pub pace: String,
+    /// Silence after the end of a sentence, milliseconds (comma, colon and
+    /// `...` pauses are derived from it). Measured speech to speech.
+    pub pause_sentence_ms: String,
+    /// Silence between paragraphs, milliseconds.
+    pub pause_paragraph_ms: String,
+    /// Sampling seed: empty or `random` = a new random seed for every run
+    /// (the narrate result shows it), a whole number = the same voice take
+    /// every time.
+    pub seed: String,
     /// Raw preset overrides (`settings set advanced.<key> <value>`), stored as strings.
     pub advanced: BTreeMap<String, String>,
 }
@@ -65,12 +70,48 @@ impl Default for Settings {
             export_format: "wav".to_string(),
             worker_dir: String::new(),
             projects_dir: String::new(),
+            tts_model: "auto".to_string(),
+            pace: "1.0".to_string(),
+            pause_sentence_ms: "300".to_string(),
+            pause_paragraph_ms: "700".to_string(),
+            seed: "random".to_string(),
             advanced: BTreeMap::new(),
         }
     }
 }
 
 impl Settings {
+    /// Speaking pace (validated range; 1.0 on a bad stored value).
+    pub fn pace_value(&self) -> f64 {
+        match self.pace.trim().parse::<f64>() {
+            Ok(v) if (PACE_RANGE.0..=PACE_RANGE.1).contains(&v) => v,
+            _ => 1.0,
+        }
+    }
+
+    /// The fixed seed, or `None` for a random one every run.
+    pub fn fixed_seed(&self) -> Option<u64> {
+        self.seed.trim().parse().ok()
+    }
+
+    /// Pause after the end of a sentence, ms.
+    pub fn sentence_pause_ms(&self) -> u32 {
+        self.pause_sentence_ms
+            .trim()
+            .parse()
+            .unwrap_or(300)
+            .min(PAUSE_MAX_MS)
+    }
+
+    /// Pause between paragraphs, ms.
+    pub fn paragraph_pause_ms(&self) -> u32 {
+        self.pause_paragraph_ms
+            .trim()
+            .parse()
+            .unwrap_or(700)
+            .min(PAUSE_MAX_MS)
+    }
+
     /// `config_dir()/settings.json`.
     pub fn path() -> PathBuf {
         paths::config_dir().join("settings.json")
@@ -116,6 +157,17 @@ impl Settings {
         map.insert("export_format".to_string(), self.export_format.clone());
         map.insert("worker_dir".to_string(), self.worker_dir.clone());
         map.insert("projects_dir".to_string(), self.projects_dir.clone());
+        map.insert("tts_model".to_string(), self.tts_model.clone());
+        map.insert("pace".to_string(), self.pace.clone());
+        map.insert(
+            "pause_sentence_ms".to_string(),
+            self.pause_sentence_ms.clone(),
+        );
+        map.insert(
+            "pause_paragraph_ms".to_string(),
+            self.pause_paragraph_ms.clone(),
+        );
+        map.insert("seed".to_string(), self.seed.clone());
         for (key, value) in &self.advanced {
             map.insert(format!("advanced.{key}"), value.clone());
         }
@@ -136,6 +188,11 @@ impl Settings {
             "export_format" => Ok(self.export_format.clone()),
             "worker_dir" => Ok(self.worker_dir.clone()),
             "projects_dir" => Ok(self.projects_dir.clone()),
+            "tts_model" => Ok(self.tts_model.clone()),
+            "pace" => Ok(self.pace.clone()),
+            "pause_sentence_ms" => Ok(self.pause_sentence_ms.clone()),
+            "pause_paragraph_ms" => Ok(self.pause_paragraph_ms.clone()),
+            "seed" => Ok(self.seed.clone()),
             _ => {
                 if let Some(sub) = key.strip_prefix("advanced.") {
                     if !ADVANCED_KEYS.contains(&sub) {
@@ -164,6 +221,14 @@ impl Settings {
             "export_format" => self.export_format = value.to_string(),
             "worker_dir" => self.worker_dir = value.to_string(),
             "projects_dir" => self.projects_dir = value.to_string(),
+            "tts_model" => self.tts_model = value.to_string(),
+            "pace" => self.pace = value.trim().to_string(),
+            "pause_sentence_ms" => self.pause_sentence_ms = value.trim().to_string(),
+            "pause_paragraph_ms" => self.pause_paragraph_ms = value.trim().to_string(),
+            "seed" => {
+                let v = value.trim();
+                self.seed = if v.is_empty() { "random" } else { v }.to_string();
+            }
             _ => {
                 let sub = key.strip_prefix("advanced.").expect("validated key");
                 if value.is_empty() {
@@ -196,6 +261,30 @@ pub fn validate(key: &str, value: &str) -> Result<()> {
         "gpu_backend" => one_of(key, value, &["cuda", "vulkan", "cpu"]),
         "preset" => one_of(key, value, &["fast", "balanced", "best"]),
         "export_format" => one_of(key, value, &["wav", "flac", "mp3", "m4b"]),
+        "tts_model" => one_of(key, value, &["auto", "base", "ru"]),
+        "pace" => match value.trim().parse::<f64>() {
+            Ok(v) if (PACE_RANGE.0..=PACE_RANGE.1).contains(&v) => Ok(()),
+            _ => Err(VxaError::usage(format!(
+                "pace must be a number from {} to {}, got {value:?}",
+                PACE_RANGE.0, PACE_RANGE.1
+            ))),
+        },
+        "pause_sentence_ms" | "pause_paragraph_ms" => match value.trim().parse::<u32>() {
+            Ok(v) if v <= PAUSE_MAX_MS => Ok(()),
+            _ => Err(VxaError::usage(format!(
+                "{key} must be a whole number of milliseconds from 0 to {PAUSE_MAX_MS}, got {value:?}"
+            ))),
+        },
+        "seed" => {
+            let v = value.trim();
+            if v.is_empty() || v.eq_ignore_ascii_case("random") || v.parse::<u64>().is_ok() {
+                Ok(())
+            } else {
+                Err(VxaError::usage(format!(
+                    "seed must be \"random\" or a whole number, got {value:?}"
+                )))
+            }
+        }
         "language" => {
             if value.trim().is_empty() {
                 Err(VxaError::usage("language must not be empty"))
@@ -299,6 +388,42 @@ mod tests {
         assert_eq!(s.set("advanced.temperature", "hot").unwrap_err().code(), 1);
         assert_eq!(s.set("advanced.top_k", "0").unwrap_err().code(), 1);
         assert_eq!(s.set("advanced.model_size", "big").unwrap_err().code(), 1);
+    }
+
+    #[test]
+    fn seed_is_random_unless_a_number_is_set() {
+        let mut s = Settings::default();
+        assert_eq!(s.seed, "random");
+        assert_eq!(s.fixed_seed(), None);
+        s.set("seed", "12345").unwrap();
+        assert_eq!(s.fixed_seed(), Some(12345));
+        s.set("seed", "").unwrap();
+        assert_eq!((s.seed.as_str(), s.fixed_seed()), ("random", None));
+        s.set("seed", "Random").unwrap();
+        assert_eq!(s.fixed_seed(), None);
+        assert_eq!(s.set("seed", "-3").unwrap_err().code(), 1);
+        assert_eq!(s.set("seed", "abc").unwrap_err().code(), 1);
+    }
+
+    #[test]
+    fn pace_and_pause_validation() {
+        let mut s = Settings::default();
+        assert_eq!(s.pace_value(), 1.0);
+        assert_eq!(s.sentence_pause_ms(), 300);
+        assert_eq!(s.paragraph_pause_ms(), 700);
+        s.set("pace", "0.85").unwrap();
+        s.set("pause_sentence_ms", "450").unwrap();
+        s.set("pause_paragraph_ms", "1200").unwrap();
+        assert_eq!(s.pace_value(), 0.85);
+        assert_eq!(s.sentence_pause_ms(), 450);
+        assert_eq!(s.paragraph_pause_ms(), 1200);
+        assert_eq!(s.set("pace", "2").unwrap_err().code(), 1);
+        assert_eq!(s.set("pace", "fast").unwrap_err().code(), 1);
+        assert_eq!(s.set("pause_sentence_ms", "-1").unwrap_err().code(), 1);
+        assert_eq!(s.set("pause_paragraph_ms", "99999").unwrap_err().code(), 1);
+        assert_eq!(s.set("tts_model", "gpt").unwrap_err().code(), 1);
+        s.set("tts_model", "ru").unwrap();
+        assert_eq!(s.get("tts_model").unwrap(), "ru");
     }
 
     #[test]

@@ -108,7 +108,7 @@ fn read_entries(dir: &std::path::Path) -> Vec<(Voice, std::path::PathBuf)> {
         return Vec::new();
     };
     entries
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
         .filter_map(|path| {
@@ -185,7 +185,7 @@ pub fn resolve_package(path: &std::path::Path) -> Result<std::path::PathBuf> {
     }
     if path.is_dir() {
         let zips: Vec<std::path::PathBuf> = std::fs::read_dir(path)?
-            .filter_map(|entry| entry.ok())
+            .filter_map(std::result::Result::ok)
             .map(|entry| entry.path())
             .filter(|p| {
                 p.extension()
@@ -216,7 +216,7 @@ pub fn inspect_package(zip_path: &std::path::Path) -> Result<serde_json::Value> 
     })?;
     let names: Vec<String> = archive
         .file_names()
-        .filter_map(|name| name.ok().map(|name| name.into_owned()))
+        .filter_map(|name| name.ok().map(std::borrow::Cow::into_owned))
         .collect();
     let missing: Vec<&str> = PACKAGE_FILES
         .iter()
