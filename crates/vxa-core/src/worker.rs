@@ -82,7 +82,8 @@ impl WorkerClient {
     /// Spawn the worker and wait for its hello (up to 120 s).
     ///
     /// Python: `settings.python`, else `$VXA_PYTHON`, else
-    /// `<worker dir>/.venv/bin/python`, else `python3`. The worker dir is the
+    /// the worker venv's python (`.venv/bin/python`, `.venv\Scripts\python.exe` on
+    /// Windows), else `python3` (`python` on Windows). The worker dir is the
     /// process cwd and is prepended to `PYTHONPATH`.
     pub fn spawn(
         settings: &Settings,
@@ -104,12 +105,13 @@ impl WorkerClient {
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
 
-        let mut pythonpath = worker_dir.clone().into_os_string();
+        let mut parts = vec![worker_dir.clone()];
         if let Some(existing) = std::env::var_os("PYTHONPATH").filter(|v| !v.is_empty()) {
-            pythonpath.push(":");
-            pythonpath.push(existing);
+            parts.extend(std::env::split_paths(&existing));
         }
-        cmd.env("PYTHONPATH", pythonpath);
+        if let Ok(pythonpath) = std::env::join_paths(parts) {
+            cmd.env("PYTHONPATH", pythonpath);
+        }
 
         let engine = engine_override
             .map(str::to_string)
@@ -318,11 +320,10 @@ fn resolve_python(settings: &Settings, worker_dir: &std::path::Path) -> String {
     if let Some(env) = std::env::var("VXA_PYTHON").ok().filter(|v| !v.is_empty()) {
         return env;
     }
-    let venv = worker_dir.join(".venv/bin/python");
-    if venv.is_file() {
+    if let Some(venv) = paths::venv_program(worker_dir, "python") {
         return venv.to_string_lossy().into_owned();
     }
-    "python3".to_string()
+    if cfg!(windows) { "python" } else { "python3" }.to_string()
 }
 
 fn kill_shared(shared: &Shared) {

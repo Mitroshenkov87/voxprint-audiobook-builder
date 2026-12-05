@@ -246,13 +246,41 @@ pub fn worker_dir_from(settings_worker_dir: &str) -> Option<PathBuf> {
     None
 }
 
-/// Find an executable on `PATH` (Unix executable bit checked on Unix).
+/// A program inside the worker's virtual environment: `<worker>/.venv/bin/<name>` on Unix,
+/// `<worker>\.venv\Scripts\<name>.exe` on Windows. `None` when it is not there.
+pub fn venv_program(worker_dir: &std::path::Path, name: &str) -> Option<PathBuf> {
+    let venv = worker_dir.join(".venv");
+    let candidate = if cfg!(windows) {
+        venv.join("Scripts").join(format!("{name}.exe"))
+    } else {
+        venv.join("bin").join(name)
+    };
+    candidate.is_file().then_some(candidate)
+}
+
+/// Find an executable on `PATH` (Unix executable bit checked on Unix; on Windows the
+/// `PATHEXT` extensions are tried, so `ffmpeg` finds `ffmpeg.exe`).
 pub fn find_on_path(name: &str) -> Option<PathBuf> {
     let path_var = std::env::var_os("PATH")?;
+    let extensions = if cfg!(windows) {
+        let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".EXE;.CMD;.BAT".to_string());
+        std::iter::once(String::new())
+            .chain(
+                pathext
+                    .split(';')
+                    .filter(|e| !e.is_empty())
+                    .map(str::to_lowercase),
+            )
+            .collect::<Vec<_>>()
+    } else {
+        vec![String::new()]
+    };
     for dir in std::env::split_paths(&path_var) {
-        let candidate = dir.join(name);
-        if is_executable(&candidate) {
-            return Some(candidate);
+        for extension in &extensions {
+            let candidate = dir.join(format!("{name}{extension}"));
+            if is_executable(&candidate) {
+                return Some(candidate);
+            }
         }
     }
     None

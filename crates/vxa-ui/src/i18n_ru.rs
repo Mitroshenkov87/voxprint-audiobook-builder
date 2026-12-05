@@ -48,6 +48,7 @@ fn ru(en: &str) -> Option<&'static str> {
         "User interface" => "Интерфейс",
         "Runtimes" => "Среды выполнения",
         "Python worker" => "Модуль Python",
+        "Windows installer" => "Установщик для Windows",
         "Rust crates" => "Крейты Rust",
         "Main menu" => "Главное меню",
         "Audiobook builder" => "Сборщик аудиокниг",

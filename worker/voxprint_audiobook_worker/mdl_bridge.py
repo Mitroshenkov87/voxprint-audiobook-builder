@@ -59,11 +59,30 @@ def blobs_dir(home: Path) -> Path:
     return home / "models" / "blobs"
 
 
+def link_blob(target: Path, blob: Path) -> None:
+    """Make `target` show the blob's content without copying it where possible.
+
+    A symlink first. Windows only allows those with Developer Mode or admin rights, so then a hard link
+    (same volume), and as the last resort a plain copy.
+    """
+    try:
+        target.symlink_to(blob)
+        return
+    except OSError:
+        pass
+    try:
+        os.link(blob, target)
+        return
+    except OSError:
+        pass
+    shutil.copyfile(blob, target)
+
+
 def build_file_tree(descriptor: dict[str, Any], home: Path, model_id: str) -> tuple[Path, Path]:
     """Symlink a model's blobs into a temporary tree; return (tree, model root).
 
-    Nothing is copied: every file in the tree is a symlink to
-    `<home>/models/blobs/<sha256>`.
+    Nothing is copied when it can be avoided: every file in the tree is a symlink to
+    `<home>/models/blobs/<sha256>` (see `link_blob` for the Windows fallbacks).
     """
     model = descriptor_model(descriptor, model_id)
     files = model.get("files") or []
@@ -82,7 +101,7 @@ def build_file_tree(descriptor: dict[str, Any], home: Path, model_id: str) -> tu
             )
         target = tree / item["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.symlink_to(blob)
+        link_blob(target, blob)
     roots = {item["path"].split("/", 1)[0] for item in files}
     model_root = tree / roots.pop() if len(roots) == 1 and any("/" in item["path"] for item in files) else tree
     return tree, model_root
