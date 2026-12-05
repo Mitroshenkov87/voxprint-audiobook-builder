@@ -78,7 +78,8 @@ pub fn export(
             ))
         })?;
         std::fs::create_dir_all(crate::jobs::worker_tmp())?;
-        let tmp_wav = crate::jobs::worker_tmp().join(format!("vxa-export-{}.wav", std::process::id()));
+        let tmp_wav =
+            crate::jobs::worker_tmp().join(format!("vxa-export-{}.wav", std::process::id()));
         let cleanup = |p: &Path| {
             let _ = std::fs::remove_file(p);
         };
@@ -98,8 +99,8 @@ pub fn export(
                 .arg(out)
                 .status(),
             "m4b" => {
-                let meta =
-                    crate::jobs::worker_tmp().join(format!("vxa-export-{}.ffmeta", std::process::id()));
+                let meta = crate::jobs::worker_tmp()
+                    .join(format!("vxa-export-{}.ffmeta", std::process::id()));
                 std::fs::write(&meta, ffmetadata(&titles, &wavs)?)?;
                 let status = Command::new(&ffmpeg)
                     .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])

@@ -130,7 +130,10 @@ mod tests {
         assert_eq!(project.schema, 1);
         assert!(dir.join("text").is_dir());
         assert!(dir.join("audio").is_dir());
-        assert!(!dir.join("audio").join("chunks").exists(), "chunks live in the job cache");
+        assert!(
+            !dir.join("audio").join("chunks").exists(),
+            "chunks live in the job cache"
+        );
         let opened = Project::open(&dir).unwrap();
         assert_eq!(opened.title, "Book");
         assert_eq!(opened.language, "ru");

@@ -32,6 +32,12 @@ pub enum Purpose {
     AfterTrainingChange,
     /// Open the download confirmation listing this feature's missing parts.
     ConfirmNeeds { feature: String },
+    /// A voice was added or deleted: list voices and models again.
+    AfterVoiceChange,
+    /// A storage location changed or the cache was cleared: show storage again.
+    AfterStorageChange,
+    /// A render, export or training run whose result folder the window offers to open.
+    Result,
     /// A step of `--script` (its index in the script).
     Script { step: usize },
 }

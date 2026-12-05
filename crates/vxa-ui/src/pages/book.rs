@@ -1,0 +1,425 @@
+//! The Book page: the open project with its chapters on the left, the
+//! narrator voice, narration and export cards on the right. With no project
+//! open it shows how to start one.
+
+use craft_theme::variant::Tone;
+use craft_ui::buttons::{Button, IconButton};
+use craft_ui::choice::Segmented;
+use craft_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use craft_ui::display::Progress;
+use craft_ui::display::{Divider, Shade, Text};
+use craft_ui::layout_components::Row;
+use craft_ui::menu::{Menu, MenuItem};
+use craft_ui::pickers::Select;
+use craft_ui::style::Variant;
+use egui::Ui;
+use vxa_core::actions::Action;
+
+use super::card_stack;
+use crate::app::{App, PathDialog, icon};
+use crate::dispatch::Purpose;
+use crate::i18n::{self, t, tf};
+use crate::kit;
+
+/// What a chapter row asked for.
+enum ChapterCmd {
+    Select(u32),
+    Narrate(u32),
+    Play(String),
+    Show(String),
+}
+
+impl App {
+    pub(crate) fn book_page(&mut self, ui: &mut Ui) {
+        let Some(project) = &self.project else {
+            self.book_empty(ui);
+            return;
+        };
+        let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
+        let subtitle = tf(
+            "{} chapters · {} narrated · language {} · quality «{}»",
+            &[
+                &self.chapters.len(),
+                &done,
+                &project.language,
+                &preset_label(&project.preset),
+            ],
+        );
+        let title = if project.title.is_empty() {
+            t("Book").to_string()
+        } else {
+            project.title.clone()
+        };
+        let dir = project.dir.clone();
+        kit::page_header(ui, &title, &subtitle);
+        kit::row(ui, |ui| {
+            if Button::new(t("Open project…"))
+                .icon(icon("folder_open"))
+                .show(ui)
+                .clicked()
+            {
+                self.open_path_dialog(PathDialog::OpenProject);
+            }
+            if Button::new(t("New project…"))
+                .icon(icon("plus"))
+                .show(ui)
+                .clicked()
+            {
+                self.open_path_dialog(PathDialog::NewProject);
+            }
+            if Button::new(t("Import text…"))
+                .icon(icon("file"))
+                .show(ui)
+                .clicked()
+            {
+                self.open_path_dialog(PathDialog::ImportText);
+            }
+            if Button::new(t("Show in folder"))
+                .icon(icon("folder"))
+                .variant(Variant::GHOST)
+                .show(ui)
+                .clicked()
+            {
+                self.show_in_folder(ui.ctx(), std::path::Path::new(&dir));
+            }
+        });
+
+        let wide = ui.available_width() > 860.0;
+        if wide {
+            ui.columns(2, |cols| {
+                let (left, right) = cols.split_at_mut(1);
+                self.chapters_card(&mut left[0]);
+                self.side_cards(&mut right[0]);
+            });
+        } else {
+            self.chapters_card(ui);
+            self.side_cards(ui);
+        }
+    }
+
+    fn book_empty(&mut self, ui: &mut Ui) {
+        kit::page_header(ui, t("Book"), t("Open a book project or start a new one."));
+        card_stack("book-empty").show(ui, |ui, _| {
+            kit::card_title(ui, t("No book is open"));
+            kit::hint(
+                ui,
+                t("A project is one folder that keeps the text, chapters, narrated audio and export together. New projects go to the projects folder from Settings › Storage."),
+            );
+            Text::new(vxa_core::paths::projects_root().display().to_string())
+                .shade(Shade::Faint)
+                .show(ui);
+            kit::row(ui, |ui| {
+                if Button::new(t("New project…")).icon(icon("plus")).variant(Variant::PRIMARY).show(ui).clicked() {
+                    self.open_path_dialog(PathDialog::NewProject);
+                }
+                if Button::new(t("Open project…")).icon(icon("folder_open")).show(ui).clicked() {
+                    self.open_path_dialog(PathDialog::OpenProject);
+                }
+            });
+        });
+    }
+
+    fn chapters_card(&mut self, ui: &mut Ui) {
+        let mut cmd: Option<ChapterCmd> = None;
+        card_stack("chapters").show(ui, |ui, _| {
+            kit::card_title(ui, t("Chapters"));
+            if self.chapters.is_empty() {
+                kit::hint(
+                    ui,
+                    t("No chapters yet. Import a text: it is split into chapters on its own."),
+                );
+                return;
+            }
+            for chapter in &self.chapters {
+                let selected = self.chapter_n == Some(chapter.index);
+                let row = Row::new()
+                    .id_salt(("chapter", chapter.index))
+                    .show(ui, |ui, _| {
+                        let label = format!("{:>2}. {}", chapter.index, chapter.title);
+                        if Button::new(label)
+                            .variant(if selected {
+                                Variant::look(craft_theme::variant::Emphasis::Soft, Tone::Accent)
+                            } else {
+                                Variant::GHOST
+                            })
+                            .selected(selected)
+                            .show(ui)
+                            .clicked()
+                        {
+                            cmd = Some(ChapterCmd::Select(chapter.index));
+                        }
+                        match &chapter.audio {
+                            Some(audio) => {
+                                kit::badge(ui, t("Done"), Tone::Good);
+                                if IconButton::new(icon("play"))
+                                    .label(t("Play"))
+                                    .variant(Variant::GHOST)
+                                    .show(ui)
+                                    .clicked()
+                                {
+                                    cmd = Some(ChapterCmd::Play(audio.clone()));
+                                }
+                            }
+                            None => kit::badge(ui, t("Waiting"), Tone::Neutral),
+                        }
+                    });
+                let response = row.output;
+                Menu::context(t("Chapter"), &response).show(ui, |ui, _| {
+                    if MenuItem::new(t("Narrate this chapter"))
+                        .icon(icon("mic"))
+                        .show(ui)
+                        .ran
+                    {
+                        cmd = Some(ChapterCmd::Narrate(chapter.index));
+                    }
+                    if let Some(audio) = &chapter.audio {
+                        if MenuItem::new(t("Play")).icon(icon("play")).show(ui).ran {
+                            cmd = Some(ChapterCmd::Play(audio.clone()));
+                        }
+                        Divider::horizontal().show(ui);
+                        if MenuItem::new(t("Show in folder"))
+                            .icon(icon("folder"))
+                            .show(ui)
+                            .ran
+                        {
+                            cmd = Some(ChapterCmd::Show(audio.clone()));
+                        }
+                    }
+                });
+            }
+        });
+        match cmd {
+            Some(ChapterCmd::Select(n)) => self.chapter_n = Some(n),
+            Some(ChapterCmd::Narrate(n)) => {
+                self.chapter_n = Some(n);
+                self.queue.push_back((
+                    Action::NarrateChapter {
+                        dir: self.project_path(),
+                        n,
+                    },
+                    Purpose::Result,
+                ));
+            }
+            Some(ChapterCmd::Play(path)) => self.open_file(ui.ctx(), std::path::Path::new(&path)),
+            Some(ChapterCmd::Show(path)) => {
+                self.show_in_folder(ui.ctx(), std::path::Path::new(&path))
+            }
+            None => {}
+        }
+    }
+
+    fn side_cards(&mut self, ui: &mut Ui) {
+        self.voice_card(ui);
+        ui.add_space(12.0);
+        self.narrate_card(ui);
+        ui.add_space(12.0);
+        self.export_card(ui);
+    }
+
+    fn voice_card(&mut self, ui: &mut Ui) {
+        let current = self
+            .project
+            .as_ref()
+            .and_then(|p| p.voice.clone())
+            .unwrap_or_default();
+        let mut pick = current.clone();
+        let entries: Vec<Entry<String>> = self
+            .voices
+            .iter()
+            .filter(|voice| voice.ready)
+            .map(|voice| {
+                Entry::new(
+                    voice.id.clone(),
+                    format!("{} · {}", voice.name, gender_label(&voice.gender)),
+                )
+            })
+            .collect();
+        let mut listen = false;
+        card_stack("voice-card").show(ui, |ui, _| {
+            kit::card_title(ui, t("Narrator voice"));
+            if entries.is_empty() {
+                kit::hint(
+                    ui,
+                    t("No voice is ready yet. Download the voices on the Models page."),
+                );
+                return;
+            }
+            Select::new(t("Narrator voice"), Bind::bound(&mut pick), &entries).show(ui);
+            if let Some(voice) = self.voices.iter().find(|v| v.id == pick) {
+                let mut line = format!("{} · {}", voice.language, voice.license);
+                if !voice.reader.is_empty() {
+                    line = format!("{} · {}", voice.reader, line);
+                }
+                kit::hint(ui, &line);
+            }
+            kit::row(ui, |ui| {
+                listen = Button::new(t("Listen"))
+                    .icon(icon("play"))
+                    .enabled(!pick.is_empty())
+                    .show(ui)
+                    .clicked();
+            });
+        });
+        if pick != current && !pick.is_empty() {
+            self.queue.push_back((
+                Action::VoicePick {
+                    dir: self.project_path(),
+                    id: pick.clone(),
+                },
+                Purpose::AfterVoicePick,
+            ));
+        }
+        if listen {
+            self.queue_preview(&pick);
+        }
+    }
+
+    fn narrate_card(&mut self, ui: &mut Ui) {
+        let running = self
+            .dispatcher
+            .running()
+            .map(|(cli, since)| (cli, since.elapsed().as_secs_f64()));
+        let narrating = running.filter(|(cli, _)| cli.starts_with("narrate"));
+        let n = self.chapter_n;
+        let mut actions: Vec<(Action, Purpose)> = Vec::new();
+        let mut cancel = false;
+        card_stack("narrate-card").show(ui, |ui, _| {
+            kit::card_title(ui, t("Narration"));
+            if let Some((_, elapsed)) = narrating {
+                let (stage, fraction, message) = self.progress.clone().unwrap_or_default();
+                match fraction {
+                    Some(f) => Progress::new(f as f32).show(ui),
+                    None => Progress::indeterminate().show(ui),
+                };
+                let mut line = if stage.is_empty() {
+                    message
+                } else {
+                    format!("{stage} · {message}")
+                };
+                if let Some(f) = fraction.filter(|f| *f > 0.02) {
+                    let left = elapsed * (1.0 - f) / f;
+                    line = format!("{line} · {}", tf("about {} left", &[&i18n::duration(left)]));
+                }
+                kit::hint(ui, &line);
+                cancel = Button::new(t("Stop"))
+                    .icon(icon("x_circle"))
+                    .show(ui)
+                    .clicked();
+            } else {
+                let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
+                if self.chapters.is_empty() {
+                    kit::hint(ui, t("Import a text first."));
+                } else {
+                    Progress::new(done as f32 / self.chapters.len() as f32).show(ui);
+                    kit::hint(
+                        ui,
+                        &tf(
+                            "{} of {} chapters narrated. A stopped run continues where it stopped.",
+                            &[&done, &self.chapters.len()],
+                        ),
+                    );
+                }
+            }
+            kit::row(ui, |ui| {
+                let idle = narrating.is_none() && !self.chapters.is_empty();
+                let label = match n {
+                    Some(n) => tf("Narrate chapter {}", &[&n]),
+                    None => t("Narrate chapter").to_string(),
+                };
+                if Button::new(label)
+                    .enabled(idle && n.is_some())
+                    .show(ui)
+                    .clicked()
+                    && let Some(n) = n
+                {
+                    actions.push((
+                        Action::NarrateChapter {
+                            dir: self.project_path(),
+                            n,
+                        },
+                        Purpose::Result,
+                    ));
+                }
+                if Button::new(t("Narrate the whole book"))
+                    .icon(icon("mic"))
+                    .variant(Variant::PRIMARY)
+                    .enabled(idle)
+                    .show(ui)
+                    .clicked()
+                {
+                    actions.push((
+                        Action::NarrateBook {
+                            dir: self.project_path(),
+                        },
+                        Purpose::Result,
+                    ));
+                }
+            });
+        });
+        if cancel {
+            self.dispatcher.cancel();
+        }
+        self.queue.extend(actions);
+    }
+
+    fn export_card(&mut self, ui: &mut Ui) {
+        let ready = self.chapters.iter().any(|c| c.audio.is_some());
+        let mut export = false;
+        card_stack("export-card").show(ui, |ui, _| {
+            kit::card_title(ui, t("Export"));
+            let formats = [
+                Entry::new("mp3".to_string(), "MP3"),
+                Entry::new("m4b".to_string(), "M4B"),
+                Entry::new("wav".to_string(), "WAV"),
+            ];
+            Segmented::new(t("Format"), Bind::bound(&mut self.export_format), &formats).show(ui);
+            kit::hint(
+                ui,
+                t("Chapters are joined in order; M4B keeps chapter marks."),
+            );
+            export = Button::new(t("Export…"))
+                .icon(icon("arrow_down"))
+                .enabled(ready)
+                .show(ui)
+                .clicked();
+        });
+        if export {
+            self.open_path_dialog(PathDialog::Export);
+        }
+    }
+
+    /// Narrate a voice's preview into the cache and play it when done.
+    pub(crate) fn queue_preview(&mut self, id: &str) {
+        let out = vxa_core::paths::cache_dir()
+            .join("previews")
+            .join(format!("{id}.wav"));
+        let _ = std::fs::create_dir_all(out.parent().unwrap_or(&out));
+        self.queue.push_back((
+            Action::VoicePreview {
+                id: id.to_string(),
+                text: None,
+                out: Some(out),
+            },
+            Purpose::Result,
+        ));
+    }
+}
+
+/// The quality preset's name in the interface language.
+pub(crate) fn preset_label(preset: &str) -> String {
+    match preset {
+        "fast" => t("Fast").to_string(),
+        "balanced" => t("Balanced").to_string(),
+        "best" => t("Best").to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// "male"/"female" in the interface language.
+pub(crate) fn gender_label(gender: &str) -> &'static str {
+    match gender {
+        "male" => t("male"),
+        "female" => t("female"),
+        _ => t("voice"),
+    }
+}
