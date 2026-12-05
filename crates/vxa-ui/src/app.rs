@@ -1,41 +1,39 @@
 //! The application state and the [`ShellApp`] driving the window.
 //!
-//! The window never runs an action itself: buttons and script steps queue
-//! [`Action`]s, [`App::pump`] hands them one at a time to the
+//! The window never runs an action itself: buttons, menus and script steps
+//! queue [`Action`]s, [`App::pump`] hands them one at a time to the
 //! [`Dispatcher`](crate::dispatch::Dispatcher), and the outcomes come back
 //! over the job channel and are applied here.
 
-use std::borrow::Cow;
-use std::collections::{BTreeMap, VecDeque};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::time::Instant;
 
-use craft_behavior::{Selection, SelectionChange, keyed};
+use craft_theme::ThemeDef;
 use craft_theme::variant::Tone;
 use craft_ui::bars::{StatusMessage, StatusProgress};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{
-    CollectionEvent, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _,
-};
+use craft_ui::contract::{Props as _, Show as _};
 use craft_ui::dialog::{DialogHost, DialogResult, PromptChoice, StandardPrompt};
-use craft_ui::layout_components::Stack;
-use craft_ui::notices::Notice;
+use craft_ui::display::Divider;
+use craft_ui::menu::{Menu, MenuBar, MenuItem, MenuTitle};
 use craft_ui::runtime::env::{Label, RootEnv, WindowKey};
 use craft_ui::runtime::frame::FrameInput;
 use craft_ui::runtime::toast::{self, Toast};
-use craft_ui::shell::AppShell;
 use craft_ui::shell::app::ShellApp;
 use craft_ui::shell::embed::CloseDecision;
-use craft_ui::style::Variant;
-use craft_ui::tabs::{Tab, TabKind, TabStrip};
+use craft_ui::shell::{AppShell, Slot, SlotSize};
 use egui::Ui;
 use serde_json::Value;
 use vxa_core::actions::{Action, Outcome};
 use vxa_core::settings::ADVANCED_KEYS;
 
 use crate::dispatch::{Dispatcher, JobEvent, Purpose, cli_path};
-use crate::panels::Panel;
+use crate::i18n::{self, Lang, t, tf};
+use crate::pages::{Page, SettingsTab};
+use crate::prefs::{ThemeMode, UiPrefs};
 use crate::script::{self, ScriptRunner};
 
 /// What the binary hands to the app.
@@ -48,27 +46,28 @@ pub struct AppArgs {
     pub exit_when_done: bool,
     /// Written with the script's exit code; `main` returns it.
     pub exit_code: Arc<AtomicI32>,
+    /// `--page`: the page to open on (book, voices, training, models,
+    /// settings, storage).
+    pub page: Option<String>,
 }
 
-/// The project summary shown in the Project panel (from `project show`).
+/// The project summary shown on the Book page (from `project show`).
 pub(crate) struct ProjectInfo {
     pub title: String,
     pub language: String,
     pub voice: Option<String>,
     pub preset: String,
-    pub source: Option<String>,
-    pub chapters_count: u64,
     pub dir: String,
 }
 
-/// One row of the chapters table.
+/// One chapter of the Book page.
 pub(crate) struct ChapterRow {
     pub index: u32,
     pub title: String,
     pub audio: Option<String>,
 }
 
-/// One row of the voices table (from `voice list`).
+/// One voice card (from `voice list`).
 pub(crate) struct VoiceRow {
     pub id: String,
     pub name: String,
@@ -78,9 +77,13 @@ pub(crate) struct VoiceRow {
     pub licence_tag: Option<String>,
     pub ready: bool,
     pub installed: bool,
+    pub reader: String,
+    /// Added (trained or imported) voices carry their package path.
+    pub package: Option<String>,
+    pub model_id: String,
 }
 
-/// One row of the models table (from `model list`).
+/// One model card (from `model list`).
 pub(crate) struct ModelRow {
     pub id: String,
     pub label: String,
@@ -89,65 +92,126 @@ pub(crate) struct ModelRow {
     pub license: String,
     pub licence_tag: Option<String>,
     pub state: String,
+    /// Bytes an interrupted download already has on disk (`.partial` files).
+    pub partial: u64,
 }
 
-/// The confirmation a dialog answer belongs to.
+/// One row of the Storage page (from `storage show`).
+pub(crate) struct StorageRow {
+    pub key: String,
+    pub path: String,
+    pub size: u64,
+    pub free: Option<u64>,
+    pub changeable: bool,
+    pub note: String,
+}
+
+/// The model being downloaded, for its card's speed and time left.
+pub(crate) struct DownloadTrack {
+    pub id: String,
+    pub size: u64,
+    pub started_bytes: u64,
+    pub started: Instant,
+    pub bytes: u64,
+    pub speed: f64,
+}
+
+/// A finished job whose folder the page offers to open.
+pub(crate) struct ResultBar {
+    pub page: Page,
+    pub text: String,
+    pub path: PathBuf,
+}
+
+/// The path dialog that is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PathDialog {
+    NewProject,
+    OpenProject,
+    ImportText,
+    Export,
+    AddVoice,
+    ModelsDir,
+    ProjectsDir,
+}
+
+/// The fields of the path dialogs.
+#[derive(Default)]
+pub(crate) struct PathForm {
+    pub path: String,
+    pub title: String,
+    pub name: String,
+    pub gender: String,
+    pub language: String,
+    pub license: String,
+    pub error: Option<String>,
+}
+
+/// The confirmation a prompt answer belongs to.
 pub(crate) enum PendingDialog {
     /// Download exactly these model ids (confirmed in the needs dialog).
     Download { ids: Vec<String> },
     /// Remove this model (confirmed in the delete prompt).
     Remove { id: String },
+    /// Delete this voice.
+    RemoveVoice { id: String },
+    /// Clear the cache although a job could resume from it.
+    ClearCache,
+    /// Change the models folder to this one (the files move with it, or not).
+    MoveModels { to: PathBuf },
 }
 
-/// The whole window state. Panels read and edit the fields; actions are
+/// A command from the menu bar or a shortcut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MenuCmd {
+    Go(Page),
+    Path(PathDialog),
+    ShowProjectFolder,
+    Storage,
+    Theme(ThemeMode),
+    Language(Lang),
+    ToggleCompact,
+    Quit,
+}
+
+/// The whole window state. Pages read and edit the fields; actions are
 /// queued in `queue` and run one at a time by the dispatcher.
 pub struct App {
     env: RootEnv,
+    theme: Option<Arc<ThemeDef>>,
+    pub(crate) prefs: UiPrefs,
     pub(crate) dispatcher: Dispatcher,
     pub(crate) dialogs: DialogHost,
     pub(crate) queue: VecDeque<(Action, Purpose)>,
-    pub(crate) panel: Panel,
+    pub(crate) page: Page,
+    pub(crate) settings_tab: SettingsTab,
+    /// The first model list decides the start page (Models on first run).
+    start_page_chosen: bool,
 
     pub(crate) script: Option<ScriptRunner>,
     pub(crate) exit_when_done: bool,
     pub(crate) exit_code: Arc<AtomicI32>,
     pub(crate) close_when_idle: bool,
 
-    // Project panel.
+    // Book.
     pub(crate) project_dir: String,
     pub(crate) project: Option<ProjectInfo>,
     pub(crate) chapters: Vec<ChapterRow>,
-    pub(crate) chapter_sel: Selection<usize>,
-    pub(crate) new_title: String,
-    pub(crate) new_language: String,
-    pub(crate) import_file: String,
+    pub(crate) chapter_n: Option<u32>,
     pub(crate) split_mode: String,
-    pub(crate) max_chars: Option<f64>,
-
-    // Voices panel.
-    pub(crate) voices: Vec<VoiceRow>,
-    pub(crate) voice_sel: Selection<String>,
-    pub(crate) voices_ready_only: bool,
-
-    // Narrate panel.
-    pub(crate) sample_voice: String,
-    pub(crate) sample_text: String,
-    pub(crate) sample_out: String,
-    pub(crate) chapter_n: Option<f64>,
     pub(crate) progress: Option<(String, Option<f64>, String)>,
     pub(crate) log: VecDeque<String>,
-
-    // Export panel.
     pub(crate) export_format: String,
-    pub(crate) export_out: String,
 
-    // Models panel.
+    // Voices.
+    pub(crate) voices: Vec<VoiceRow>,
+
+    // Models.
     pub(crate) models: Vec<ModelRow>,
-    pub(crate) model_sel: Selection<String>,
-    pub(crate) needs_feature: String,
     pub(crate) pending_dialog: Option<PendingDialog>,
+    pub(crate) download: Option<DownloadTrack>,
 
-    // Settings panel: the last listed values and the edit copies.
+    // Settings.
     pub(crate) settings: BTreeMap<String, String>,
     pub(crate) set_preset: String,
     pub(crate) set_engine: String,
@@ -158,10 +222,13 @@ pub struct App {
     pub(crate) advanced_edit: BTreeMap<String, String>,
     pub(crate) preset_values: Option<Value>,
     pub(crate) worker_info: Option<String>,
+    pub(crate) storage: Vec<StorageRow>,
 
-    // Training panel.
+    // Training.
     pub(crate) tr_dataset: String,
     pub(crate) tr_voice_name: String,
+    pub(crate) tr_gender: String,
+    pub(crate) tr_license: String,
     pub(crate) tr_rank: Option<f64>,
     pub(crate) tr_alpha: Option<f64>,
     pub(crate) tr_lr: Option<f64>,
@@ -171,6 +238,18 @@ pub struct App {
     pub(crate) tr_adapter_scale: Option<f64>,
     pub(crate) training_state: Option<String>,
 
+    // Dialogs and notices.
+    pub(crate) path_dialog: Option<PathDialog>,
+    pub(crate) path_form: PathForm,
+    pub(crate) picker: Option<crate::picker::Picker>,
+    /// A file is being dragged over the window.
+    pub(crate) drop_hover: bool,
+    /// Screenshots: show the drop hint without a real drag (`VXA_UI_DEMO=drop`).
+    pub(crate) demo_drop: Option<()>,
+    pub(crate) models_move: Option<crate::files::ModelsMove>,
+    pub(crate) dismissed: BTreeSet<&'static str>,
+    pub(crate) result_bar: Option<ResultBar>,
+
     /// The last outcome message, for the status bar.
     pub(crate) last_message: Option<(bool, String)>,
 }
@@ -178,12 +257,31 @@ pub struct App {
 impl App {
     pub fn new(args: AppArgs) -> Self {
         let script_mode = args.script.is_some();
+        let prefs = UiPrefs::load();
+        i18n::set_lang(prefs.language);
+        let theme = crate::prefs::fluent_theme();
+        if !script_mode {
+            // Stale job folders of failed runs older than a week go first.
+            let _ = vxa_core::jobs::purge_stale();
+        }
         let mut app = App {
             env: RootEnv::default(),
+            theme,
+            prefs,
             dispatcher: Dispatcher::new(script_mode),
             dialogs: DialogHost::new(),
             queue: VecDeque::new(),
-            panel: Panel::Project,
+            page: args
+                .page
+                .as_deref()
+                .and_then(Page::from_arg)
+                .unwrap_or(Page::Book),
+            settings_tab: if args.page.as_deref() == Some("storage") {
+                SettingsTab::Storage
+            } else {
+                SettingsTab::General
+            },
+            start_page_chosen: args.page.is_some(),
             script: args
                 .script
                 .map(|steps| ScriptRunner::new(steps, args.project.clone())),
@@ -193,27 +291,15 @@ impl App {
             project_dir: args.project.to_string_lossy().into_owned(),
             project: None,
             chapters: Vec::new(),
-            chapter_sel: Selection::default(),
-            new_title: String::new(),
-            new_language: String::new(),
-            import_file: String::new(),
-            split_mode: "auto".to_string(),
-            max_chars: None,
-            voices: Vec::new(),
-            voice_sel: Selection::default(),
-            voices_ready_only: false,
-            sample_voice: String::new(),
-            sample_text: String::new(),
-            sample_out: String::new(),
             chapter_n: None,
+            split_mode: "auto".to_string(),
             progress: None,
             log: VecDeque::new(),
-            export_format: "wav".to_string(),
-            export_out: String::new(),
+            export_format: "mp3".to_string(),
+            voices: Vec::new(),
             models: Vec::new(),
-            model_sel: Selection::default(),
-            needs_feature: "all-ready-voices".to_string(),
             pending_dialog: None,
+            download: None,
             settings: BTreeMap::new(),
             set_preset: "balanced".to_string(),
             set_engine: String::new(),
@@ -227,8 +313,11 @@ impl App {
                 .collect(),
             preset_values: None,
             worker_info: None,
+            storage: Vec::new(),
             tr_dataset: String::new(),
             tr_voice_name: String::new(),
+            tr_gender: "female".to_string(),
+            tr_license: "CC0-1.0".to_string(),
             tr_rank: Some(32.0),
             tr_alpha: Some(128.0),
             tr_lr: Some(2e-6),
@@ -237,18 +326,64 @@ impl App {
             tr_grad_accum: Some(8.0),
             tr_adapter_scale: Some(0.5),
             training_state: None,
+            path_dialog: None,
+            path_form: PathForm::default(),
+            picker: None,
+            drop_hover: false,
+            demo_drop: (std::env::var("VXA_UI_DEMO").as_deref() == Ok("drop")).then_some(()),
+            models_move: None,
+            dismissed: BTreeSet::new(),
+            result_bar: None,
             last_message: None,
         };
+        app.apply_prefs();
         if !script_mode {
             app.queue_probes();
         }
         app
     }
 
+    /// Put the theme, mode and language of `prefs` into the root env.
+    pub(crate) fn apply_prefs(&mut self) {
+        let mut env = RootEnv::default().mode(self.prefs.theme.choice());
+        if let Some(theme) = &self.theme {
+            env = env.library_theme(Arc::clone(theme));
+        }
+        self.env = env;
+        i18n::set_lang(self.prefs.language);
+    }
+
+    /// Change the preferences, apply them live and save them.
+    pub(crate) fn set_prefs(&mut self, change: impl FnOnce(&mut UiPrefs)) {
+        change(&mut self.prefs);
+        self.apply_prefs();
+        self.prefs.save();
+    }
+
     /// The startup reads: settings, the project (when there is one), voices,
-    /// models and the training status. Failures are silent (probes).
+    /// models, storage and the training status. Failures are silent (probes).
     fn queue_probes(&mut self) {
         self.queue_once(Action::SettingsList, Purpose::Probe);
+        self.queue_project_reads();
+        self.queue_once(
+            Action::VoiceList {
+                gender: None,
+                ready_only: false,
+            },
+            Purpose::Probe,
+        );
+        self.queue_once(Action::ModelList, Purpose::Probe);
+        self.queue_once(Action::StorageShow, Purpose::Probe);
+        self.queue_once(
+            Action::TrainingStatus {
+                dir: self.project_path(),
+            },
+            Purpose::Probe,
+        );
+    }
+
+    /// Read the project and its chapters again.
+    pub(crate) fn queue_project_reads(&mut self) {
         self.queue_once(
             Action::ProjectShow {
                 dir: self.project_path(),
@@ -261,23 +396,9 @@ impl App {
             },
             Purpose::Probe,
         );
-        self.queue_once(
-            Action::VoiceList {
-                gender: None,
-                ready_only: false,
-            },
-            Purpose::Probe,
-        );
-        self.queue_once(Action::ModelList, Purpose::Probe);
-        self.queue_once(
-            Action::TrainingStatus {
-                dir: self.project_path(),
-            },
-            Purpose::Probe,
-        );
     }
 
-    /// The project dir of the Project panel's folder field.
+    /// The project folder in use.
     pub(crate) fn project_path(&self) -> PathBuf {
         let trimmed = self.project_dir.trim();
         if trimmed.is_empty() {
@@ -307,14 +428,26 @@ impl App {
             return;
         }
         if let Some((action, purpose)) = self.queue.pop_front() {
+            self.download = match &action {
+                Action::ModelDownload { ids, yes: true } if ids.len() == 1 => {
+                    let row = self.models.iter().find(|row| row.id == ids[0]);
+                    let size = row.map_or(0, |row| row.size);
+                    let have = row.map_or(0, |row| row.partial);
+                    Some(DownloadTrack {
+                        id: ids[0].clone(),
+                        size,
+                        started_bytes: have,
+                        started: Instant::now(),
+                        bytes: have,
+                        speed: 0.0,
+                    })
+                }
+                _ => None,
+            };
             self.dispatcher.dispatch(ctx, action, purpose);
         }
     }
 
-    /// The next script step as an action; steps that fail to map print a
-    /// failed result line and count as failures. Reaching the end finishes
-    /// the script: the exit code is stored and, with `--exit-when-done`, the
-    /// window is asked to close.
     fn next_script_action(&mut self) -> Option<(Action, Purpose)> {
         #[allow(clippy::large_enum_variant)] // one value per frame
         enum Next {
@@ -377,10 +510,23 @@ impl App {
         for event in self.dispatcher.drain() {
             match event {
                 JobEvent::Progress {
-                    stage,
+                    mut stage,
                     fraction,
-                    message,
+                    mut message,
                 } => {
+                    if stage == "move-models" {
+                        // Blob names are hashes: show their ends, not a wrapped line.
+                        stage.clear();
+                        message = crate::files::short_name(&message);
+                    }
+                    if let (Some(track), Some(fraction)) = (self.download.as_mut(), fraction) {
+                        let bytes = (fraction.clamp(0.0, 1.0) * track.size as f64) as u64;
+                        track.bytes = bytes.max(track.started_bytes);
+                        let secs = track.started.elapsed().as_secs_f64();
+                        if secs > 0.5 {
+                            track.speed = (track.bytes - track.started_bytes) as f64 / secs;
+                        }
+                    }
                     self.progress = Some((stage.clone(), fraction, message.clone()));
                     self.log_line(if stage.is_empty() {
                         message
@@ -397,7 +543,7 @@ impl App {
         }
     }
 
-    /// Apply one finished job: status, toasts, panel data, follow-up reads.
+    /// Apply one finished job: status, toasts, page data, follow-up reads.
     fn on_done(
         &mut self,
         ctx: &egui::Context,
@@ -406,85 +552,77 @@ impl App {
         outcome: Outcome,
     ) {
         self.progress = None;
-        // A silent follow-up read (the model list after a download) keeps the
-        // result the user is waiting for in the status bar.
-        // Startup probes (no project yet, ...) stay out of it entirely.
+        if cli == "model download" {
+            self.download = None;
+        }
+        let message = i18n::localize(&outcome.message);
+        let message = {
+            let mut chars = message.chars();
+            chars.next().map_or_else(String::new, |first| {
+                first.to_uppercase().collect::<String>() + chars.as_str()
+            })
+        };
         if !matches!(purpose, Purpose::Probe) {
-            self.last_message = Some((outcome.ok, outcome.message.clone()));
+            self.last_message = Some((outcome.ok, message.clone()));
         }
         self.log_line(format!("{cli}: {}", outcome.message));
         if outcome.code == 3 && !matches!(purpose, Purpose::Probe) {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(format!("{cli} cancelled")).tone(Tone::Info),
+                Toast::new(t(
+                    "Stopped. What was done so far is kept, so the next run continues.",
+                ))
+                .tone(Tone::Info),
             );
         } else if !outcome.ok && !matches!(purpose, Purpose::Probe) {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(outcome.message.clone()).tone(Tone::Bad),
+                Toast::new(message.clone()).tone(Tone::Bad),
             );
         }
-        if outcome.ok && cli == "model download" {
+        if outcome.ok
+            && matches!(
+                cli,
+                "model download"
+                    | "voice import"
+                    | "voice remove"
+                    | "storage clear-cache"
+                    | "storage set-models-dir"
+            )
+        {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(outcome.message.clone()).tone(Tone::Good),
+                Toast::new(message.clone()).tone(Tone::Good),
             );
+        }
+        if outcome.ok
+            && cli == "voice preview"
+            && !matches!(purpose, Purpose::Script { .. })
+            && let Some(out) = outcome.data.get("out").and_then(Value::as_str)
+        {
+            self.open_file(ctx, std::path::Path::new(out));
         }
         if outcome.ok {
             self.apply_data(cli, &outcome);
             if !matches!(purpose, Purpose::Script { .. }) {
-                match cli {
-                    "model download" | "model remove" => {
-                        self.queue_once(Action::ModelList, Purpose::Probe)
-                    }
-                    "narrate chapter" | "narrate book" => {
-                        self.queue_once(
-                            Action::ChaptersList {
-                                dir: self.project_path(),
-                            },
-                            Purpose::Probe,
-                        );
-                    }
-                    "settings list" => {
-                        let preset = self
-                            .settings
-                            .get("preset")
-                            .cloned()
-                            .unwrap_or_else(|| "balanced".to_string());
-                        self.queue_once(Action::PresetShow { name: preset }, Purpose::Probe);
-                    }
-                    _ => {}
-                }
+                self.follow_up(cli, &purpose, &outcome);
             }
         }
         match purpose {
             Purpose::AfterProjectChange => {
                 if outcome.ok {
-                    self.queue_once(
-                        Action::ProjectShow {
-                            dir: self.project_path(),
-                        },
-                        Purpose::Probe,
-                    );
-                    self.queue_once(
-                        Action::ChaptersList {
-                            dir: self.project_path(),
-                        },
-                        Purpose::Probe,
-                    );
+                    if let Some(dir) = outcome.data.get("dir").and_then(Value::as_str) {
+                        self.project_dir = dir.to_string();
+                    }
+                    self.queue_project_reads();
                 }
             }
             Purpose::AfterVoicePick => {
                 if outcome.ok {
-                    self.queue_once(
-                        Action::ProjectShow {
-                            dir: self.project_path(),
-                        },
-                        Purpose::Probe,
-                    );
+                    self.queue_project_reads();
                 }
             }
             Purpose::AfterSettingsChange => {
@@ -498,6 +636,22 @@ impl App {
                     Purpose::Probe,
                 );
             }
+            Purpose::AfterVoiceChange => {
+                self.queue_once(
+                    Action::VoiceList {
+                        gender: None,
+                        ready_only: false,
+                    },
+                    Purpose::Probe,
+                );
+                self.queue_once(Action::ModelList, Purpose::Probe);
+                self.queue_once(Action::StorageShow, Purpose::Probe);
+            }
+            Purpose::AfterStorageChange => {
+                self.queue_once(Action::StorageShow, Purpose::Probe);
+                self.queue_once(Action::ModelList, Purpose::Probe);
+            }
+            Purpose::Result => {}
             Purpose::ConfirmNeeds { feature } => self.open_needs_dialog(ctx, &feature, &outcome),
             Purpose::Script { .. } => {
                 if let Some(runner) = self.script.as_mut() {
@@ -514,29 +668,89 @@ impl App {
         }
     }
 
-    /// Apply the data of a successful outcome to the panel state.
+    /// The reads a finished job makes stale, and the result bars.
+    fn follow_up(&mut self, cli: &str, purpose: &Purpose, outcome: &Outcome) {
+        match cli {
+            "model download" | "model remove" => {
+                self.queue_once(Action::ModelList, Purpose::Probe);
+                self.queue_once(
+                    Action::VoiceList {
+                        gender: None,
+                        ready_only: false,
+                    },
+                    Purpose::Probe,
+                );
+                self.queue_once(Action::StorageShow, Purpose::Probe);
+            }
+            "narrate chapter" | "narrate book" => {
+                self.queue_project_reads();
+                let out = outcome
+                    .data
+                    .get("out")
+                    .and_then(Value::as_str)
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| self.project_path().join("audio"));
+                self.result_bar = Some(ResultBar {
+                    page: Page::Book,
+                    text: t("Narration finished. The audio is in the project's audio folder; temporary files were removed.").to_string(),
+                    path: out,
+                });
+            }
+            "export" => {
+                if let Some(out) = outcome.data.get("out").and_then(Value::as_str) {
+                    self.result_bar = Some(ResultBar {
+                        page: Page::Book,
+                        text: tf("Exported to {}", &[&out]),
+                        path: PathBuf::from(out),
+                    });
+                }
+            }
+            "training start" if matches!(purpose, Purpose::Result) => {
+                self.queue_once(
+                    Action::TrainingStatus {
+                        dir: self.project_path(),
+                    },
+                    Purpose::Probe,
+                );
+                if let Some(dir) = outcome.data.get("output_dir").and_then(Value::as_str) {
+                    self.result_bar = Some(ResultBar {
+                        page: Page::Training,
+                        text: t("The voice is trained and added to Voices. The project's trained folder keeps the voice package and a short log.").to_string(),
+                        path: PathBuf::from(dir),
+                    });
+                }
+                self.queue_once(
+                    Action::VoiceList {
+                        gender: None,
+                        ready_only: false,
+                    },
+                    Purpose::Probe,
+                );
+            }
+            "settings list" => {
+                let preset = self
+                    .settings
+                    .get("preset")
+                    .cloned()
+                    .unwrap_or_else(|| "balanced".to_string());
+                self.queue_once(Action::PresetShow { name: preset }, Purpose::Probe);
+            }
+            _ => {}
+        }
+    }
+
+    /// Apply the data of a successful outcome to the page state.
     fn apply_data(&mut self, cli: &str, outcome: &Outcome) {
         let data = &outcome.data;
         match cli {
             "project show" | "project open" => {
-                let info = ProjectInfo {
+                self.project = Some(ProjectInfo {
                     title: str_field(data.get("title")),
                     language: str_field(data.get("language")),
                     voice: opt_str_field(data.get("voice")),
                     preset: str_field(data.get("preset")),
-                    source: opt_str_field(data.get("source")),
-                    chapters_count: data
-                        .get("chapters_count")
-                        .and_then(Value::as_u64)
-                        .unwrap_or(0),
                     dir: str_field(data.get("dir")),
-                };
-                if self.sample_voice.is_empty()
-                    && let Some(voice) = &info.voice
-                {
-                    self.sample_voice = voice.clone();
-                }
-                self.project = Some(info);
+                });
             }
             "chapters list" => {
                 self.chapters = data
@@ -552,53 +766,100 @@ impl App {
                             .collect()
                     })
                     .unwrap_or_default();
-                self.chapter_sel = Selection::default();
+                if self
+                    .chapter_n
+                    .is_none_or(|n| n as usize > self.chapters.len())
+                {
+                    self.chapter_n = self
+                        .chapters
+                        .iter()
+                        .find(|row| row.audio.is_none())
+                        .or(self.chapters.first())
+                        .map(|row| row.index);
+                }
             }
             "voice list" => {
+                let catalog = vxa_core::voices::list(None, false).unwrap_or_default();
                 self.voices = data
                     .get("voices")
                     .and_then(Value::as_array)
                     .map(|rows| {
                         rows.iter()
-                            .map(|row| VoiceRow {
-                                id: str_field(row.get("id")),
-                                name: str_field(row.get("name")),
-                                gender: str_field(row.get("gender")),
-                                language: str_field(row.get("language")),
-                                license: str_field(row.get("license")),
-                                licence_tag: opt_str_field(row.get("licence_tag")),
-                                ready: row.get("ready").and_then(Value::as_bool).unwrap_or(false),
-                                installed: row
-                                    .get("installed")
-                                    .and_then(Value::as_bool)
-                                    .unwrap_or(false),
+                            .map(|row| {
+                                let id = str_field(row.get("id"));
+                                let known = catalog.iter().find(|voice| voice.id == id);
+                                VoiceRow {
+                                    name: str_field(row.get("name")),
+                                    gender: str_field(row.get("gender")),
+                                    language: str_field(row.get("language")),
+                                    license: str_field(row.get("license")),
+                                    licence_tag: opt_str_field(row.get("licence_tag")),
+                                    ready: row
+                                        .get("ready")
+                                        .and_then(Value::as_bool)
+                                        .unwrap_or(false),
+                                    installed: row
+                                        .get("installed")
+                                        .and_then(Value::as_bool)
+                                        .unwrap_or(false),
+                                    reader: known.map(|v| v.reader.clone()).unwrap_or_default(),
+                                    package: known
+                                        .map(|v| v.package.clone())
+                                        .filter(|p| !p.is_empty()),
+                                    model_id: known.map(|v| v.model_id.clone()).unwrap_or_default(),
+                                    id,
+                                }
                             })
                             .collect()
                     })
                     .unwrap_or_default();
-                if self.sample_voice.is_empty() {
-                    self.sample_voice = self
-                        .voices
-                        .iter()
-                        .find(|voice| voice.ready)
-                        .map(|voice| voice.id.clone())
-                        .unwrap_or_default();
-                }
             }
             "model list" => {
+                let partials = partial_bytes();
                 self.models = data
                     .get("models")
                     .and_then(Value::as_array)
                     .map(|rows| {
                         rows.iter()
-                            .map(|row| ModelRow {
-                                id: str_field(row.get("id")),
-                                label: str_field(row.get("label")),
-                                purpose: str_field(row.get("purpose")),
+                            .map(|row| {
+                                let id = str_field(row.get("id"));
+                                ModelRow {
+                                    label: str_field(row.get("label")),
+                                    purpose: str_field(row.get("purpose")),
+                                    size: row.get("size").and_then(Value::as_u64).unwrap_or(0),
+                                    license: str_field(row.get("license")),
+                                    licence_tag: opt_str_field(row.get("licence_tag")),
+                                    state: str_field(row.get("state")),
+                                    partial: partials.get(&id).copied().unwrap_or(0),
+                                    id,
+                                }
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !self.start_page_chosen {
+                    self.start_page_chosen = true;
+                    if self.narrator_missing() {
+                        self.page = Page::Models;
+                    }
+                }
+            }
+            "storage show" => {
+                self.storage = data
+                    .get("locations")
+                    .and_then(Value::as_array)
+                    .map(|rows| {
+                        rows.iter()
+                            .map(|row| StorageRow {
+                                key: str_field(row.get("key")),
+                                path: str_field(row.get("path")),
                                 size: row.get("size").and_then(Value::as_u64).unwrap_or(0),
-                                license: str_field(row.get("license")),
-                                licence_tag: opt_str_field(row.get("licence_tag")),
-                                state: str_field(row.get("state")),
+                                free: row.get("free").and_then(Value::as_u64),
+                                changeable: row
+                                    .get("changeable")
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false),
+                                note: str_field(row.get("note")),
                             })
                             .collect()
                     })
@@ -613,26 +874,17 @@ impl App {
                         })
                         .collect();
                 }
-                self.set_preset = self
-                    .settings
-                    .get("preset")
-                    .cloned()
+                let get = |key: &str| self.settings.get(key).cloned().unwrap_or_default();
+                self.set_preset = Some(get("preset"))
+                    .filter(|p| !p.is_empty())
                     .unwrap_or_else(|| "balanced".to_string());
-                self.set_engine = self.settings.get("engine").cloned().unwrap_or_default();
-                self.set_device = self.settings.get("device").cloned().unwrap_or_default();
-                self.set_gpu_backend = self
-                    .settings
-                    .get("gpu_backend")
-                    .cloned()
-                    .unwrap_or_default();
-                self.set_python = self.settings.get("python").cloned().unwrap_or_default();
-                self.set_mdl = self.settings.get("mdl").cloned().unwrap_or_default();
+                self.set_engine = get("engine");
+                self.set_device = get("device");
+                self.set_gpu_backend = get("gpu_backend");
+                self.set_python = get("python");
+                self.set_mdl = get("mdl");
                 for key in ADVANCED_KEYS {
-                    let value = self
-                        .settings
-                        .get(&format!("advanced.{key}"))
-                        .cloned()
-                        .unwrap_or_default();
+                    let value = get(&format!("advanced.{key}"));
                     self.advanced_edit.insert((*key).to_string(), value);
                 }
             }
@@ -660,15 +912,19 @@ impl App {
                             .join(", ")
                     })
                     .unwrap_or_default();
-                self.worker_info = Some(format!("engines: {engines}"));
+                self.worker_info = Some(engines);
             }
             _ => {}
         }
     }
 
-    /// Open the download confirmation for a finished `model needs` (or the
-    /// plan-only `model download`): exactly the missing parts, with name,
-    /// size and licence each. Downloading happens only after Confirm.
+    /// The narrator (base model) is not installed: nothing can narrate yet.
+    pub(crate) fn narrator_missing(&self) -> bool {
+        self.models
+            .iter()
+            .any(|row| row.id == vxa_core::training::DEFAULT_BASE_MODEL && row.state != "installed")
+    }
+
     fn open_needs_dialog(&mut self, ctx: &egui::Context, feature: &str, outcome: &Outcome) {
         if !outcome.ok {
             return; // the failure toast is already posted
@@ -693,9 +949,9 @@ impl App {
             toast::post(
                 ctx,
                 &WindowKey::main(),
-                Toast::new(format!(
+                Toast::new(tf(
                     "{}: everything is installed",
-                    feature_label(feature, &self.voices)
+                    &[&feature_label(feature, &self.voices)],
                 ))
                 .tone(Tone::Good),
             );
@@ -731,21 +987,25 @@ impl App {
             .collect();
         let count = missing.len();
         let what = feature_label(feature, &self.voices);
-        let prompt = StandardPrompt::custom(format!(
-            "{what} needs {count} more download(s), {} in total, into the shared VOXPrint model folder ({}). Download them now?",
-            fmt_bytes(total),
-            vxa_core::paths::models_dir().display()
+        let prompt = StandardPrompt::custom(tf(
+            "{} needs {} more download(s), {} in total, into the shared VOXPrint model folder ({}). Download them now?",
+            &[
+                &what,
+                &count,
+                &fmt_bytes(total),
+                &vxa_core::paths::models_dir().display(),
+            ],
         ))
-        .title("Download models")
+        .title(t("Download models"))
         .lines(lines)
-        .button(PromptChoice::Proceed, "Download")
-        .button(PromptChoice::Cancel, "Cancel");
+        .button(PromptChoice::Proceed, t("Download"))
+        .button(PromptChoice::Cancel, t("Cancel"));
         if self.dialogs.open_unless_open_in(ctx, prompt).is_ok() {
             self.pending_dialog = Some(PendingDialog::Download { ids });
         }
     }
 
-    /// Open the delete confirmation for one model row.
+    /// Open the delete confirmation for one model.
     pub(crate) fn open_remove_dialog(&mut self, ctx: &egui::Context, id: String, label: String) {
         let prompt = StandardPrompt::confirm_delete([label], 1);
         if self.dialogs.open_unless_open_in(ctx, prompt).is_ok() {
@@ -753,29 +1013,119 @@ impl App {
         }
     }
 
-    /// Apply the answers of closed dialogs: a confirmed download or remove is
-    /// queued; anything else (Cancel, Escape, close) does nothing.
+    /// Open the delete confirmation for one voice. A built-in voice says it
+    /// can be downloaded again on the Models page.
+    pub(crate) fn open_remove_voice_dialog(&mut self, ctx: &egui::Context, id: String) {
+        let Some(voice) = self.voices.iter().find(|voice| voice.id == id) else {
+            return;
+        };
+        let added = voice.package.is_some();
+        let line = if added {
+            t(
+                "The voice is removed from the voice store. A package that lives in a project's trained folder stays there.",
+            )
+        } else {
+            t(
+                "The voice files are removed from the model store. You can download the voice again on the Models page.",
+            )
+        };
+        let prompt = StandardPrompt::custom(tf("Delete the voice «{}»?", &[&voice.name]))
+            .title(t("Delete voice"))
+            .lines([Label::from(line.to_string())])
+            .button(PromptChoice::Proceed, t("Delete"))
+            .button(PromptChoice::Cancel, t("Cancel"));
+        if self.dialogs.open_unless_open_in(ctx, prompt).is_ok() {
+            self.pending_dialog = Some(PendingDialog::RemoveVoice { id });
+        }
+    }
+
+    /// Clear the cache; confirm first when a stopped job could resume from it.
+    pub(crate) fn clear_cache(&mut self, ctx: &egui::Context) {
+        let resumable = self
+            .storage
+            .iter()
+            .any(|row| row.key == "cache" && row.note == "resumable");
+        if !resumable {
+            self.queue
+                .push_back((Action::StorageClearCache, Purpose::AfterStorageChange));
+            return;
+        }
+        let prompt = StandardPrompt::custom(t(
+            "A stopped narration or training can still continue from the cache.",
+        ))
+        .title(t("Clear the cache?"))
+        .lines([Label::from(t(
+            "If you clear it, that job starts again from the beginning next time.",
+        ))])
+        .button(PromptChoice::Proceed, t("Clear"))
+        .button(PromptChoice::Cancel, t("Cancel"));
+        if self.dialogs.open_unless_open_in(ctx, prompt).is_ok() {
+            self.pending_dialog = Some(PendingDialog::ClearCache);
+        }
+    }
+
+    /// Apply the answers of closed prompts: a confirmed action is queued;
+    /// anything else (Cancel, Escape, close) does nothing.
     fn handle_dialog_results(&mut self, ctx: &egui::Context) {
         while let Some(result) = self.dialogs.take::<StandardPrompt>() {
             let Some(pending) = self.pending_dialog.take() else {
                 continue;
             };
-            let proceed = matches!(result, DialogResult::Ok(ref answer) if answer.choice == PromptChoice::Proceed);
-            if !proceed {
+            let choice = match &result {
+                DialogResult::Ok(answer) => Some(answer.choice),
+                _ => None,
+            };
+            if let PendingDialog::MoveModels { to } = &pending {
+                match choice {
+                    Some(PromptChoice::Proceed) => self.start_models_move(to.clone(), false),
+                    Some(PromptChoice::Alternate) => self.start_models_move(to.clone(), true),
+                    _ => {}
+                }
+                continue;
+            }
+            if choice != Some(PromptChoice::Proceed) {
                 continue;
             }
             match pending {
                 PendingDialog::Download { ids } => {
-                    self.queue
-                        .push_back((Action::ModelDownload { ids, yes: true }, Purpose::Refresh));
+                    // One job per model, so every card has its own progress.
+                    for id in ids {
+                        self.queue.push_back((
+                            Action::ModelDownload {
+                                ids: vec![id],
+                                yes: true,
+                            },
+                            Purpose::Refresh,
+                        ));
+                    }
                 }
                 PendingDialog::Remove { id } => {
                     self.queue
                         .push_back((Action::ModelRemove { id }, Purpose::Refresh));
                 }
+                PendingDialog::RemoveVoice { id } => {
+                    self.queue
+                        .push_back((Action::VoiceRemove { id }, Purpose::AfterVoiceChange));
+                }
+                PendingDialog::ClearCache => {
+                    self.queue
+                        .push_back((Action::StorageClearCache, Purpose::AfterStorageChange));
+                }
+                PendingDialog::MoveModels { .. } => {}
             }
         }
         self.pump(ctx);
+    }
+
+    /// Download one model now (a card's Download or Continue button).
+    pub(crate) fn download_model(&mut self, id: &str) {
+        self.queue.push_back((
+            Action::ModelDownload {
+                ids: vec![id.to_string()],
+                yes: true,
+            },
+            Purpose::Refresh,
+        ));
     }
 
     /// Append one line to the message log (capped).
@@ -794,14 +1144,15 @@ impl App {
             let (stage, fraction, message) = self
                 .progress
                 .clone()
-                .unwrap_or_else(|| (String::new(), None, "working…".to_string()));
+                .unwrap_or_else(|| (String::new(), None, t("working…").to_string()));
+            let job = job_label(cli);
             let label = if stage.is_empty() {
-                cli.to_string()
+                job.to_string()
             } else {
-                format!("{cli} · {stage}")
+                format!("{job} · {stage}")
             };
             let out = StatusProgress::new(label, fraction.map(|f| f as f32))
-                .cancel("Cancel")
+                .cancel(t("Cancel"))
                 .show(ui);
             if out.cancelled {
                 self.dispatcher.cancel();
@@ -814,89 +1165,177 @@ impl App {
                 .tone(if *ok { Tone::Good } else { Tone::Bad })
                 .show(ui);
         } else {
-            StatusMessage::new("Ready").show(ui);
+            StatusMessage::new(t("Ready")).show(ui);
         }
     }
 
-    /// First run: nothing narrates until the narrator and the ready voices are
-    /// downloaded, so say so above every panel with one button that opens the
-    /// download confirmation (names, sizes, licences) for them.
-    fn first_run_notice(&mut self, ui: &mut Ui) {
-        let base_missing = self.models.iter().any(|row| {
-            row.id == vxa_core::training::DEFAULT_BASE_MODEL && row.state != "installed"
-        });
-        if !base_missing {
-            return;
-        }
-        Notice::new(
-            Tone::Warn,
-            "Narration needs the Qwen3-TTS narrator and the ready voices (about 4.8 GB, free licences). Nothing is downloaded without your OK.",
-        )
-        .show(ui);
-        let busy = self.dispatcher.busy();
-        if Button::new("Get the models…")
-            .variant(Variant::PRIMARY)
-            .enabled(!busy)
-            .show(ui)
-            .clicked()
-        {
-            self.panel = Panel::Models;
-            self.needs_feature = "all-ready-voices".to_string();
-            self.queue.push_back((
-                Action::ModelNeeds {
-                    feature: "all-ready-voices".to_string(),
-                },
-                Purpose::ConfirmNeeds {
-                    feature: "all-ready-voices".to_string(),
-                },
-            ));
-        }
-    }
-
-    /// The tab strip over the seven panels, then the shown panel in a
-    /// scrolling stack.
-    fn main_body(&mut self, ui: &mut Ui) {
-        self.first_run_notice(ui);
-        let source =
-            keyed(&Panel::ALL, |panel| *panel).with_text(|panel| Cow::Borrowed(panel.title()));
-        let out = TabStrip::new("Panels")
-            .kind(TabKind::Panel)
-            .shown(self.panel)
-            .show_items(ui, &source, &mut |key, _| Tab::new(key.title()));
-        // A click on another tab arrives as a Selection change (Picked only
-        // fires for the tab already shown); the overflow menu reports `picked`.
-        for event in &out.response.events {
-            match event {
-                CollectionEvent::Selection {
-                    change: SelectionChange::Set(keys),
-                    ..
-                } => {
-                    if let Some(key) = keys.last() {
-                        self.panel = *key;
+    /// The menu bar: File, View, Help.
+    fn menu_bar(&mut self, ui: &mut Ui) {
+        let picked: RefCell<Option<MenuCmd>> = RefCell::new(None);
+        let theme = self.prefs.theme;
+        let lang = self.prefs.language;
+        let compact = self.prefs.compact_nav;
+        let has_project = self.project.is_some();
+        let pick = |cmd: MenuCmd| *picked.borrow_mut() = Some(cmd);
+        let titles = vec![
+            MenuTitle::new(t("&File"), |ui| {
+                if MenuItem::new(t("New project…"))
+                    .icon(icon("plus"))
+                    .shortcut("Ctrl+N")
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::Path(PathDialog::NewProject));
+                }
+                if MenuItem::new(t("Open project…"))
+                    .icon(icon("folder_open"))
+                    .shortcut("Ctrl+O")
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::Path(PathDialog::OpenProject));
+                }
+                if MenuItem::new(t("Import text…"))
+                    .icon(icon("file"))
+                    .enabled(has_project)
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::Path(PathDialog::ImportText));
+                }
+                if MenuItem::new(t("Export audiobook…"))
+                    .enabled(has_project)
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::Path(PathDialog::Export));
+                }
+                Divider::horizontal().show(ui);
+                if MenuItem::new(t("Show project folder"))
+                    .icon(icon("folder"))
+                    .enabled(has_project)
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::ShowProjectFolder);
+                }
+                Divider::horizontal().show(ui);
+                if MenuItem::new(t("Quit")).shortcut("Ctrl+Q").show(ui).ran {
+                    pick(MenuCmd::Quit);
+                }
+            }),
+            MenuTitle::new(t("&View"), |ui| {
+                for (n, page) in Page::ALL.iter().enumerate() {
+                    if MenuItem::new(page.label())
+                        .icon(icon(page.icon()))
+                        .shortcut(format!("Ctrl+{}", n + 1))
+                        .show(ui)
+                        .ran
+                    {
+                        pick(MenuCmd::Go(*page));
                     }
                 }
-                CollectionEvent::Picked { key, .. } => self.panel = *key,
-                _ => {}
+                Divider::horizontal().show(ui);
+                Menu::submenu_row(ui, t("Theme"), |ui, _| {
+                    for mode in ThemeMode::ALL {
+                        if MenuItem::new(mode.label())
+                            .radio_mark(theme == mode)
+                            .show(ui)
+                            .ran
+                        {
+                            pick(MenuCmd::Theme(mode));
+                        }
+                    }
+                });
+                Menu::submenu_row(ui, t("Language"), |ui, _| {
+                    for (code, label) in [(Lang::Ru, "Русский"), (Lang::En, "English")] {
+                        if MenuItem::new(label).radio_mark(lang == code).show(ui).ran {
+                            pick(MenuCmd::Language(code));
+                        }
+                    }
+                });
+                if MenuItem::new(t("Compact navigation"))
+                    .check(compact)
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::ToggleCompact);
+                }
+            }),
+            MenuTitle::new(t("&Help"), |ui| {
+                if MenuItem::new(t("Where are my files?"))
+                    .icon(icon("folder"))
+                    .show(ui)
+                    .ran
+                {
+                    pick(MenuCmd::Storage);
+                }
+            }),
+        ];
+        MenuBar::new(t("Main menu"), titles).show(ui);
+        if let Some(cmd) = picked.into_inner() {
+            self.run_menu_cmd(ui.ctx(), cmd);
+        }
+    }
+
+    /// Run a menu or shortcut command.
+    pub(crate) fn run_menu_cmd(&mut self, ctx: &egui::Context, cmd: MenuCmd) {
+        match cmd {
+            MenuCmd::Go(page) => self.page = page,
+            MenuCmd::Path(kind) => self.open_path_dialog(kind),
+            MenuCmd::ShowProjectFolder => self.show_in_folder(ctx, &self.project_path()),
+            MenuCmd::Storage => {
+                self.page = Page::Settings;
+                self.settings_tab = SettingsTab::Storage;
             }
+            MenuCmd::Theme(mode) => self.set_prefs(|p| p.theme = mode),
+            MenuCmd::Language(lang) => self.set_prefs(|p| p.language = lang),
+            MenuCmd::ToggleCompact => self.set_prefs(|p| p.compact_nav = !p.compact_nav),
+            MenuCmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
         }
-        if let Some(key) = out.picked {
-            self.panel = key;
+    }
+
+    /// "Show in folder": open the file manager there; a failure is a toast.
+    pub(crate) fn show_in_folder(&mut self, ctx: &egui::Context, path: &std::path::Path) {
+        if let Err(message) = crate::reveal::reveal(path) {
+            toast::post(ctx, &WindowKey::main(), Toast::new(message).tone(Tone::Bad));
         }
-        if !out.response.events.is_empty() {
-            ui.ctx().request_repaint();
+    }
+
+    /// Open a file in its default program; a failure is a toast.
+    pub(crate) fn open_file(&mut self, ctx: &egui::Context, path: &std::path::Path) {
+        if let Err(message) = crate::reveal::open_file(path) {
+            toast::post(ctx, &WindowKey::main(), Toast::new(message).tone(Tone::Bad));
         }
-        Stack::new()
-            .fill()
-            .scroll(Scroll::vertical())
-            .show(ui, |ui, _| match self.panel {
-                Panel::Project => self.project_panel(ui),
-                Panel::Voices => self.voices_panel(ui),
-                Panel::Narrate => self.narrate_panel(ui),
-                Panel::Export => self.export_panel(ui),
-                Panel::Models => self.models_panel(ui),
-                Panel::Settings => self.settings_panel(ui),
-                Panel::Training => self.training_panel(ui),
-            });
+    }
+
+    /// Keyboard shortcuts of the window.
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        use egui::{Key, Modifiers};
+        let pages = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5];
+        let mut cmd = None;
+        ctx.input_mut(|input| {
+            for (key, page) in pages.iter().zip(Page::ALL) {
+                if input.consume_key(Modifiers::COMMAND, *key) {
+                    cmd = Some(MenuCmd::Go(page));
+                }
+            }
+            if input.consume_key(Modifiers::COMMAND, Key::O) {
+                cmd = Some(MenuCmd::Path(PathDialog::OpenProject));
+            }
+            if input.consume_key(Modifiers::COMMAND, Key::N) {
+                cmd = Some(MenuCmd::Path(PathDialog::NewProject));
+            }
+            if input.consume_key(Modifiers::COMMAND, Key::Comma) {
+                cmd = Some(MenuCmd::Go(Page::Settings));
+            }
+            if input.consume_key(Modifiers::COMMAND, Key::Q) {
+                cmd = Some(MenuCmd::Quit);
+            }
+        });
+        if let Some(cmd) = cmd {
+            self.run_menu_cmd(ctx, cmd);
+        }
     }
 }
 
@@ -907,9 +1346,13 @@ impl ShellApp for App {
 
     fn logic(&mut self, ctx: &egui::Context) {
         self.drain_events(ctx);
+        self.take_drops(ctx);
+        if self.path_dialog.is_none() {
+            self.shortcuts(ctx);
+        }
         self.pump(ctx);
         if self.dispatcher.busy() {
-            ctx.request_repaint();
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
         if self.close_when_idle && !self.dispatcher.busy() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -918,13 +1361,25 @@ impl ShellApp for App {
 
     fn ui(&mut self, ui: &mut Ui) {
         self.drain_events(ui.ctx());
+        let compact =
+            self.prefs.compact_nav || ui.available_width() < crate::pages::AUTO_COMPACT_WIDTH;
         AppShell::new(WindowKey::main())
-            .body_label("Audiobook builder")
+            .body_label(Label::from(t("Audiobook builder")))
+            .title_bar(|_| None, |ui, _cx, app: &mut App| app.menu_bar(ui))
+            .start(
+                Slot::new("nav").size(SlotSize::Content),
+                |_| None,
+                move |ui, _cx, app: &mut App| app.nav(ui, compact),
+            )
             .status(true, |_| None, |ui, _cx, app: &mut App| app.status_bar(ui))
-            .body(|ui, _cx, app: &mut App| app.main_body(ui))
+            .body(|ui, _cx, app: &mut App| app.page_body(ui))
             .show(ui, self);
+        self.path_dialog_ui(ui);
         self.dialogs.run(ui);
         self.handle_dialog_results(ui.ctx());
+        self.models_move_ui(ui);
+        self.drop_frame(ui);
+        self.pump_pickers(ui.ctx());
         self.pump(ui.ctx());
     }
 
@@ -932,6 +1387,56 @@ impl ShellApp for App {
         self.dispatcher.cancel();
         CloseDecision::Close
     }
+}
+
+/// The running job's name in the status bar.
+fn job_label(cli: &str) -> &'static str {
+    match cli {
+        "narrate chapter" => t("Narrating a chapter"),
+        "narrate book" => t("Narrating the book"),
+        "model download" => t("Downloading a model"),
+        "training start" => t("Training a voice"),
+        "export" => t("Exporting"),
+        "storage set-models-dir" => t("Moving the models"),
+        "voice preview" => t("Making a preview"),
+        _ => t("Working"),
+    }
+}
+
+/// An icon id by name.
+pub(crate) fn icon(name: &'static str) -> craft_behavior::IconId {
+    craft_behavior::IconId::new(name)
+}
+
+/// The bytes each model not yet installed already has on disk: whole files
+/// and the `.partial` files an interrupted download keeps for resuming.
+fn partial_bytes() -> BTreeMap<String, u64> {
+    let blobs = vxa_core::paths::blobs_dir();
+    let Ok(catalog) = vxa_core::models::catalog() else {
+        return BTreeMap::new();
+    };
+    catalog
+        .iter()
+        .filter_map(|model| {
+            let missing = model.missing_files(&blobs);
+            if missing.is_empty() {
+                return None;
+            }
+            let have: u64 = model
+                .files
+                .iter()
+                .map(|file| {
+                    if missing.iter().any(|m| m.sha256 == file.sha256) {
+                        std::fs::metadata(blobs.join(format!("{}.partial", file.sha256)))
+                            .map_or(0, |meta| meta.len().min(file.size))
+                    } else {
+                        file.size
+                    }
+                })
+                .sum();
+            (have > 0).then(|| (model.id.clone(), have))
+        })
+        .collect()
 }
 
 /// `Some` of the trimmed text, or `None` when it is empty.
@@ -944,35 +1449,27 @@ pub(crate) fn non_empty(text: &str) -> Option<String> {
     }
 }
 
-/// A byte count as a short human string ("1.2 MB", "340 KB").
 /// The words a user sees for a `model needs` feature id.
 pub(crate) fn feature_label(feature: &str, voices: &[VoiceRow]) -> String {
     match feature {
-        "all-ready-voices" => "Narration with the ready voices".to_string(),
-        "llm" => "The text LLM".to_string(),
+        "all-ready-voices" => t("Narration with the ready voices").to_string(),
+        "llm" => t("The text model").to_string(),
         other => match other.strip_prefix("narrate:") {
             Some(id) => {
                 let name = voices
                     .iter()
                     .find(|voice| voice.id == id)
                     .map_or(id, |voice| voice.name.as_str());
-                format!("Narration with {name}")
+                tf("Narration with {}", &[&name])
             }
             None => other.to_string(),
         },
     }
 }
 
+/// A byte count in the interface language.
 pub(crate) fn fmt_bytes(bytes: u64) -> String {
-    if bytes >= 1_000_000_000 {
-        format!("{:.1} GB", bytes as f64 / 1_000_000_000.0)
-    } else if bytes >= 1_000_000 {
-        format!("{:.1} MB", bytes as f64 / 1_000_000.0)
-    } else if bytes >= 1_000 {
-        format!("{:.0} KB", bytes as f64 / 1_000.0)
-    } else {
-        format!("{bytes} B")
-    }
+    i18n::bytes(bytes)
 }
 
 fn str_field(value: Option<&Value>) -> String {

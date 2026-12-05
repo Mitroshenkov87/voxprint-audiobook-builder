@@ -45,6 +45,14 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
                 c["audio"].as_str().unwrap_or("-"),
             )
         }),
+        Action::StorageShow => rows(data, "locations", |l| {
+            format!(
+                "{:<9} {:>10}  {}",
+                s(&l["key"]),
+                mb(l["size"].as_u64().unwrap_or(0)),
+                s(&l["path"]),
+            )
+        }),
         Action::ModelList => rows(data, "models", |m| {
             format!(
                 "{:<32} {:<9} {:<10} licence={}{}",

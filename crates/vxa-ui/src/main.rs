@@ -34,6 +34,10 @@ struct Args {
     /// Device override passed to the worker.
     #[arg(long)]
     device: Option<String>,
+
+    /// The page to open on: book, voices, training, models, settings or storage.
+    #[arg(long, value_parser = ["book", "voices", "training", "models", "settings", "storage"])]
+    page: Option<String>,
 }
 
 fn main() {
@@ -65,12 +69,13 @@ fn main() {
         script,
         exit_when_done: args.exit_when_done,
         exit_code: Arc::clone(&exit_code),
+        page: args.page,
     };
 
     let spec = AppSpec::new(
         "voxprint-audiobook-builder",
         "VOXPrint AI Audiobook Builder",
-        Defaults::new([1120.0, 760.0], [820.0, 540.0]),
+        Defaults::new([1280.0, 820.0], [720.0, 520.0]),
     );
     if let Err(error) = craft_ui::shell::app::run(spec, move |_| App::new(app_args)) {
         eprintln!("error: {error}");

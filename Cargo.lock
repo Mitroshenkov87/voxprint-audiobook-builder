@@ -881,6 +881,27 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a9797dd9d04e35352e98b61bd9e4d99504cffdd3#a9797dd9d04e35352e98b61bd9e4d99504cffdd3"
 
 [[package]]
+name = "craft-dialogs"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=a9797dd9d04e35352e98b61bd9e4d99504cffdd3#a9797dd9d04e35352e98b61bd9e4d99504cffdd3"
+dependencies = [
+ "block2 0.6.2",
+ "craft-appkit",
+ "craft-atomic",
+ "craft-host",
+ "craft-i18n",
+ "craft-platform",
+ "futures-lite",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "rfd",
+ "zbus",
+]
+
+[[package]]
 name = "craft-docpath"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a9797dd9d04e35352e98b61bd9e4d99504cffdd3#a9797dd9d04e35352e98b61bd9e4d99504cffdd3"
@@ -1526,7 +1547,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "pollster",
+ "pollster 1.0.3",
  "profiling",
  "raw-window-handle",
  "send_wrapper",
@@ -1881,6 +1902,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "fs4"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8640e34b88f7652208ce9e88b1a37a2ae95227d84abec377ccd3c5cfeb141ed4"
+dependencies = [
+ "rustix 1.1.6",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3774,6 +3805,12 @@ dependencies = [
 
 [[package]]
 name = "pollster"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
+
+[[package]]
+name = "pollster"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
@@ -4107,6 +4144,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "percent-encoding",
+ "pollster 0.4.0",
  "raw-window-handle",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -4995,6 +5033,7 @@ name = "vxa-core"
 version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
+ "fs4",
  "hound",
  "quick-xml 0.42.0",
  "regex",
@@ -5012,11 +5051,14 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "craft-behavior",
+ "craft-dialogs",
  "craft-theme",
  "craft-ui",
  "egui",
+ "raw-window-handle",
  "serde",
  "serde_json",
+ "tempfile",
  "vxa-core",
 ]
 

@@ -19,6 +19,7 @@ pub const BASE_KEYS: &[&str] = &[
     "language",
     "export_format",
     "worker_dir",
+    "projects_dir",
 ];
 
 /// Keys allowed under the `advanced.` prefix (preset overrides).
@@ -45,6 +46,8 @@ pub struct Settings {
     pub language: String,
     pub export_format: String,
     pub worker_dir: String,
+    /// Default folder for new projects; empty = `<suite home>/projects/audiobook-builder`.
+    pub projects_dir: String,
     /// Raw preset overrides (`settings set advanced.<key> <value>`), stored as strings.
     pub advanced: BTreeMap<String, String>,
 }
@@ -61,6 +64,7 @@ impl Default for Settings {
             language: "ru".to_string(),
             export_format: "wav".to_string(),
             worker_dir: String::new(),
+            projects_dir: String::new(),
             advanced: BTreeMap::new(),
         }
     }
@@ -111,6 +115,7 @@ impl Settings {
         map.insert("language".to_string(), self.language.clone());
         map.insert("export_format".to_string(), self.export_format.clone());
         map.insert("worker_dir".to_string(), self.worker_dir.clone());
+        map.insert("projects_dir".to_string(), self.projects_dir.clone());
         for (key, value) in &self.advanced {
             map.insert(format!("advanced.{key}"), value.clone());
         }
@@ -130,6 +135,7 @@ impl Settings {
             "language" => Ok(self.language.clone()),
             "export_format" => Ok(self.export_format.clone()),
             "worker_dir" => Ok(self.worker_dir.clone()),
+            "projects_dir" => Ok(self.projects_dir.clone()),
             _ => {
                 if let Some(sub) = key.strip_prefix("advanced.") {
                     if !ADVANCED_KEYS.contains(&sub) {
@@ -157,6 +163,7 @@ impl Settings {
             "language" => self.language = value.to_string(),
             "export_format" => self.export_format = value.to_string(),
             "worker_dir" => self.worker_dir = value.to_string(),
+            "projects_dir" => self.projects_dir = value.to_string(),
             _ => {
                 let sub = key.strip_prefix("advanced.").expect("validated key");
                 if value.is_empty() {
@@ -184,7 +191,7 @@ fn one_of(key: &str, value: &str, allowed: &[&str]) -> Result<()> {
 /// Validate a `key value` pair without applying it.
 pub fn validate(key: &str, value: &str) -> Result<()> {
     match key {
-        "python" | "mdl" | "device" | "worker_dir" => Ok(()),
+        "python" | "mdl" | "device" | "worker_dir" | "projects_dir" => Ok(()),
         "engine" => one_of(key, value, &["auto", "mock", "qwen3"]),
         "gpu_backend" => one_of(key, value, &["cuda", "vulkan", "cpu"]),
         "preset" => one_of(key, value, &["fast", "balanced", "best"]),

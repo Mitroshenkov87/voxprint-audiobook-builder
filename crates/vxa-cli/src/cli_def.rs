@@ -72,6 +72,11 @@ pub enum Commands {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Where files are kept.
+    Storage {
+        #[command(subcommand)]
+        command: StorageCmd,
+    },
     /// Manage models.
     Model {
         #[command(subcommand)]
@@ -155,6 +160,42 @@ pub enum VoiceCmd {
         text: Option<String>,
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Add a trained voice package (.zip, or a folder holding one). The file is
+    /// moved into the voices folder; --keep-source copies it instead.
+    Import {
+        path: PathBuf,
+        /// Voice name (default: the package's voice.json).
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, value_parser = ["male", "female"])]
+        gender: Option<String>,
+        #[arg(long)]
+        language: Option<String>,
+        /// Licence id, e.g. CC0-1.0 (default: the package's voice.json).
+        #[arg(long)]
+        license: Option<String>,
+        /// Copy the package and leave the original where it is.
+        #[arg(long)]
+        keep_source: bool,
+    },
+    /// Delete a voice: an added voice entirely, a catalog voice's model from
+    /// disk (it can be downloaded again).
+    Remove { id: String },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum StorageCmd {
+    /// Where the program keeps its files, with sizes.
+    Show,
+    /// Delete the cache folder's contents.
+    ClearCache,
+    /// Change the shared models folder for every VOXPrint app and move the
+    /// files already downloaded there (--keep-files leaves them behind).
+    SetModelsDir {
+        dir: PathBuf,
+        #[arg(long)]
+        keep_files: bool,
     },
 }
 
@@ -304,6 +345,29 @@ impl Cli {
                 },
                 VoiceCmd::Pick { id } => Action::VoicePick { dir: project, id },
                 VoiceCmd::Preview { id, text, out } => Action::VoicePreview { id, text, out },
+                VoiceCmd::Import {
+                    path,
+                    name,
+                    gender,
+                    language,
+                    license,
+                    keep_source,
+                } => Action::VoiceImport {
+                    path,
+                    name,
+                    gender,
+                    language,
+                    license,
+                    keep_source,
+                },
+                VoiceCmd::Remove { id } => Action::VoiceRemove { id },
+            },
+            Commands::Storage { command } => match command {
+                StorageCmd::Show => Action::StorageShow,
+                StorageCmd::ClearCache => Action::StorageClearCache,
+                StorageCmd::SetModelsDir { dir, keep_files } => {
+                    Action::StorageSetModelsDir { dir, keep_files }
+                }
             },
             Commands::Narrate { command } => match command {
                 NarrateCmd::Sample {
