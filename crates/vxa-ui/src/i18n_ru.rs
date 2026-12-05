@@ -361,7 +361,7 @@ fn ru(en: &str) -> Option<&'static str> {
         "Narration model" => "Модель озвучки",
         "Automatic: Russian text uses the optional Russian model when it is installed, everything else the base model. A book can choose its own." => "Автоматически: русский текст читает необязательная русская модель, если она установлена, остальное — базовая. Книга может выбрать свою.",
         "Pace" => "Темп",
-        "Speaking pace from 0.75 (slower) to 1.25 (faster); 1.0 is as generated, 0.9 is the default." => "Темп речи от 0,75 (медленнее) до 1,25 (быстрее); 1,0 — как сгенерировано, по умолчанию 0,9.",
+        "Speaking pace from 0.75 (slower) to 1.25 (faster); 1.0 is as generated, 0.85 is the default." => "Темп речи от 0,75 (медленнее) до 1,25 (быстрее); 1,0 — как сгенерировано, по умолчанию 0,85.",
         "Pause between sentences, ms" => "Пауза между предложениями, мс",
         "Pause between paragraphs, ms" => "Пауза между абзацами, мс",
         "Silence from the end of one sentence to the start of the next. Shorter pauses after commas, colons and dashes follow from it." => "Тишина от конца одного предложения до начала следующего. Паузы покороче после запятых, двоеточий и тире вычисляются из неё.",

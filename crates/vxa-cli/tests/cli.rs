@@ -1366,10 +1366,10 @@ fn pace_and_pauses_change_the_chapter_length() {
         &env,
         &["--json", "settings", "set", "advanced.chunk_chars", "40"],
     );
-    // The default pace is an audiobook pace (0.9), slower than "as generated".
+    // The default pace is an audiobook pace (0.85), slower than "as generated".
     assert_eq!(
         run_ok(&env, &["--json", "settings", "get", "pace"])["value"],
-        "0.9"
+        "0.85"
     );
     let default_pace = seconds(&["narrate", "chapter", "1"]);
     run_ok(&env, &["--json", "settings", "set", "pace", "1.0"]);
@@ -1383,7 +1383,7 @@ fn pace_and_pauses_change_the_chapter_length() {
     assert!(long_pauses > normal + 0.5, "{long_pauses} vs {normal}");
     run_ok(
         &env,
-        &["--json", "settings", "set", "pause_sentence_ms", "350"],
+        &["--json", "settings", "set", "pause_sentence_ms", "420"],
     );
     run_ok(&env, &["--json", "settings", "set", "pace", "0.8"]);
     let slow = seconds(&["narrate", "chapter", "1"]);
