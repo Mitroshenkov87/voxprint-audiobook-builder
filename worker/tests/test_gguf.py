@@ -57,7 +57,19 @@ def test_command_offloads_on_gpu_backends_only(tmp_path):
     cpu = gguf.build_command(tmp_path, tmp_path / "m.gguf", "hi", backend="cpu", max_tokens=8, temperature=0.5)
     assert gpu[gpu.index("-ngl") + 1] == "999"
     assert cpu[cpu.index("-ngl") + 1] == "0"
-    assert gpu[0].endswith("llama-cli")
+    assert gpu[0].endswith("llama-cli")  # old runtime without llama-completion
+    assert "--jinja" in gpu and "-st" in gpu
+    (tmp_path / "llama-completion").write_text("")
+    new = gguf.build_command(tmp_path, tmp_path / "m.gguf", "hi", backend="cuda", max_tokens=8, temperature=0.5)
+    assert new[0].endswith("llama-completion")
+
+
+def test_answer_text_drops_thinking_channel():
+    raw = "<|channel>thought\n* plan *<channel|>Ответ модели. [end of text]\n"
+    assert gguf.answer_text(raw) == "Ответ модели."
+    assert gguf.answer_text("plain answer [end of text]") == "plain answer"
+    with pytest.raises(gguf.WorkerError):
+        gguf.answer_text("<|channel>thought\n* still planning")
 
 
 def test_llm_generate_end_to_end_with_fake_runtime(worker, tmp_path):

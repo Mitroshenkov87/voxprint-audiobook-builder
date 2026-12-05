@@ -87,7 +87,7 @@ pub enum Commands {
         #[command(subcommand)]
         command: PresetCmd,
     },
-    /// Voice training (dry-run only).
+    /// Voice training (LoRA on Qwen3-TTS; real run needs CUDA).
     Training {
         #[command(subcommand)]
         command: TrainingCmd,
@@ -216,6 +216,7 @@ pub enum PresetCmd {
 }
 
 #[derive(Subcommand, Debug)]
+#[allow(clippy::large_enum_variant)] // parsed once per run
 pub enum TrainingCmd {
     /// Write training.json in the project.
     Config {
@@ -237,10 +238,22 @@ pub enum TrainingCmd {
         grad_accum: Option<u32>,
         #[arg(long)]
         adapter_scale: Option<f64>,
+        /// Voice gender (male / female), stored with the trained voice.
+        #[arg(long)]
+        gender: Option<String>,
+        /// Licence id of the training recording (e.g. CC0-1.0).
+        #[arg(long)]
+        license: Option<String>,
+        /// Speaker / reader credit.
+        #[arg(long)]
+        speaker: Option<String>,
+        /// Source URL of the recording.
+        #[arg(long)]
+        source_url: Option<String>,
     },
-    /// Validate the config and print the plan (no real training in this build).
+    /// Train the voice (LoRA, needs an NVIDIA GPU); --dry-run only validates and plans.
     Start {
-        /// Required: only a dry-run is possible.
+        /// Validate the config and print the plan without training.
         #[arg(long)]
         dry_run: bool,
     },
@@ -338,6 +351,10 @@ impl Cli {
                     batch_size,
                     grad_accum,
                     adapter_scale,
+                    gender,
+                    license,
+                    speaker,
+                    source_url,
                 } => Action::TrainingConfig {
                     dir: project,
                     dataset,
@@ -349,6 +366,10 @@ impl Cli {
                     batch_size,
                     grad_accum,
                     adapter_scale,
+                    gender,
+                    license,
+                    speaker,
+                    source_url,
                 },
                 TrainingCmd::Start { dry_run } => Action::TrainingStart {
                     dir: project,
