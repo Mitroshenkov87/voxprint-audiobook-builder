@@ -352,7 +352,7 @@ fn narrate_chapter_with(
 fn remove_legacy_chunks(dir: &Path, n: u32) {
     let prefix = format!("chapter-{n:03}-");
     if let Ok(entries) = std::fs::read_dir(dir) {
-        for entry in entries.filter_map(|entry| entry.ok()) {
+        for entry in entries.filter_map(std::result::Result::ok) {
             if entry.file_name().to_string_lossy().starts_with(&prefix) {
                 let _ = std::fs::remove_file(entry.path());
             }
@@ -417,13 +417,18 @@ fn chunk_hash(text: &str, voice_id: &str, preset: &Preset, extra: &str) -> Strin
     hex
 }
 
+/// A number of seconds rounded to hundredths, for result JSON.
+pub fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
 /// Extra data shared by narrate outcomes.
 pub fn narrated_json(n: &Narrated) -> Value {
     json!({
         "out": n.out,
         "chunks": n.chunks,
         "cached": n.cached,
-        "seconds": (n.seconds * 100.0).round() / 100.0,
+        "seconds": round2(n.seconds),
         "model": n.model_id,
         "stress": n.stressed,
         "seed": n.seed,

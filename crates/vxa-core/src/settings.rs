@@ -8,25 +8,6 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Result, VxaError};
 use crate::paths;
 
-/// Base (non-`advanced.`) setting keys.
-pub const BASE_KEYS: &[&str] = &[
-    "python",
-    "mdl",
-    "engine",
-    "device",
-    "gpu_backend",
-    "preset",
-    "language",
-    "export_format",
-    "worker_dir",
-    "projects_dir",
-    "tts_model",
-    "pace",
-    "pause_sentence_ms",
-    "pause_paragraph_ms",
-    "seed",
-];
-
 /// Allowed range of the `pace` setting.
 pub const PACE_RANGE: (f64, f64) = (0.75, 1.25);
 /// Longest allowed pause, milliseconds.

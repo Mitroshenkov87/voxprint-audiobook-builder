@@ -1,5 +1,5 @@
 //! The Training page: the dataset and the new voice's name, gender and
-//! licence on the left, the LoRA parameters in an expander, and the run card
+//! licence on the left, the `LoRA` parameters in an expander, and the run card
 //! (Check, Start training, Stop) with its progress on the right.
 
 use std::path::PathBuf;

@@ -2,7 +2,7 @@
 //! the helpers that turn user input into stress marks.
 //!
 //! The Russian TTS model follows U+0301 (combining acute) placed right after
-//! the stressed vowel. The automatic pass (RUAccent, in the worker) marks the
+//! the stressed vowel. The automatic pass (`RUAccent`, in the worker) marks the
 //! rest of the text; the project dictionary here is applied FIRST, and a word
 //! that already carries a mark is left alone by the automatic pass.
 
@@ -198,7 +198,7 @@ fn example_form(word: &str) -> String {
 }
 
 /// The text as the RU model will hear it: the project dictionary first, then
-/// the automatic pass (RUAccent in the worker).
+/// the automatic pass (`RUAccent` in the worker).
 pub fn preview(settings: &Settings, project_dir: &Path, text: &str) -> Result<String> {
     let dict = StressDict::load(project_dir)?;
     let marked = apply_overrides(text, &dict);

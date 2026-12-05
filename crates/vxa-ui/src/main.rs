@@ -1,4 +1,4 @@
-//! `voxprint-audiobook-ui`: the desktop UI of the VOXPrint Audiobook Builder.
+//! `voxprint-audiobook-ui`: the desktop UI of the `VOXPrint` Audiobook Builder.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -9,7 +9,7 @@ use craft_behavior::placement::Defaults;
 use craft_ui::shell::app::AppSpec;
 use vxa_ui::{App, AppArgs, script};
 
-/// VOXPrint AI Audiobook Builder (desktop UI).
+/// `VOXPrint` AI Audiobook Builder (desktop UI).
 #[derive(Parser, Debug)]
 #[command(name = "voxprint-audiobook-ui", version, about)]
 struct Args {

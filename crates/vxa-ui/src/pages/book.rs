@@ -203,7 +203,7 @@ impl App {
             }
             Some(ChapterCmd::Play(path)) => self.open_file(ui.ctx(), std::path::Path::new(&path)),
             Some(ChapterCmd::Show(path)) => {
-                self.show_in_folder(ui.ctx(), std::path::Path::new(&path))
+                self.show_in_folder(ui.ctx(), std::path::Path::new(&path));
             }
             None => {}
         }

@@ -159,6 +159,23 @@ fn write_silence(
     Ok(())
 }
 
+/// Joining needs one format: a different rate, channel count or sample type is an error.
+fn ensure_same_format(path: &Path, got: &hound::WavSpec, want: &hound::WavSpec) -> Result<()> {
+    if got.sample_rate != want.sample_rate
+        || got.channels != want.channels
+        || got.sample_format != want.sample_format
+        || got.bits_per_sample != want.bits_per_sample
+    {
+        return Err(VxaError::failed(format!(
+            "{} has a different sample format ({} Hz vs {} Hz); resampling is not supported",
+            path.display(),
+            got.sample_rate,
+            want.sample_rate
+        )));
+    }
+    Ok(())
+}
+
 /// Concatenate WAV files into `out`, inserting `gap_ms` of silence between
 /// them. Every input must share the first file's sample rate, channels and
 /// sample format (no resampling).
@@ -177,18 +194,7 @@ fn concat_gaps(paths: &[std::path::PathBuf], out: &Path, gaps_ms: &[u32]) -> Res
     let mut decoded = vec![first];
     for path in &paths[1..] {
         let wav = read_wav(path)?;
-        if wav.spec.sample_rate != spec.sample_rate
-            || wav.spec.channels != spec.channels
-            || wav.spec.sample_format != spec.sample_format
-            || wav.spec.bits_per_sample != spec.bits_per_sample
-        {
-            return Err(VxaError::failed(format!(
-                "{} has a different sample format ({} Hz vs {} Hz); resampling is not supported",
-                path.display(),
-                wav.spec.sample_rate,
-                spec.sample_rate
-            )));
-        }
+        ensure_same_format(path, &wav.spec, &spec)?;
         decoded.push(wav);
     }
     let gap_samples: Vec<usize> = gaps_ms
@@ -335,24 +341,12 @@ pub fn join_chunks(paths: &[std::path::PathBuf], out: &Path, pauses_ms: &[u32]) 
     let mut pending = Some(first);
     let mut trail_frames = 0usize;
     for (i, path) in paths.iter().enumerate() {
-        let wav = match pending.take() {
-            Some(wav) => wav,
-            None => {
-                let wav = read_wav(path)?;
-                if wav.spec.sample_rate != spec.sample_rate
-                    || wav.spec.channels != spec.channels
-                    || wav.spec.sample_format != spec.sample_format
-                    || wav.spec.bits_per_sample != spec.bits_per_sample
-                {
-                    return Err(VxaError::failed(format!(
-                        "{} has a different sample format ({} Hz vs {} Hz); resampling is not supported",
-                        path.display(),
-                        wav.spec.sample_rate,
-                        spec.sample_rate
-                    )));
-                }
-                wav
-            }
+        let wav = if let Some(wav) = pending.take() {
+            wav
+        } else {
+            let wav = read_wav(path)?;
+            ensure_same_format(path, &wav.spec, &spec)?;
+            wav
         };
         let trimmed = trim_silence(
             &wav.samples.to_f32(spec.bits_per_sample),

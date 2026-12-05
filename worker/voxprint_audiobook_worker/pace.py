@@ -32,7 +32,7 @@ def stretch(samples: np.ndarray, sample_rate: int, pace: float) -> np.ndarray:
     norm = np.zeros_like(out)
     prev = 0  # start (in `padded`) of the previously chosen segment
     for k in range(frames):
-        target = int(round(k * hop_in)) + tolerance
+        target = round(k * hop_in) + tolerance
         if k == 0:
             pos = target
         else:

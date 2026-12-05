@@ -1,4 +1,4 @@
-//! Core library of the VOXPrint Audiobook Builder.
+//! Core library of the `VOXPrint` Audiobook Builder.
 //!
 //! Everything the CLI (`voxprint-audiobook`) and the UI do goes through
 //! [`actions::Action`] and [`actions::run`], so both front-ends share one

@@ -67,8 +67,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
     let dir = |key: &str| {
         args.get(key)
             .and_then(Value::as_str)
-            .map(PathBuf::from)
-            .unwrap_or_else(|| project.to_path_buf())
+            .map_or_else(|| project.to_path_buf(), PathBuf::from)
     };
     let req_str = |key: &str| -> Result<String, String> {
         args.get(key)
@@ -178,12 +177,11 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             ids: args
                 .get("ids")
                 .and_then(Value::as_array)
-                .map(|ids| {
+                .map_or_default(|ids| {
                     ids.iter()
                         .filter_map(|id| id.as_str().map(str::to_string))
                         .collect()
-                })
-                .unwrap_or_default(),
+                }),
             yes: opt_bool("yes").unwrap_or(false),
         }),
         "model remove" => Ok(Action::ModelRemove { id: req_str("id")? }),

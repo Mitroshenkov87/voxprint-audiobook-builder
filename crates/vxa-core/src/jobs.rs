@@ -73,7 +73,7 @@ pub fn pending_in(root: &Path) -> Vec<PendingJob> {
         return Vec::new();
     };
     let mut out: Vec<PendingJob> = entries
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| {
             let dir = entry.path();
@@ -102,7 +102,7 @@ fn newest_mtime(dir: &Path) -> SystemTime {
         return own;
     };
     entries
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .map(|entry| {
             let path = entry.path();
             if path.is_dir() {
@@ -136,7 +136,7 @@ pub fn purge_stale() -> Vec<PathBuf> {
     let now = SystemTime::now();
     let mut removed = purge_stale_in(&jobs_root(), STALE_AFTER, now);
     if let Ok(entries) = std::fs::read_dir(worker_tmp()) {
-        for entry in entries.filter_map(|entry| entry.ok()) {
+        for entry in entries.filter_map(std::result::Result::ok) {
             let path = entry.path();
             let age = now.duration_since(newest_mtime(&path)).unwrap_or_default();
             if age > Duration::from_secs(24 * 60 * 60) {

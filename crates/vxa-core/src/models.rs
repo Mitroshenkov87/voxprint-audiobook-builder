@@ -1,7 +1,7 @@
 //! Model catalog (`app/mdl.json`), install state from the blob store, and
 //! per-feature requirement resolution.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -86,7 +86,7 @@ impl Model {
         self.files.iter().map(|f| f.size).sum()
     }
 
-    /// Human-facing name (label, falling back to display_name, then id).
+    /// Human-facing name (label, falling back to `display_name`, then id).
     pub fn display(&self) -> &str {
         if !self.label.is_empty() {
             &self.label
@@ -250,11 +250,6 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
             "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm, llm:<cuda|vulkan|cpu>, russian or all-ready-voices)"
         ))),
     }
-}
-
-/// Blob path of a file's sha (exposed for the worker-side symlink view).
-pub fn blob_path(sha256: &str) -> PathBuf {
-    paths::blobs_dir().join(sha256)
 }
 
 #[cfg(test)]
