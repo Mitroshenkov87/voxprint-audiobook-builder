@@ -1,3 +1,0 @@
-# `core.soundscape`
-
-::: core.soundscape

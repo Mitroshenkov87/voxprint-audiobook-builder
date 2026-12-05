@@ -1,3 +1,0 @@
-# `infra.features`
-
-::: infra.features

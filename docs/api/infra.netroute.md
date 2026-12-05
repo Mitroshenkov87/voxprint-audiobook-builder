@@ -1,3 +1,0 @@
-# `infra.netroute`
-
-::: infra.netroute

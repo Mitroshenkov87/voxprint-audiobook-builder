@@ -1,3 +1,0 @@
-# `core.workspace`
-
-::: core.workspace

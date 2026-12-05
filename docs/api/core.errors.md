@@ -1,3 +1,0 @@
-# `core.errors`
-
-::: core.errors

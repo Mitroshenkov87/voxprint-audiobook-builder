@@ -1,0 +1,492 @@
+{
+  "schema": 1,
+  "app": "audiobook-builder",
+  "models": [
+    {
+      "id": "qwen3-tts-1.7b-base",
+      "display_name": "Qwen3-TTS",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": false,
+      "files": [
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/.gitattributes",
+          "size": 1519,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": ".gitattributes",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": ".gitattributes",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/config.json",
+          "size": 4494,
+          "sha256": "b4f01752d15a488abde3e1ab44723ae4f4b9e68a4037257b098b3737893cc1f9",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "config.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "config.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/generation_config.json",
+          "size": 245,
+          "sha256": "f1b90b4513f3b34c62851049e2492d7b4c5940daf1276f89c82b8ef04127f3aa",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "generation_config.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "generation_config.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/merges.txt",
+          "size": 1671839,
+          "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "merges.txt",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "merges.txt",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/model.safetensors",
+          "size": 3857413744,
+          "sha256": "38fc7fc51c5e776e840414b6fd443962e9411b9654888fd7913e4da643cb857c",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "model.safetensors",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "model.safetensors",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/preprocessor_config.json",
+          "size": 127,
+          "sha256": "efdde1022ea9d76928bf7a9cd53139138f5ba2e466e837f08f6105ab1af1c119",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "preprocessor_config.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "preprocessor_config.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/speech_tokenizer/config.json",
+          "size": 2336,
+          "sha256": "ee65bb901c876664ab8707c487157aa1a6ee57c65969b28fb5ec9dc211e68167",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "speech_tokenizer/config.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "speech_tokenizer/config.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/speech_tokenizer/configuration.json",
+          "size": 76,
+          "sha256": "6bc26d64eb5024b4d1dab5a52371958b429256d6c9d59787f1f5294a54e0cebd",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "speech_tokenizer/configuration.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "speech_tokenizer/configuration.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/speech_tokenizer/model.safetensors",
+          "size": 682293092,
+          "sha256": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "speech_tokenizer/model.safetensors",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "speech_tokenizer/model.safetensors",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/speech_tokenizer/preprocessor_config.json",
+          "size": 234,
+          "sha256": "fcb3805e597e786d4067706e602f6688524640f8d3396790e2e09b5942fcbdfb",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "speech_tokenizer/preprocessor_config.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "speech_tokenizer/preprocessor_config.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/tokenizer_config.json",
+          "size": 7344,
+          "sha256": "dc3c31c3bdaedd5016382bb3cbe07323026775ad51f5a4fb564505992ae4a670",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "tokenizer_config.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "tokenizer_config.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        },
+        {
+          "path": "Qwen--Qwen3-TTS-12Hz-1.7B-Base/vocab.json",
+          "size": 2776833,
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base",
+              "filename": "vocab.json",
+              "revision": "9ec3906f710ea54ff3ae32d89d027a0210527404"
+            },
+            {
+              "source": "huggingface",
+              "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+              "filename": "vocab.json",
+              "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+            }
+          ]
+        }
+      ],
+      "label": "Qwen3-TTS 1.7B Base",
+      "purpose": "Narrator base model: all ready voices speak through it.",
+      "group": "voice",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "voice-levi",
+      "display_name": "Levi",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Levi",
+      "purpose": "Ready male Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/levi.zip",
+          "size": 53227088,
+          "sha256": "45d649f2665a0a98a7a69e6694e279745e2d9469245470f6681464fd02744ea3",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-ru",
+              "filename": "levi.zip",
+              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-natan",
+      "display_name": "Natan",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Natan",
+      "purpose": "Ready male Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/natan.zip",
+          "size": 53227360,
+          "sha256": "b4f3bc838a8c5f690dbf29d98f954a59ad45d00ba2c1c8552bd129dcb7ded064",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-ru",
+              "filename": "natan.zip",
+              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-shimon",
+      "display_name": "Shimon",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Shimon",
+      "purpose": "Ready male Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/shimon.zip",
+          "size": 53178740,
+          "sha256": "2470359629daadd3bbffaf813efe0e22d4782eb5431e9e1d33b6e683b2fadcee",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-ru",
+              "filename": "shimon.zip",
+              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-miriam",
+      "display_name": "Miriam",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Miriam",
+      "purpose": "Ready female Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/miriam.zip",
+          "size": 53215075,
+          "sha256": "a43a0e7e834603086e3aac623760e28271990a69074db6d968d2b1d2f1e9ef0c",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-ru",
+              "filename": "miriam.zip",
+              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-rivka",
+      "display_name": "Rivka",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Rivka",
+      "purpose": "Ready female Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/rivka.zip",
+          "size": 53221651,
+          "sha256": "2250b5cf44382a9834e877b6edb8a900866e56007142674f0684712d28c57caa",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-ru",
+              "filename": "rivka.zip",
+              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-noa",
+      "display_name": "Noa",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Noa",
+      "purpose": "Ready female Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/noa.zip",
+          "size": 53197567,
+          "sha256": "755aeb47cc90a7bfb03d9349ed0fa8effbcc270fda22e5e9dc7b9539a462beed",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-ru",
+              "filename": "noa.zip",
+              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-12b-it-abliterated-q4",
+      "version": "1",
+      "vram_tier": "any",
+      "label": "Gemma 4 12B, low-refusal",
+      "purpose": "Uncensored text model: speaker marks and book structure (shared with Plotweaver).",
+      "group": "writer",
+      "display_name": "Huihui Gemma 4 12B abliterated Q4_K_M",
+      "files": [
+        {
+          "path": "Huihui-gemma-4-12B-it-abliterated.Q4_K_M.gguf",
+          "size": 7381382720,
+          "sha256": "46fce9e43ba9d625317e95513c6a47d126196a300536b54391c88e6d1ad9573a",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "mradermacher/Huihui-gemma-4-12B-it-abliterated-GGUF",
+              "filename": "Huihui-gemma-4-12B-it-abliterated.Q4_K_M.gguf",
+              "revision": "a1aefdaefe83e63588bab0d7850d968955e58b75"
+            }
+          ]
+        }
+      ],
+      "on_demand": true,
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "llama-cpp-cuda",
+      "display_name": "llama.cpp b11476 (CUDA 13)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "llama.cpp b11476 (CUDA 13)",
+      "purpose": "GGUF runtime for NVIDIA GPUs (default).",
+      "group": "runtime",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "runtime/llama-b11476-bin-ubuntu-cuda-13.4-x64.tar.gz",
+          "size": 152531760,
+          "sha256": "7d87d14e992939f8b86fc3cf5436ed76a7b29c12e70be033e8dabbc6fd8f9c5c",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-ubuntu-cuda-13.4-x64.tar.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llama-cpp-vulkan",
+      "display_name": "llama.cpp b11476 (Vulkan)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "llama.cpp b11476 (Vulkan)",
+      "purpose": "GGUF runtime on Vulkan (any GPU with a Vulkan driver).",
+      "group": "runtime",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "runtime/llama-b11476-bin-ubuntu-vulkan-x64.tar.gz",
+          "size": 31684207,
+          "sha256": "5bb4306d7917f33e81efda02e6f791ae6a82e86bee121227a3ab2b4e8e40427f",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-ubuntu-vulkan-x64.tar.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llama-cpp-cpu",
+      "display_name": "llama.cpp b11476 (CPU)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "llama.cpp b11476 (CPU)",
+      "purpose": "GGUF runtime on the CPU.",
+      "group": "runtime",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "runtime/llama-b11476-bin-ubuntu-x64.tar.gz",
+          "size": 17737286,
+          "sha256": "2cda5ff9363967f1aba5b5b096032e1b7d9eb568b011769282bf34e4f1cf4b5e",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-ubuntu-x64.tar.gz"
+          ]
+        }
+      ]
+    }
+  ]
+}

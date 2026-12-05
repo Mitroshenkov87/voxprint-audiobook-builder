@@ -1,0 +1,980 @@
+//! The action registry shared by the CLI and the UI.
+//!
+//! Every button and every subcommand builds an [`Action`] and calls
+//! [`run`]. [`REGISTRY`] lists every action with its CLI path and UI label;
+//! `voxprint-audiobook actions` prints it.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde_json::{Map, Value, json};
+
+use crate::chapters::{self, SplitMode};
+use crate::error::{Result, VxaError};
+use crate::export;
+use crate::mdl;
+use crate::models;
+use crate::narration;
+use crate::paths;
+use crate::presets;
+use crate::project::Project;
+use crate::settings::Settings;
+use crate::text_import;
+use crate::training::{self, TrainingConfig, TrainingStatus};
+use crate::voices;
+use crate::worker::{WorkerClient, to_vxa};
+
+/// Every operation the app can perform. One enum for CLI and UI.
+#[derive(Clone, Debug)]
+pub enum Action {
+    ProjectCreate {
+        dir: PathBuf,
+        title: Option<String>,
+        language: Option<String>,
+    },
+    ProjectOpen {
+        dir: PathBuf,
+    },
+    ProjectShow {
+        dir: PathBuf,
+    },
+    TextImport {
+        dir: PathBuf,
+        file: PathBuf,
+    },
+    ChaptersSplit {
+        dir: PathBuf,
+        mode: String,
+        max_chars: Option<usize>,
+    },
+    ChaptersList {
+        dir: PathBuf,
+    },
+    VoiceList {
+        gender: Option<String>,
+        ready_only: bool,
+    },
+    VoicePick {
+        dir: PathBuf,
+        id: String,
+    },
+    VoicePreview {
+        id: String,
+        text: Option<String>,
+        out: Option<PathBuf>,
+    },
+    NarrateSample {
+        voice: String,
+        text: String,
+        out: PathBuf,
+        preset: Option<String>,
+    },
+    NarrateChapter {
+        dir: PathBuf,
+        n: u32,
+    },
+    NarrateBook {
+        dir: PathBuf,
+    },
+    Export {
+        dir: PathBuf,
+        format: String,
+        out: PathBuf,
+    },
+    ModelList,
+    ModelNeeds {
+        feature: String,
+    },
+    ModelDownload {
+        ids: Vec<String>,
+        yes: bool,
+    },
+    ModelRemove {
+        id: String,
+    },
+    SettingsList,
+    SettingsGet {
+        key: String,
+    },
+    SettingsSet {
+        key: String,
+        value: String,
+    },
+    PresetList,
+    PresetShow {
+        name: String,
+    },
+    TrainingConfig {
+        dir: PathBuf,
+        dataset: PathBuf,
+        voice_name: Option<String>,
+        rank: Option<u32>,
+        alpha: Option<u32>,
+        lr: Option<f64>,
+        epochs: Option<u32>,
+        batch_size: Option<u32>,
+        grad_accum: Option<u32>,
+        adapter_scale: Option<f64>,
+    },
+    TrainingStart {
+        dir: PathBuf,
+        dry_run: bool,
+    },
+    TrainingStatus {
+        dir: PathBuf,
+    },
+    WorkerStatus,
+    Actions,
+}
+
+/// Progress sink used by [`run`]; the CLI prints JSON lines or human text,
+/// the UI updates widgets.
+pub trait Sink {
+    fn progress(&mut self, stage: &str, fraction: Option<f64>, message: &str);
+}
+
+/// Final result of an action.
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    pub ok: bool,
+    /// Exit code: 0 ok, 1 usage, 2 failed, 3 cancelled.
+    pub code: i32,
+    pub message: String,
+    /// Extra fields merged into the `--json` result line.
+    pub data: Map<String, Value>,
+}
+
+impl Outcome {
+    fn ok(message: impl Into<String>, data: Map<String, Value>) -> Self {
+        Outcome {
+            ok: true,
+            code: 0,
+            message: message.into(),
+            data,
+        }
+    }
+
+    fn from_error(e: &VxaError) -> Self {
+        Outcome {
+            ok: false,
+            code: e.code(),
+            message: e.to_string(),
+            data: Map::new(),
+        }
+    }
+}
+
+/// One row of [`REGISTRY`]: CLI path, UI label, UI panel.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct ActionInfo {
+    pub cli: &'static str,
+    pub ui_label: &'static str,
+    pub ui_panel: &'static str,
+}
+
+/// Every action, in CLI order. A test in `vxa-cli` asserts this matches the
+/// clap subcommands one to one.
+pub static REGISTRY: &[ActionInfo] = &[
+    ActionInfo {
+        cli: "project create",
+        ui_label: "New project",
+        ui_panel: "Project",
+    },
+    ActionInfo {
+        cli: "project open",
+        ui_label: "Open project",
+        ui_panel: "Project",
+    },
+    ActionInfo {
+        cli: "project show",
+        ui_label: "Project details",
+        ui_panel: "Project",
+    },
+    ActionInfo {
+        cli: "text import",
+        ui_label: "Import text",
+        ui_panel: "Text",
+    },
+    ActionInfo {
+        cli: "chapters split",
+        ui_label: "Split chapters",
+        ui_panel: "Chapters",
+    },
+    ActionInfo {
+        cli: "chapters list",
+        ui_label: "List chapters",
+        ui_panel: "Chapters",
+    },
+    ActionInfo {
+        cli: "voice list",
+        ui_label: "Voice library",
+        ui_panel: "Voices",
+    },
+    ActionInfo {
+        cli: "voice pick",
+        ui_label: "Pick voice",
+        ui_panel: "Voices",
+    },
+    ActionInfo {
+        cli: "voice preview",
+        ui_label: "Preview voice",
+        ui_panel: "Voices",
+    },
+    ActionInfo {
+        cli: "narrate sample",
+        ui_label: "Narrate sample",
+        ui_panel: "Narrate",
+    },
+    ActionInfo {
+        cli: "narrate chapter",
+        ui_label: "Narrate chapter",
+        ui_panel: "Narrate",
+    },
+    ActionInfo {
+        cli: "narrate book",
+        ui_label: "Narrate book",
+        ui_panel: "Narrate",
+    },
+    ActionInfo {
+        cli: "export",
+        ui_label: "Export audiobook",
+        ui_panel: "Export",
+    },
+    ActionInfo {
+        cli: "model list",
+        ui_label: "Models",
+        ui_panel: "Models",
+    },
+    ActionInfo {
+        cli: "model needs",
+        ui_label: "Model requirements",
+        ui_panel: "Models",
+    },
+    ActionInfo {
+        cli: "model download",
+        ui_label: "Download models",
+        ui_panel: "Models",
+    },
+    ActionInfo {
+        cli: "model remove",
+        ui_label: "Remove model",
+        ui_panel: "Models",
+    },
+    ActionInfo {
+        cli: "settings list",
+        ui_label: "Settings",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "settings get",
+        ui_label: "Get setting",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "settings set",
+        ui_label: "Change setting",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "preset list",
+        ui_label: "Quality presets",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "preset show",
+        ui_label: "Preset details",
+        ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "training config",
+        ui_label: "Training setup",
+        ui_panel: "Training",
+    },
+    ActionInfo {
+        cli: "training start",
+        ui_label: "Start training",
+        ui_panel: "Training",
+    },
+    ActionInfo {
+        cli: "training status",
+        ui_label: "Training status",
+        ui_panel: "Training",
+    },
+    ActionInfo {
+        cli: "worker status",
+        ui_label: "Worker status",
+        ui_panel: "Worker",
+    },
+    ActionInfo {
+        cli: "actions",
+        ui_label: "Action list",
+        ui_panel: "Help",
+    },
+];
+
+/// Run one action. Errors are mapped into the [`Outcome`] codes.
+pub fn run(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Outcome {
+    match run_inner(action, sink, cancel) {
+        Ok(outcome) => outcome,
+        Err(e) => Outcome::from_error(&e),
+    }
+}
+
+fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Result<Outcome> {
+    let settings = Settings::load();
+    match action {
+        Action::ProjectCreate {
+            dir,
+            title,
+            language,
+        } => {
+            let title = title
+                .clone()
+                .or_else(|| dir.file_name().map(|n| n.to_string_lossy().into_owned()))
+                .unwrap_or_else(|| "Untitled".to_string());
+            let language = language
+                .clone()
+                .unwrap_or_else(|| settings.language.clone());
+            let project = Project::create(dir, &title, &language)?;
+            let mut data = Map::new();
+            data.insert("dir".to_string(), json!(dir));
+            data.insert("title".to_string(), json!(project.title));
+            data.insert("language".to_string(), json!(project.language));
+            data.insert("preset".to_string(), json!(project.preset));
+            Ok(Outcome::ok(
+                format!("created project \"{}\" in {}", project.title, dir.display()),
+                data,
+            ))
+        }
+        Action::ProjectOpen { dir } | Action::ProjectShow { dir } => {
+            let project = Project::open(dir)?;
+            let mut data = serde_json::to_value(&project)?
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert("dir".to_string(), json!(dir));
+            data.insert("chapters_count".to_string(), json!(project.chapters.len()));
+            Ok(Outcome::ok(
+                format!(
+                    "project \"{}\" ({} chapters, voice: {})",
+                    project.title,
+                    project.chapters.len(),
+                    project.voice.as_deref().unwrap_or("none")
+                ),
+                data,
+            ))
+        }
+        Action::TextImport { dir, file } => {
+            let mut project = Project::open(dir)?;
+            let imported = text_import::import(&mut project, file)?;
+            let mut data = Map::new();
+            data.insert("source".to_string(), json!(project.source));
+            data.insert("chars".to_string(), json!(imported.text.chars().count()));
+            data.insert("hints".to_string(), json!(imported.hints.len()));
+            Ok(Outcome::ok(
+                format!(
+                    "imported {} ({} chars, {} chapter hints)",
+                    file.display(),
+                    imported.text.chars().count(),
+                    imported.hints.len()
+                ),
+                data,
+            ))
+        }
+        Action::ChaptersSplit {
+            dir,
+            mode,
+            max_chars,
+        } => {
+            let mode = match mode.as_str() {
+                "auto" => SplitMode::Auto,
+                "heading" => SplitMode::Heading,
+                "size" => SplitMode::Size {
+                    max_chars: max_chars.unwrap_or(chapters::DEFAULT_MAX_CHARS),
+                },
+                other => {
+                    return Err(VxaError::usage(format!(
+                        "unknown split mode: {other} (expected auto, heading or size)"
+                    )));
+                }
+            };
+            let mut project = Project::open(dir)?;
+            let chapters = chapters::split(&mut project, mode)?;
+            let mut data = Map::new();
+            data.insert("chapters".to_string(), json!(chapters.len()));
+            data.insert(
+                "titles".to_string(),
+                json!(chapters.iter().map(|c| c.title.clone()).collect::<Vec<_>>()),
+            );
+            Ok(Outcome::ok(
+                format!("split into {} chapters", chapters.len()),
+                data,
+            ))
+        }
+        Action::ChaptersList { dir } => {
+            let project = Project::open(dir)?;
+            let chapters: Vec<Value> = project
+                .chapters
+                .iter()
+                .map(|c| {
+                    json!({
+                        "index": c.index,
+                        "title": c.title,
+                        "text_file": c.text_file,
+                        "audio": c.audio,
+                    })
+                })
+                .collect();
+            let mut data = Map::new();
+            data.insert("chapters".to_string(), json!(chapters));
+            Ok(Outcome::ok(
+                format!("{} chapters", project.chapters.len()),
+                data,
+            ))
+        }
+        Action::VoiceList { gender, ready_only } => {
+            let list = voices::list(gender.as_deref(), *ready_only)?;
+            let rows: Vec<Value> = list
+                .iter()
+                .map(|v| {
+                    json!({
+                        "id": v.id,
+                        "name": v.name,
+                        "gender": v.gender,
+                        "language": v.language,
+                        "ready": v.ready,
+                        "license": v.license,
+                        "licence_tag": v.licence_tag(),
+                        "installed": v.installed(),
+                        "reader": v.reader,
+                    })
+                })
+                .collect();
+            let mut data = Map::new();
+            data.insert("voices".to_string(), json!(rows));
+            Ok(Outcome::ok(format!("{} voices", rows.len()), data))
+        }
+        Action::VoicePick { dir, id } => {
+            let voice = voices::get(id)?;
+            let mut project = Project::open(dir)?;
+            project.voice = Some(voice.id.clone());
+            project.save()?;
+            let mut data = Map::new();
+            data.insert("voice".to_string(), json!(voice.id));
+            data.insert("name".to_string(), json!(voice.name));
+            Ok(Outcome::ok(
+                format!("picked voice {} ({})", voice.id, voice.name),
+                data,
+            ))
+        }
+        Action::VoicePreview { id, text, out } => {
+            let voice = voices::get(id)?;
+            let text = text.clone().unwrap_or_else(|| voice.preview_text.clone());
+            let out = out
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(format!("preview-{id}.wav")));
+            let narrated = narration::narrate_sample(&settings, id, &text, &out, None, sink)?;
+            let mut data = narration::narrated_json(&narrated)
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert("voice".to_string(), json!(id));
+            Ok(Outcome::ok(
+                format!("preview of {} written to {}", voice.name, out.display()),
+                data,
+            ))
+        }
+        Action::NarrateSample {
+            voice,
+            text,
+            out,
+            preset,
+        } => {
+            let narrated =
+                narration::narrate_sample(&settings, voice, text, out, preset.as_deref(), sink)?;
+            let mut data = narration::narrated_json(&narrated)
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert("voice".to_string(), json!(voice));
+            Ok(Outcome::ok(
+                format!(
+                    "sample written to {} ({:.1} s)",
+                    out.display(),
+                    narrated.seconds
+                ),
+                data,
+            ))
+        }
+        Action::NarrateChapter { dir, n } => {
+            let narrated = narration::narrate_chapter(&settings, dir, *n, sink, cancel)?;
+            let mut data = narration::narrated_json(&narrated)
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert("chapter".to_string(), json!(n));
+            Ok(Outcome::ok(
+                format!(
+                    "chapter {n} narrated ({} chunks, {} cached, {:.1} s)",
+                    narrated.chunks, narrated.cached, narrated.seconds
+                ),
+                data,
+            ))
+        }
+        Action::NarrateBook { dir } => {
+            let narrated = narration::narrate_book(&settings, dir, sink, cancel)?;
+            let total: f64 = narrated.iter().map(|n| n.seconds).sum();
+            let chapters: Vec<Value> = narrated.iter().map(narration::narrated_json).collect();
+            let mut data = Map::new();
+            data.insert("chapters".to_string(), json!(chapters.len()));
+            data.insert("files".to_string(), json!(chapters));
+            data.insert(
+                "seconds".to_string(),
+                json!((total * 100.0).round() / 100.0),
+            );
+            Ok(Outcome::ok(
+                format!(
+                    "book narrated: {} chapters, {:.1} s total",
+                    narrated.len(),
+                    total
+                ),
+                data,
+            ))
+        }
+        Action::Export { dir, format, out } => {
+            let exported = export::export(dir, format, out, sink)?;
+            let mut data = Map::new();
+            data.insert("out".to_string(), json!(exported.out));
+            data.insert("format".to_string(), json!(exported.format));
+            data.insert("chapters".to_string(), json!(exported.chapters));
+            data.insert(
+                "seconds".to_string(),
+                json!((exported.seconds * 100.0).round() / 100.0),
+            );
+            Ok(Outcome::ok(
+                format!(
+                    "exported {} chapters to {} ({})",
+                    exported.chapters,
+                    out.display(),
+                    format
+                ),
+                data,
+            ))
+        }
+        Action::ModelList => {
+            let blobs = paths::blobs_dir();
+            let rows: Vec<Value> = models::catalog()?
+                .iter()
+                .map(|m| {
+                    json!({
+                        "id": m.id,
+                        "label": m.display(),
+                        "purpose": m.purpose,
+                        "group": m.group,
+                        "size": m.size(),
+                        "license": m.license,
+                        "licence_tag": m.licence_tag(),
+                        "on_demand": m.on_demand,
+                        "state": m.state(&blobs).as_str(),
+                    })
+                })
+                .collect();
+            let mut data = Map::new();
+            data.insert("models".to_string(), json!(rows));
+            Ok(Outcome::ok(format!("{} models", rows.len()), data))
+        }
+        Action::ModelNeeds { feature } => {
+            let needs = models::needs(feature)?;
+            let mut data = serde_json::to_value(&needs)?
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert("confirmed".to_string(), json!(needs.parts.is_empty()));
+            Ok(Outcome::ok(
+                if needs.parts.is_empty() {
+                    format!("{feature}: everything is installed")
+                } else {
+                    format!(
+                        "{feature}: {} parts to download, {:.1} MB total",
+                        needs.parts.len(),
+                        needs.total_bytes as f64 / 1_000_000.0
+                    )
+                },
+                data,
+            ))
+        }
+        Action::ModelDownload { ids, yes } => {
+            // Resolve and dedupe ids first; unknown ids are usage errors.
+            let mut unique: Vec<String> = Vec::new();
+            for id in ids {
+                models::get(id)?;
+                if !unique.contains(id) {
+                    unique.push(id.clone());
+                }
+            }
+            let blobs = paths::blobs_dir();
+            let mut plan = Vec::new();
+            for id in &unique {
+                let model = models::get(id)?;
+                let missing = model.missing_bytes(&blobs);
+                plan.push(json!({
+                    "id": model.id,
+                    "label": model.display(),
+                    "size": model.size(),
+                    "missing_bytes": missing,
+                    "license": model.license,
+                    "licence_tag": model.licence_tag(),
+                    "state": model.state(&blobs).as_str(),
+                }));
+            }
+            let needed: Vec<String> = unique
+                .iter()
+                .filter(|id| {
+                    models::get(id)
+                        .map(|m| m.state(&blobs) != models::ModelState::Installed)
+                        .unwrap_or(false)
+                })
+                .cloned()
+                .collect();
+
+            let mut data = Map::new();
+            data.insert("plan".to_string(), json!(plan));
+            if !yes {
+                // Print the plan and do nothing (no download is spawned).
+                data.insert("confirmed".to_string(), json!(false));
+                return Ok(Outcome::ok(
+                    "download plan only; re-run with --yes to download".to_string(),
+                    data,
+                ));
+            }
+            if needed.is_empty() {
+                data.insert("confirmed".to_string(), json!(true));
+                data.insert("downloaded".to_string(), json!([]));
+                return Ok(Outcome::ok(
+                    "everything is already installed".to_string(),
+                    data,
+                ));
+            }
+            sink.progress(
+                "download",
+                None,
+                &format!("downloading {} model(s)", needed.len()),
+            );
+            mdl::download(&needed, sink, cancel)?;
+            data.insert("confirmed".to_string(), json!(true));
+            data.insert("downloaded".to_string(), json!(needed));
+            Ok(Outcome::ok("download finished".to_string(), data))
+        }
+        Action::ModelRemove { id } => {
+            models::get(id)?; // validate the id before involving the worker
+            let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
+            let result = worker
+                .request(
+                    "model_remove",
+                    json!({"model_id": id, "app": "audiobook-builder"}),
+                    None,
+                )
+                .map_err(to_vxa)?;
+            let mut data = Map::new();
+            data.insert("id".to_string(), json!(id));
+            data.insert(
+                "removed".to_string(),
+                result.get("removed").cloned().unwrap_or(json!(true)),
+            );
+            Ok(Outcome::ok(format!("removed model {id}"), data))
+        }
+        Action::SettingsList => {
+            let list = settings.list();
+            let mut data = Map::new();
+            data.insert("settings".to_string(), json!(list));
+            Ok(Outcome::ok(format!("{} settings", list.len()), data))
+        }
+        Action::SettingsGet { key } => {
+            let value = settings.get(key)?;
+            let mut data = Map::new();
+            data.insert("key".to_string(), json!(key));
+            data.insert("value".to_string(), json!(value));
+            Ok(Outcome::ok(format!("{key} = {value}"), data))
+        }
+        Action::SettingsSet { key, value } => {
+            let mut updated = settings.clone();
+            updated.set(key, value)?;
+            updated.save()?;
+            let mut data = Map::new();
+            data.insert("key".to_string(), json!(key));
+            data.insert("value".to_string(), json!(value));
+            Ok(Outcome::ok(format!("set {key} = {value}"), data))
+        }
+        Action::PresetList => {
+            let rows: Vec<Value> = presets::NAMES
+                .iter()
+                .map(|name| {
+                    let p = presets::named(name).expect("known preset");
+                    let mut v = serde_json::to_value(&p).unwrap_or(Value::Null);
+                    if let Some(obj) = v.as_object_mut() {
+                        obj.insert("name".to_string(), Value::String((*name).to_string()));
+                    }
+                    v
+                })
+                .collect();
+            let mut data = Map::new();
+            data.insert("presets".to_string(), json!(rows));
+            Ok(Outcome::ok(
+                format!("{} presets", presets::NAMES.len()),
+                data,
+            ))
+        }
+        Action::PresetShow { name } => {
+            let base = presets::named(name)?;
+            let resolved = presets::resolved(name, &settings)?;
+            let overrides: Map<String, Value> = settings
+                .advanced
+                .iter()
+                .map(|(k, v)| (k.clone(), json!(v)))
+                .collect();
+            let mut data = Map::new();
+            data.insert("name".to_string(), json!(name));
+            data.insert("values".to_string(), serde_json::to_value(&resolved)?);
+            data.insert("base".to_string(), serde_json::to_value(&base)?);
+            data.insert("overrides".to_string(), Value::Object(overrides));
+            Ok(Outcome::ok(format!("preset {name}"), data))
+        }
+        Action::TrainingConfig {
+            dir,
+            dataset,
+            voice_name,
+            rank,
+            alpha,
+            lr,
+            epochs,
+            batch_size,
+            grad_accum,
+            adapter_scale,
+        } => {
+            let project = Project::open(dir)?;
+            let dataset_abs = dataset.canonicalize().map_err(|_| {
+                VxaError::usage(format!("dataset dir not found: {}", dataset.display()))
+            })?;
+            if !dataset_abs.is_dir() {
+                return Err(VxaError::usage(format!(
+                    "dataset is not a directory: {}",
+                    dataset.display()
+                )));
+            }
+            let mut config = TrainingConfig {
+                voice_name: voice_name.clone().unwrap_or_else(|| {
+                    dataset_abs
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "voice".to_string())
+                }),
+                dataset_dir: dataset_abs.to_string_lossy().into_owned(),
+                ..TrainingConfig::default()
+            };
+            if let Some(v) = rank {
+                config.rank = *v;
+            }
+            if let Some(v) = alpha {
+                config.alpha = *v;
+            }
+            if let Some(v) = lr {
+                config.lr = *v;
+            }
+            if let Some(v) = epochs {
+                config.epochs = *v;
+            }
+            if let Some(v) = batch_size {
+                config.batch_size = *v;
+            }
+            if let Some(v) = grad_accum {
+                config.grad_accum = *v;
+            }
+            if let Some(v) = adapter_scale {
+                config.adapter_scale = *v;
+            }
+            training::write_config(&project.dir, &config)?;
+            let mut data = serde_json::to_value(&config)?
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert(
+                "config_file".to_string(),
+                json!(training::config_path(&project.dir)),
+            );
+            Ok(Outcome::ok(
+                format!(
+                    "training config written for voice \"{}\"",
+                    config.voice_name
+                ),
+                data,
+            ))
+        }
+        Action::TrainingStart { dir, dry_run } => {
+            let project = Project::open(dir)?;
+            if !dry_run {
+                return Err(VxaError::failed(
+                    "Real training is not started by this build; use --dry-run".to_string(),
+                ));
+            }
+            let config = training::read_config(&project.dir)?;
+            let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
+            let params = serde_json::to_value(&config)?;
+            let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
+                sink.progress(stage, fraction, message);
+            };
+            let result = worker.request("train_dry_run", params, Some(&mut forward));
+            match result {
+                Ok(v) => {
+                    let plan = v.get("plan").cloned().unwrap_or(v.clone());
+                    let status = TrainingStatus {
+                        state: "dry-run-ok".to_string(),
+                        plan: plan.clone(),
+                        message: v
+                            .get("message")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                    };
+                    training::write_status(&project.dir, &status)?;
+                    let mut data = Map::new();
+                    data.insert("state".to_string(), json!("dry-run-ok"));
+                    data.insert("plan".to_string(), plan);
+                    Ok(Outcome::ok("training dry-run ok".to_string(), data))
+                }
+                Err(e) => {
+                    let status = TrainingStatus {
+                        state: "invalid".to_string(),
+                        plan: Value::Null,
+                        message: e.message.clone(),
+                    };
+                    training::write_status(&project.dir, &status)?;
+                    Err(to_vxa(e))
+                }
+            }
+        }
+        Action::TrainingStatus { dir } => {
+            let project = Project::open(dir)?;
+            let status = training::read_status(&project.dir);
+            let mut data = serde_json::to_value(&status)?
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            data.insert(
+                "config".to_string(),
+                json!(training::config_path(&project.dir).is_file()),
+            );
+            Ok(Outcome::ok(
+                format!("training state: {}", status.state),
+                data,
+            ))
+        }
+        Action::WorkerStatus => {
+            let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
+            let hello = worker.hello().clone();
+            let devices = worker.request("devices", json!({}), None).map_err(to_vxa)?;
+            let mut data = Map::new();
+            data.insert("protocol".to_string(), json!(hello.protocol));
+            data.insert("engines".to_string(), json!(hello.engines));
+            data.insert("hello_devices".to_string(), hello.devices.clone());
+            data.insert(
+                "devices".to_string(),
+                devices.get("devices").cloned().unwrap_or(devices.clone()),
+            );
+            Ok(Outcome::ok(
+                format!(
+                    "worker protocol {}, engines: {}",
+                    hello.protocol,
+                    hello.engines.join(", ")
+                ),
+                data,
+            ))
+        }
+        Action::Actions => {
+            let rows: Vec<Value> = REGISTRY
+                .iter()
+                .map(|info| serde_json::to_value(info).unwrap_or(Value::Null))
+                .collect();
+            let mut data = Map::new();
+            data.insert("actions".to_string(), json!(rows));
+            Ok(Outcome::ok(format!("{} actions", REGISTRY.len()), data))
+        }
+    }
+}
+
+/// True when the cancel flag is set (helper for callers driving [`run`]).
+pub fn cancelled(cancel: &AtomicBool) -> bool {
+    cancel.load(Ordering::SeqCst)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct NullSink;
+    impl Sink for NullSink {
+        fn progress(&mut self, _stage: &str, _fraction: Option<f64>, _message: &str) {}
+    }
+
+    #[test]
+    fn registry_has_unique_cli_paths() {
+        let mut seen = std::collections::BTreeSet::new();
+        for info in REGISTRY {
+            assert!(seen.insert(info.cli), "duplicate cli path {}", info.cli);
+            assert!(!info.ui_label.is_empty());
+            assert!(!info.ui_panel.is_empty());
+        }
+        assert_eq!(REGISTRY.len(), 27);
+    }
+
+    #[test]
+    fn settings_actions_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        // SAFETY-free alternative: settings actions use Settings::load(), which
+        // reads VXA_CONFIG_DIR. We can't set env vars safely in parallel tests,
+        // so exercise validation paths that don't touch disk instead.
+        let _ = tmp;
+        let cancel = AtomicBool::new(false);
+        let outcome = run(
+            &Action::SettingsSet {
+                key: "gpu_backend".to_string(),
+                value: "metal".to_string(),
+            },
+            &mut NullSink,
+            &cancel,
+        );
+        assert_eq!(outcome.code, 1);
+        let outcome = run(
+            &Action::PresetShow {
+                name: "ultra".to_string(),
+            },
+            &mut NullSink,
+            &cancel,
+        );
+        assert_eq!(outcome.code, 1);
+        let outcome = run(&Action::Actions, &mut NullSink, &cancel);
+        assert!(outcome.ok);
+        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 27);
+    }
+
+    #[test]
+    fn unknown_voice_and_model_are_usage_errors() {
+        let cancel = AtomicBool::new(false);
+        let outcome = run(
+            &Action::VoicePick {
+                dir: PathBuf::from("."),
+                id: "nobody".to_string(),
+            },
+            &mut NullSink,
+            &cancel,
+        );
+        assert_eq!(outcome.code, 1);
+        let outcome = run(
+            &Action::ModelNeeds {
+                feature: "warp".to_string(),
+            },
+            &mut NullSink,
+            &cancel,
+        );
+        assert_eq!(outcome.code, 1);
+    }
+}

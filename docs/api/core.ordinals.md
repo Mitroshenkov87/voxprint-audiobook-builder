@@ -1,3 +1,0 @@
-# `core.ordinals`
-
-::: core.ordinals

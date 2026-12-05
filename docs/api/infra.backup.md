@@ -1,3 +1,0 @@
-# `infra.backup`
-
-::: infra.backup

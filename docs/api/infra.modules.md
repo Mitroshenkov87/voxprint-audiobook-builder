@@ -1,3 +1,0 @@
-# `infra.modules`
-
-::: infra.modules

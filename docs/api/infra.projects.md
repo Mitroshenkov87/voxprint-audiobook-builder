@@ -1,3 +1,0 @@
-# `infra.projects`
-
-::: infra.projects

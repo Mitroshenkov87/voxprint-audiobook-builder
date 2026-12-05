@@ -1,3 +1,0 @@
-# `core.quality`
-
-::: core.quality

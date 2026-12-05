@@ -1,0 +1,28 @@
+[package]
+name = "vxa-cli"
+description = "voxprint-audiobook command-line interface"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "vxa_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "voxprint-audiobook"
+path = "src/main.rs"
+
+[dependencies]
+vxa-core = { path = "../vxa-core" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+ctrlc = "3"
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+tempfile = "3"
+hound = "3"
+zip = { version = "9", default-features = false, features = ["deflate"] }

@@ -1,3 +1,0 @@
-# `ui.studio`
-
-::: ui.studio
