@@ -75,8 +75,8 @@ impl Default for Settings {
             projects_dir: String::new(),
             tts_model: "auto".to_string(),
             pace: "1.0".to_string(),
-            pause_sentence_ms: "420".to_string(),
-            pause_paragraph_ms: "1050".to_string(),
+            pause_sentence_ms: "600".to_string(),
+            pause_paragraph_ms: "1000".to_string(),
             seed: "random".to_string(),
             advanced: BTreeMap::new(),
         }
@@ -102,7 +102,7 @@ impl Settings {
         self.pause_sentence_ms
             .trim()
             .parse()
-            .unwrap_or(420)
+            .unwrap_or(600)
             .min(PAUSE_MAX_MS)
     }
 
@@ -111,7 +111,7 @@ impl Settings {
         self.pause_paragraph_ms
             .trim()
             .parse()
-            .unwrap_or(1050)
+            .unwrap_or(1000)
             .min(PAUSE_MAX_MS)
     }
 
@@ -413,8 +413,8 @@ mod tests {
         let mut s = Settings::default();
         assert_eq!(s.pace_value(), 1.0);
         assert_eq!(s.pace, "1.0");
-        assert_eq!(s.sentence_pause_ms(), 420);
-        assert_eq!(s.paragraph_pause_ms(), 1050);
+        assert_eq!(s.sentence_pause_ms(), 600);
+        assert_eq!(s.paragraph_pause_ms(), 1000);
         s.set("pace", "0.8").unwrap();
         s.set("pause_sentence_ms", "450").unwrap();
         s.set("pause_paragraph_ms", "1200").unwrap();
