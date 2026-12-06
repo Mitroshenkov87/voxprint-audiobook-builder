@@ -22,6 +22,8 @@ pub enum PickFor {
     FormPath,
     /// The voice file of the Voices page's "Add voice" button.
     VoiceFile,
+    /// The book text of "Choose the book…" (creates the book and imports the text).
+    QuickBook,
     /// The recording (files or a folder) of the training guide.
     Recording,
     /// The MDL path in Settings.

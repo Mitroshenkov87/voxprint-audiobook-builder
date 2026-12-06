@@ -86,13 +86,13 @@ pub fn export(
         audio::concat(&wavs, &tmp_wav, 0)?;
 
         let status = match format {
-            "flac" => Command::new(&ffmpeg)
+            "flac" => crate::process::no_window(&mut Command::new(&ffmpeg))
                 .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
                 .arg(&tmp_wav)
                 .args(["-c:a", "flac"])
                 .arg(out)
                 .status(),
-            "mp3" => Command::new(&ffmpeg)
+            "mp3" => crate::process::no_window(&mut Command::new(&ffmpeg))
                 .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
                 .arg(&tmp_wav)
                 .args(["-c:a", "libmp3lame", "-q:a", "4"])
@@ -102,7 +102,7 @@ pub fn export(
                 let meta = crate::jobs::worker_tmp()
                     .join(format!("vxa-export-{}.ffmeta", std::process::id()));
                 std::fs::write(&meta, ffmetadata(&titles, &wavs)?)?;
-                let status = Command::new(&ffmpeg)
+                let status = crate::process::no_window(&mut Command::new(&ffmpeg))
                     .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
                     .arg(&tmp_wav)
                     .arg("-i")
