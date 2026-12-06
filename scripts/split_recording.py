@@ -2,7 +2,7 @@
 """Cut a long reading-script recording into per-line training clips (clip + same-name .txt).
 
     python scripts/split_recording.py --script docs/recording-scripts/Voxprint-RecordingScript-ru.txt \\
-        --audio my-recording.wav --blocks 1-15 --out my-voice-dataset
+        --audio my-recording.wav --blocks 1-18 --out my-voice-dataset
 
 The app's training takes a folder of short clips with one transcript each; it does not split a long
 recording itself.  This tool does the cutting without any speech recognition: the script has one sentence
@@ -11,7 +11,11 @@ longest silences are taken as the line boundaries (the shortest ones are commas 
 
 - Record one file per block range you pass; read every line once, no retakes inside the file (cut a failed
   attempt out in an editor first, or record the block again).
-- Hints in [brackets], === headers and the voice-owner statement (block 18) are never part of the text.
+- Hints in [brackets] (also the tempo guide "[≈ 9 s]" at the end of a tempo-block line), === headers and the
+  voice-owner statement (the STATEMENT / ЗАЯВЛЕНИЕ block) are never part of the text.
+- Tempo blocks (TEMPO / ТЕМП: UNHURRIED / НЕСПЕШНО, THOUGHTFUL / ВДУМЧИВО, BRISK / БОДРО): their clips are listed
+  in `tempo.csv` (`b16-03.wav|slow`), which the training reads to learn the voice's slower and faster reading.
+  After cutting, the tool measures each tempo block and says which one to read again if two came out alike.
 - Stress marks (U+0301) are removed from the transcripts.
 - Clips are 24 kHz mono 16-bit WAV with ~0.15 s of padding; clips longer than 20 s are reported (the
   training skips them).
@@ -28,13 +32,24 @@ import sys
 import wave
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # the script parser (block_kind, script_entries) also serves tools that run without numpy
+    np = None
 
 SR = 24000
 HOP = 240  # 10 ms
 PAD = 0.15
 MAX_CLIP = 20.0
 BLOCK_RE = re.compile(r"^===\s*(?:БЛОК|BLOCK)\s+(\d+)", re.I)
+TEMPO_WORDS = {
+    "slow": ("НЕСПЕШНО", "UNHURRIED"),
+    "normal": ("ВДУМЧИВО", "THOUGHTFUL"),
+    "fast": ("БОДРО", "BRISK"),
+}
+TEMPO_NAMES = {"slow": "unhurried", "normal": "thoughtful", "fast": "brisk"}
+MIN_STEP = 0.08  # tempo blocks must differ at least this much (median speaking rate)
+TARGET_RE = re.compile(r"\[\s*≈\s*(\d+(?:[.,]\d+)?)\s*(?:с|s)\s*\]")
 HINT_RE = re.compile(r"^\s*\[.*\]\s*$")
 STRESS = "\u0301"
 
@@ -47,22 +62,77 @@ def parse_blocks(spec):
     return out
 
 
-def script_lines(path, blocks):
-    """-> [(block, index_in_block, text)] for the wanted blocks."""
-    out, cur, n = [], 0, 0
+def block_kind(header):
+    """A block header -> (kind, tempo tag): kind is main, optional or statement; tag is slow/normal/fast or None."""
+    up = header.upper()
+    if "ЗАЯВЛЕНИЕ" in up or "STATEMENT" in up:
+        return "statement", None
+    tag = None
+    if "ТЕМП" in up or "TEMPO" in up:
+        tag = next((t for t, words in TEMPO_WORDS.items() if any(w in up for w in words)), None)
+    return ("optional" if "НЕОБЯЗАТЕЛЬНО" in up or "OPTIONAL" in up else "main"), tag
+
+
+def script_entries(path, blocks=None):
+    """-> [{"block", "index", "text", "kind", "tempo", "target_s"}] for the wanted blocks (None = all).
+
+    The voice-owner statement is never included.
+    """
+    out, cur, n, kind, tag = [], 0, 0, "main", None
     for raw in Path(path).read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         m = BLOCK_RE.match(line)
         if m:
             cur, n = int(m.group(1)), 0
+            kind, tag = block_kind(line)
             continue
-        if not line or line.startswith("===") or HINT_RE.match(line) or cur == 0:
+        if not line or line.startswith("===") or HINT_RE.match(line) or cur == 0 or kind == "statement":
             continue
+        target = TARGET_RE.search(line)
         text = re.sub(r"\s*\[[^\]]*\]", "", line).replace(STRESS, "").strip()
-        if cur in blocks and cur < 18 and text:
+        if (blocks is None or cur in blocks) and text:
             n += 1
-            out.append((cur, n, text))
+            out.append({
+                "block": cur, "index": n, "text": text, "kind": kind, "tempo": tag,
+                "target_s": float(target.group(1).replace(",", ".")) if target else None,
+            })
     return out
+
+
+def script_lines(path, blocks):
+    """-> [(block, index_in_block, text)] for the wanted blocks."""
+    return [(e["block"], e["index"], e["text"]) for e in script_entries(path, blocks)]
+
+
+def spoken_chars(text):
+    """Characters with spaces between words, punctuation left out (same unit as the training's tempo check)."""
+    words = ["".join(ch for ch in w if ch.isalnum()) for w in text.split()]
+    words = [w for w in words if w]
+    return sum(len(w) for w in words) + max(0, len(words) - 1)
+
+
+def tempo_check(entries, durations):
+    """Median speaking rate per tempo block and what to read again.  -> (lines to print, problems)."""
+    rates = {}
+    for e, d in zip(entries, durations):
+        if e["tempo"] and d > 0.5:
+            rates.setdefault(e["tempo"], []).append(spoken_chars(e["text"]) / d)
+    if not rates:
+        return [], []
+    med = {t: float(np.median(v)) for t, v in rates.items()}
+    lines = ["tempo blocks (characters per second of speech): " + ", ".join(
+        f"{TEMPO_NAMES[t]} {med[t]:.1f} ({len(rates[t])} lines)" for t in ("slow", "normal", "fast") if t in med)]
+    problems = []
+    if "normal" in med:
+        if "slow" in med and med["slow"] > med["normal"] * (1 - MIN_STEP):
+            problems.append(f"the unhurried block is only {100 * (1 - med['slow'] / med['normal']):.0f}% slower than the "
+                            f"thoughtful one ({100 * MIN_STEP:.0f}% or more needed): read it again, slower, with longer breaths")
+        if "fast" in med and med["fast"] < med["normal"] * (1 + MIN_STEP):
+            problems.append(f"the brisk block is only {100 * (med['fast'] / med['normal'] - 1):.0f}% faster than the "
+                            f"thoughtful one ({100 * MIN_STEP:.0f}% or more needed): read it again, livelier, like a news presenter")
+    if not problems and len(med) == 3:
+        lines.append("tempo blocks OK: the three tempos differ enough for the voice to learn them")
+    return lines, problems
 
 
 def decode(path):
@@ -137,12 +207,13 @@ def main(argv=None):
     ap.add_argument("--script", required=True)
     ap.add_argument("--audio", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--blocks", default="1-15", help="blocks recorded in this file, e.g. 1-15 or 5 or 1-4,6 (default 1-15)")
+    ap.add_argument("--blocks", default="1-18", help="blocks recorded in this file, e.g. 1-18 or 5 or 1-4,6 (default 1-18)")
     ap.add_argument("--min-gap", type=float, default=0.35, help="shortest silence (s) that can split lines (default 0.35)")
     ap.add_argument("--force", action="store_true", help="write clips even when the counts do not match (cuts at the largest gaps)")
     a = ap.parse_args(argv)
 
-    lines = script_lines(a.script, parse_blocks(a.blocks))
+    entries = script_entries(a.script, parse_blocks(a.blocks))
+    lines = [(e["block"], e["index"], e["text"]) for e in entries]
     if not lines:
         print("no script lines for these blocks", file=sys.stderr)
         return 2
@@ -164,8 +235,8 @@ def main(argv=None):
             return 2
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    long_clips, tot = [], 0.0
-    for (blk, k, text), (s, e) in zip(lines, segs):
+    long_clips, tot, tags = [], 0.0, {}
+    for entry, (blk, k, text), (s, e) in zip(entries, lines, segs):
         s0, e0 = max(0, s - int(PAD * SR)), min(len(y), e + int(PAD * SR))
         name = f"b{blk:02d}-{k:02d}"
         write_wav(out / f"{name}.wav", y[s0:e0])
@@ -174,6 +245,8 @@ def main(argv=None):
         tot += d
         if d > MAX_CLIP:
             long_clips.append((name, d))
+        if entry["tempo"]:
+            tags[name] = entry["tempo"]
         # sanity: characters per second far from typical speech means a likely misalignment
     cps = [len(t) / (((e - s) / SR) or 1) for (_, _, t), (s, e) in zip(lines, segs)]
     med = float(np.median(cps))
@@ -183,6 +256,20 @@ def main(argv=None):
         print("over 20 s (training skips them):", ", ".join(f"{n} {d:.1f}s" for n, d in long_clips))
     if odd:
         print("check by ear (text length and clip length disagree, maybe shifted by one line):", ", ".join(odd[:20]))
+    if tags:
+        tempo_file = out / "tempo.csv"
+        rows = ["# clip|tempo tag (slow, normal, fast): written by split_recording.py from the script's tempo blocks"]
+        if tempo_file.is_file():  # keep tags from other block ranges cut into the same folder
+            rows += [r for r in tempo_file.read_text(encoding="utf-8").splitlines()
+                     if r and not r.startswith("#") and r.split("|")[0] not in {f"{n}.wav" for n in tags}]
+        rows += [f"{n}.wav|{t}" for n, t in sorted(tags.items())]
+        tempo_file.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        report, problems = tempo_check(entries, [(e - s) / SR for s, e in segs])
+        for line in report:
+            print(line)
+        for problem in problems:
+            print("RE-READ:", problem)
+        print(f"tempo tags for {len(tags)} clips written to {tempo_file.name}")
     return 0
 
 
