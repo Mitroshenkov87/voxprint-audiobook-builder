@@ -333,7 +333,8 @@ fn models_list_needs_and_download_plan() {
     let env = TestEnv::new();
     let list = run_ok(&env, &["--json", "model", "list"]);
     let models = list["models"].as_array().unwrap();
-    assert_eq!(models.len(), 19);
+    // 19 everywhere, plus the Windows-only ffmpeg download.
+    assert_eq!(models.len(), if cfg!(windows) { 20 } else { 19 });
     let base = models
         .iter()
         .find(|m| m["id"] == "qwen3-tts-1.7b-base")
