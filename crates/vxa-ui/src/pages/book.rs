@@ -450,6 +450,23 @@ impl App {
                     );
                 }
             }
+            let before = self.set_tempo.clone();
+            Segmented::new(
+                t("Tempo"),
+                Bind::bound(&mut self.set_tempo),
+                &super::tempo_entries(),
+            )
+            .show(ui);
+            if self.set_tempo != before {
+                actions.push((
+                    Action::SettingsSet {
+                        key: "tempo".to_string(),
+                        value: self.set_tempo.clone(),
+                    },
+                    Purpose::AfterSettingsChange,
+                ));
+            }
+            kit::hint(ui, super::tempo_hint());
             kit::row(ui, |ui| {
                 let idle = narrating.is_none() && !self.chapters.is_empty();
                 let label = match n {

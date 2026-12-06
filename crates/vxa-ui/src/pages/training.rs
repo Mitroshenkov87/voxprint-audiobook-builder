@@ -158,6 +158,9 @@ impl App {
                 let state = training_state_label(self.training_state.as_deref());
                 kit::hint(ui, &tf("Status: {}", &[&state]));
             }
+            for line in &self.training_tempo {
+                kit::hint(ui, line);
+            }
             kit::hint(ui, t("Work files go to the app cache and are removed when training finishes; a stopped run keeps them so it can continue."));
             kit::row(ui, |ui| {
                 if Button::new(t("Check")).tooltip(t("Check the recordings and settings without training")).enabled(has_dataset && training.is_none()).show(ui).clicked() {
@@ -238,5 +241,79 @@ fn training_state_label(state: Option<&str>) -> String {
     match rest {
         Some(rest) => format!("{word}: {rest}"),
         None => word.to_string(),
+    }
+}
+
+/// The tempo check of a training check or run (`tempo` of the worker's plan
+/// or `meta.tempo` of a trained voice) as interface lines.
+pub(crate) fn tempo_lines(tempo: &serde_json::Value) -> Vec<String> {
+    let count = |tag: &str| {
+        tempo
+            .pointer(&format!("/tags/{tag}/clips"))
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0)
+    };
+    let step = |block: &str| {
+        tempo
+            .pointer(&format!("/steps_pct/{block}"))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0)
+    };
+    let mut lines = vec![tf(
+        "Tempo: {} unhurried, {} thoughtful and {} brisk clips.",
+        &[&count("slow"), &count("normal"), &count("fast")],
+    )];
+    let enabled = tempo
+        .get("enabled")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    let reread: Vec<&str> = tempo
+        .get("reread")
+        .and_then(serde_json::Value::as_array)
+        .map(|a| a.iter().filter_map(serde_json::Value::as_str).collect())
+        .unwrap_or_default();
+    if !enabled {
+        lines.push(t("Too few slow or fast clips: the voice will keep one tempo, and only the pauses will change between tempo modes. Record the three tempo blocks of the reading script to get all three.").to_string());
+    }
+    if reread.contains(&"unhurried") {
+        lines.push(tf(
+            "The unhurried block is only {}% slower than the thoughtful one (8% or more is needed). Read it again, slower and with longer breaths.",
+            &[&step("unhurried")],
+        ));
+    }
+    if reread.contains(&"brisk") {
+        lines.push(tf(
+            "The brisk block is only {}% faster than the thoughtful one (8% or more is needed). Read it again, livelier, like a news presenter.",
+            &[&step("brisk")],
+        ));
+    }
+    if enabled && reread.is_empty() {
+        lines
+            .push(t("The three tempos differ enough: the voice will learn all three.").to_string());
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tempo_lines;
+    use serde_json::json;
+
+    #[test]
+    fn tempo_lines_name_the_block_to_read_again() {
+        let report = json!({
+            "enabled": true,
+            "tags": {"slow": {"clips": 20}, "normal": {"clips": 100}, "fast": {"clips": 18}},
+            "reread": ["unhurried"],
+            "steps_pct": {"unhurried": 3, "brisk": 15}
+        });
+        let lines = tempo_lines(&report);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("20") && lines[0].contains("100") && lines[0].contains("18"));
+        assert!(lines[1].contains("3%"));
+        let fine = json!({"enabled": true, "tags": {}, "reread": []});
+        assert!(tempo_lines(&fine)[1].contains("all three"));
+        let single = json!({"enabled": false, "tags": {}});
+        assert!(tempo_lines(&single)[1].contains("one tempo"));
     }
 }

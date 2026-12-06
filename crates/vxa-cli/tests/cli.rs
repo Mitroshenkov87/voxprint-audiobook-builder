@@ -1387,3 +1387,63 @@ fn pace_and_pauses_change_the_chapter_length() {
     assert!(slow > normal * 1.15, "{slow} vs {normal}");
     run_fail(&env, &["--json", "settings", "set", "pace", "3"], 1);
 }
+
+#[test]
+fn tempo_modes_change_the_chapter_length_without_stretching() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let dir = make_project(&env, "tempo");
+    let d = dir.to_string_lossy().into_owned();
+    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "advanced.chunk_chars", "40"],
+    );
+    assert_eq!(
+        run_ok(&env, &["--json", "settings", "get", "tempo"])["value"],
+        "thoughtful"
+    );
+    let narrate = || {
+        run_ok(
+            &env,
+            &["--json", "--project", &d, "narrate", "chapter", "1"],
+        )
+    };
+    let thoughtful = narrate();
+    assert_eq!(thoughtful["tempo"], "thoughtful");
+    let thoughtful = thoughtful["seconds"].as_f64().unwrap();
+    run_ok(&env, &["--json", "settings", "set", "tempo", "unhurried"]);
+    let unhurried = narrate()["seconds"].as_f64().unwrap();
+    run_ok(&env, &["--json", "settings", "set", "tempo", "standard"]);
+    let standard = narrate()["seconds"].as_f64().unwrap();
+    assert!(
+        unhurried > thoughtful * 1.1 && thoughtful > standard * 1.1,
+        "{unhurried} / {thoughtful} / {standard}"
+    );
+    run_ok(&env, &["--json", "settings", "set", "tempo_fine", "-10"]);
+    let finer = narrate()["seconds"].as_f64().unwrap();
+    assert!(finer > standard, "{finer} vs {standard}");
+    run_fail(&env, &["--json", "settings", "set", "tempo", "fast"], 1);
+    run_fail(&env, &["--json", "settings", "set", "tempo_fine", "20"], 1);
+    // A sample can override the setting.
+    let out = env.projects.join("sample.wav");
+    let sample = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "levi",
+            "--text",
+            "Сервер перезапустился, и журнал снова чист.",
+            "--out",
+            &out.to_string_lossy(),
+            "--tempo",
+            "unhurried",
+        ],
+    );
+    assert_eq!(sample["tempo"], "unhurried");
+}

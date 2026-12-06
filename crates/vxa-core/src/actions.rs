@@ -122,6 +122,8 @@ pub enum Action {
         model: Option<String>,
         /// Text language (`ru`, `en`, ...); empty = detected from the text.
         language: Option<String>,
+        /// Tempo mode (`unhurried`, `thoughtful`, `standard`); empty = the `tempo` setting.
+        tempo: Option<String>,
     },
     NarrateChapter {
         dir: PathBuf,
@@ -716,6 +718,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                     preset: None,
                     model: None,
                     language: language.as_deref(),
+                    tempo: None,
                 },
                 sink,
             )?;
@@ -736,6 +739,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             preset,
             model,
             language,
+            tempo,
         } => {
             let narrated = narration::narrate_sample(
                 &settings,
@@ -746,6 +750,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                     preset: preset.as_deref(),
                     model: model.as_deref(),
                     language: language.as_deref(),
+                    tempo: tempo.as_deref(),
                 },
                 sink,
             )?;
