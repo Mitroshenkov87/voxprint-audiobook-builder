@@ -395,7 +395,7 @@ impl App {
             kit::hint(
                 ui,
                 t(
-                    "Training. You can keep using the computer; leave the app open. If you stop, the next start continues from where it stopped.",
+                    "Training. You can keep using the computer; leave the app open. If you stop, nothing is kept and the next start begins again.",
                 ),
             );
             self.progress_bar(ui, self.wiz.training_since);
@@ -403,7 +403,7 @@ impl App {
             kit::hint(
                 ui,
                 t(
-                    "Everything is set up. Training needs an NVIDIA graphics card and usually takes 30 to 90 minutes.",
+                    "Everything is set up. Training needs an NVIDIA graphics card and usually takes 5 to 20 minutes.",
                 ),
             );
         }
