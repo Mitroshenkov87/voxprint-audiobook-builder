@@ -348,6 +348,28 @@ class _QuietHarmless(logging.Filter):
         return not ("repetition_penalty" in message and "inputs_embeds" in message)
 
 
+def _detach_stdin_on_windows() -> None:
+    """Read requests from a private copy of the stdin pipe and point the process stdin at NUL.
+
+    On Windows a synchronous pipe handle serialises every call on it: while the main thread waits in
+    ReadFile for the next request, a DLL whose runtime inspects the standard handles at load time
+    (scipy's OpenBLAS/gfortran runtime does) blocks in GetFileType forever. Seen on a Windows GPU VM
+    on 2026-12-06: training hung at "loading base model" inside `import scipy.linalg` in the job thread.
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes
+    import io
+    import msvcrt
+
+    private = os.dup(sys.stdin.fileno())
+    nul = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nul, 0)
+    os.close(nul)
+    ctypes.windll.kernel32.SetStdHandle(-10, msvcrt.get_osfhandle(0))  # STD_INPUT_HANDLE
+    sys.stdin = io.TextIOWrapper(io.FileIO(private, "rb"), encoding="utf-8", errors="replace")
+
+
 def main() -> int:
     logging.basicConfig(
         stream=sys.stderr,
@@ -360,5 +382,6 @@ def main() -> int:
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    _detach_stdin_on_windows()
     logger.info("voxprint-audiobook-worker %s starting (protocol %d)", __version__, PROTOCOL)
     return Server().run()
