@@ -1538,6 +1538,33 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ffmpeg-win",
+      "display_name": "FFmpeg 8.1 (LGPL, Windows)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Audio converter (ffmpeg)",
+      "purpose": "Saves audiobooks as MP3, FLAC or M4B and reads MP3 and M4A recordings (about 80 MB).",
+      "group": "runtime",
+      "license": "LGPL-3.0-or-later",
+      "files": [
+        {
+          "path": "runtime/ffmpeg-n8.1.4-4-g49be4137df-win64-lgpl-shared-8.1.zip",
+          "size": 81596952,
+          "sha256": "ad928fad6b559d505922dadb4e28f827b9972ae8db5c2cdb2cff10e78e4c2027",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-mirror-ffmpeg",
+              "filename": "ffmpeg-n8.1.4-4-g49be4137df-win64-lgpl-shared-8.1.zip",
+              "revision": "fb461028795fc7dfbe959b5739a628992f7f0910"
+            },
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-06-12-40/ffmpeg-n8.1.4-4-g49be4137df-win64-lgpl-shared-8.1.zip"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -159,7 +159,7 @@ const CORE_MESSAGES: &[&str] = &[
     "text must not be empty",
     "the file is not valid UTF-8",
     "unsupported format .{} (expected .txt, .fb2 or .epub)",
-    "ffmpeg not found on PATH; it is required for {} export — install ffmpeg or use --format wav",
+    "ffmpeg is missing; it is needed for {} export. On Windows get \"Audio converter (ffmpeg)\" on the Downloads page; elsewhere install ffmpeg. Or save as WAV.",
     "voxprint-mdl not found; set the mdl setting or VXA_MDL, or install voxprint-mdl",
     "dataset dir not found: {}",
     "dataset is not a directory: {}",
