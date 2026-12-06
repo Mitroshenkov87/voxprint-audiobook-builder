@@ -217,6 +217,26 @@ impl App {
         ));
     }
 
+    /// Import a text into the open book and split it into chapters.
+    pub(crate) fn import_book_text(&mut self, file: &std::path::Path) {
+        let dir = self.project_path();
+        self.queue.push_back((
+            Action::TextImport {
+                dir: dir.clone(),
+                file: file.to_path_buf(),
+            },
+            Purpose::AfterProjectChange,
+        ));
+        self.queue.push_back((
+            Action::ChaptersSplit {
+                dir,
+                mode: self.split_mode.clone(),
+                max_chars: None,
+            },
+            Purpose::AfterProjectChange,
+        ));
+    }
+
     /// The one next thing to do with this book, with its button.
     fn next_step_card(&mut self, ui: &mut Ui) {
         let narrating = self
@@ -273,7 +293,12 @@ impl App {
             }
         });
         match cmd {
-            Some(NextCmd::Import) => self.open_path_dialog(PathDialog::ImportText),
+            Some(NextCmd::Import) => {
+                let dialog = craft_dialogs::FileDialog::open()
+                    .title(t("Choose the book's text"))
+                    .filter(t("Text files"), &["txt", "md", "fb2", "epub"]);
+                self.ask_pick(ui.ctx(), dialog, crate::picker::PickFor::BookText);
+            }
             Some(NextCmd::Models) => self.page = super::Page::Models,
             Some(NextCmd::Narrate) => self.queue.push_back((
                 Action::NarrateBook {

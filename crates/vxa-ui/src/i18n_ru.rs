@@ -337,6 +337,7 @@ fn ru(en: &str) -> Option<&'static str> {
         "Stopped" => "Остановлено",
         "Browse…" => "Обзор…",
         "Text files" => "Текстовые файлы",
+        "Choose the book's text" => "Выберите текст книги",
         "Voice packages" => "Пакеты голосов",
         "Drop the voice file to add it" => "Отпустите файл голоса, чтобы добавить его",
         "A trained voice package (.zip). The file is moved into your voices folder, not copied." => "Обученный пакет голоса (.zip). Файл переносится в папку ваших голосов, а не копируется.",

@@ -24,6 +24,8 @@ pub enum PickFor {
     VoiceFile,
     /// The book text of "Choose the book…" (creates the book and imports the text).
     QuickBook,
+    /// The text of the open book (the next-step card): imported and split at once.
+    BookText,
     /// The recording (files or a folder) of the training guide.
     Recording,
     /// The MDL path in Settings.
