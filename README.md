@@ -12,6 +12,30 @@ separate Python model worker (Qwen3-TTS). Models come only through VOXPrint MDL 
 - Design, CLI protocol and worker protocol: [docs/rust/DESIGN.md](docs/rust/DESIGN.md)
 - Reading scripts for voice training (RU/EN, PDFs, recording tips): [docs/recording-scripts/](docs/recording-scripts/README.md)
 
+## See it work
+
+**Narrate a book** (dark theme, English interface; the long wait is sped up, the voice is real):
+
+<video controls preload="metadata" width="720" poster="docs/media/demo-poster.jpg">
+  <source src="docs/media/demo.mp4" type="video/mp4">
+  <source src="docs/media/demo.webm" type="video/webm">
+  <a href="docs/media/demo.mp4"><img src="docs/media/demo-poster.jpg" width="720" alt="Demo: narrating a book. Click to play."></a>
+</video>
+
+**Train your own voice** and hear it read Russian:
+
+<video controls preload="metadata" width="720" poster="docs/media/train-poster.jpg">
+  <source src="docs/media/train.mp4" type="video/mp4">
+  <source src="docs/media/train.webm" type="video/webm">
+  <a href="docs/media/train.mp4"><img src="docs/media/train-poster.jpg" width="720" alt="Demo: training your own voice. Click to play."></a>
+</video>
+
+If the video does not play in your browser, the poster above links to the MP4 file.
+
+![The Book page, narrated](docs/media/book-narrated.jpg)
+
+More screenshots are in the guides below. Dark is the default look; a light theme is an option in Settings.
+
 Ready voices (no training needed): 12 voices, CC0-1.0, trained on public-domain LibriVox readings. Each reads at
 its reader's natural pace, measured on a narrated news text:
 
