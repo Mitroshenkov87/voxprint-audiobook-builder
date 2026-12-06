@@ -10,6 +10,9 @@ use crate::paths;
 
 /// Allowed range of the `pace` setting.
 pub const PACE_RANGE: (f64, f64) = (0.75, 1.25);
+/// Default pace: 1.0 = no time stretch. Pace is a pitch-preserving stretch of the
+/// finished audio (an optional tweak); a calm delivery has to come from the voice,
+/// not from stretching.
 /// Longest allowed pause, milliseconds.
 pub const PAUSE_MAX_MS: u32 = 5000;
 
@@ -42,7 +45,7 @@ pub struct Settings {
     /// Which TTS checkpoint narrates: `auto` (Russian text -> the optional RU
     /// model when installed), `base` or `ru`. A book can override it.
     pub tts_model: String,
-    /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated.
+    /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated (default); anything else stretches the audio.
     pub pace: String,
     /// Silence after the end of a sentence, milliseconds (comma, colon and
     /// `...` pauses are derived from it). Measured speech to speech.
@@ -72,8 +75,8 @@ impl Default for Settings {
             projects_dir: String::new(),
             tts_model: "auto".to_string(),
             pace: "1.0".to_string(),
-            pause_sentence_ms: "300".to_string(),
-            pause_paragraph_ms: "700".to_string(),
+            pause_sentence_ms: "750".to_string(),
+            pause_paragraph_ms: "1300".to_string(),
             seed: "random".to_string(),
             advanced: BTreeMap::new(),
         }
@@ -99,7 +102,7 @@ impl Settings {
         self.pause_sentence_ms
             .trim()
             .parse()
-            .unwrap_or(300)
+            .unwrap_or(750)
             .min(PAUSE_MAX_MS)
     }
 
@@ -108,7 +111,7 @@ impl Settings {
         self.pause_paragraph_ms
             .trim()
             .parse()
-            .unwrap_or(700)
+            .unwrap_or(1300)
             .min(PAUSE_MAX_MS)
     }
 
@@ -409,12 +412,13 @@ mod tests {
     fn pace_and_pause_validation() {
         let mut s = Settings::default();
         assert_eq!(s.pace_value(), 1.0);
-        assert_eq!(s.sentence_pause_ms(), 300);
-        assert_eq!(s.paragraph_pause_ms(), 700);
-        s.set("pace", "0.85").unwrap();
+        assert_eq!(s.pace, "1.0");
+        assert_eq!(s.sentence_pause_ms(), 750);
+        assert_eq!(s.paragraph_pause_ms(), 1300);
+        s.set("pace", "0.8").unwrap();
         s.set("pause_sentence_ms", "450").unwrap();
         s.set("pause_paragraph_ms", "1200").unwrap();
-        assert_eq!(s.pace_value(), 0.85);
+        assert_eq!(s.pace_value(), 0.8);
         assert_eq!(s.sentence_pause_ms(), 450);
         assert_eq!(s.paragraph_pause_ms(), 1200);
         assert_eq!(s.set("pace", "2").unwrap_err().code(), 1);

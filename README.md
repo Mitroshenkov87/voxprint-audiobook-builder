@@ -8,6 +8,7 @@ separate Python model worker (Qwen3-TTS). Models come only through VOXPrint MDL 
 
 - Build and run: [docs/rust/USAGE.md](docs/rust/USAGE.md)
 - Design, CLI protocol and worker protocol: [docs/rust/DESIGN.md](docs/rust/DESIGN.md)
+- Reading scripts for voice training (RU/EN, PDFs, recording tips): [docs/recording-scripts/](docs/recording-scripts/README.md)
 
 Ready voices (no training needed): Levi and Natan (male), Miriam and Noa (female), Russian, CC0-1.0, from
 [voxprint-voices-ru](https://huggingface.co/Mitroshenkov87/voxprint-voices-ru).

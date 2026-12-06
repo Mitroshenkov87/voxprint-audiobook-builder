@@ -66,7 +66,7 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
     if not torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu":
         raise WorkerError(2, "train: CUDA is not available (training needs an NVIDIA GPU; device=cpu forces CPU)")
     device = "cuda" if torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu" else "cpu"
-    language = str(params.get("language") or "russian")
+    language = str(params.get("language") or "") or detect_language(rows)
     started = time.time()
 
     progress("load_model", 0.0, "loading base model")
@@ -155,6 +155,20 @@ def _rows(dataset_dir: Path) -> list[dict[str, Any]]:
     if not rows:
         raise WorkerError(2, f"train: no clips with transcripts in {dataset_dir}")
     return rows
+
+
+def detect_language(rows: list[dict[str, Any]]) -> str:
+    """`russian` when most letters of the transcripts are Cyrillic, else `english`.
+
+    The training prefill carries a language id, so an English recording must not be trained as Russian.
+    """
+    letters = cyrillic = 0
+    for row in rows:
+        for char in str(row["text"]):
+            if char.isalpha():
+                letters += 1
+                cyrillic += "\u0400" <= char <= "\u04ff"
+    return "russian" if letters and cyrillic * 2 >= letters else "english"
 
 
 def _load(path: str):

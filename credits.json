@@ -328,6 +328,26 @@
       "note": "Weak copyleft. Used unmodified as a Rust crate; source remains in the Cargo cache / crates.io. See licenses/MPL-2.0.txt and the crate appendix.",
       "used": "bundled",
       "flag": "copyleft"
+    },
+    {
+      "id": "uv",
+      "name": "uv (Astral)",
+      "group": "python",
+      "purpose": "Python package and environment manager. The Windows installer ships uv.exe to create the worker's Python 3.14 environment; the Linux installer expects uv on PATH.",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/astral-sh/uv",
+      "note": "Copyright Astral Software Inc. Used unmodified (release binary).",
+      "used": "bundled"
+    },
+    {
+      "id": "inno-setup",
+      "name": "Inno Setup",
+      "group": "installer",
+      "purpose": "Builds the Windows installer; its small setup runtime is part of the installer program.",
+      "license": "Inno Setup License (permissive; the setup programs it creates may be distributed freely)",
+      "url": "https://jrsoftware.org/isinfo.php",
+      "note": "Copyright Jordan Russell and Martijn Laan. Russian and English wizard texts come with Inno Setup.",
+      "used": "bundled"
     }
   ]
 }
