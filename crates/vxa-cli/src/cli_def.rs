@@ -259,9 +259,9 @@ pub enum NarrateCmd {
         /// from the voice.
         #[arg(long)]
         language: Option<String>,
-        /// Tempo mode: unhurried, thoughtful or standard; default: the
-        /// `tempo` setting (thoughtful).
-        #[arg(long, value_parser = ["unhurried", "thoughtful", "standard"])]
+        /// Experimental tempo mode (unhurried, thoughtful or standard); hidden
+        /// and ignored unless VXA_TEMPO_MODES=1. Voices read at their natural pace.
+        #[arg(long, hide = true, value_parser = ["unhurried", "thoughtful", "standard"])]
         tempo: Option<String>,
     },
     /// Narrate one chapter by number.

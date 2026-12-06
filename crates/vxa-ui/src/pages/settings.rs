@@ -122,17 +122,19 @@ impl App {
                 ui,
                 t("Automatic: Russian text uses the optional Russian model when it is installed, everything else the base model. A book can choose its own."),
             );
-            Field::new(t("Tempo"))
-                .layout(FieldLayout::Above)
-                .show(ui, |ui, _| {
-                    Segmented::new(
-                        t("Tempo"),
-                        Bind::bound(&mut self.set_tempo),
-                        &super::tempo_entries(),
-                    )
-                    .show(ui);
-                });
-            kit::hint(ui, super::tempo_hint());
+            if vxa_core::settings::tempo_modes_enabled() {
+                Field::new(t("Tempo"))
+                    .layout(FieldLayout::Above)
+                    .show(ui, |ui, _| {
+                        Segmented::new(
+                            t("Tempo"),
+                            Bind::bound(&mut self.set_tempo),
+                            &super::tempo_entries(),
+                        )
+                        .show(ui);
+                    });
+                kit::hint(ui, super::tempo_hint());
+            }
             Field::new(t("Pause between sentences, ms"))
                 .layout(FieldLayout::Above)
                 .show(ui, |ui, _| {
@@ -217,17 +219,19 @@ impl App {
                             self.browse_program(ui.ctx(), crate::picker::PickFor::MdlPath);
                         }
                     });
-                Field::new(t("Fine tempo, %"))
-                    .layout(FieldLayout::Above)
-                    .show(ui, |ui, _| {
-                        TextField::new(t("Fine tempo, %"), Bind::bound(&mut self.set_tempo_fine))
-                            .sizing(Sizing::FillWidth)
-                            .show(ui);
-                    });
-                kit::hint(
-                    ui,
-                    t("From -10 (a little slower) to 10 (a little faster) within the chosen tempo; 0 by default. It moves the voice towards the neighbouring tempo and shortens or lengthens the pauses."),
-                );
+                if vxa_core::settings::tempo_modes_enabled() {
+                    Field::new(t("Fine tempo, %"))
+                        .layout(FieldLayout::Above)
+                        .show(ui, |ui, _| {
+                            TextField::new(t("Fine tempo, %"), Bind::bound(&mut self.set_tempo_fine))
+                                .sizing(Sizing::FillWidth)
+                                .show(ui);
+                        });
+                    kit::hint(
+                        ui,
+                        t("From -10 (a little slower) to 10 (a little faster) within the chosen tempo; 0 by default. It moves the voice towards the neighbouring tempo and shortens or lengthens the pauses."),
+                    );
+                }
                 Field::new(t("Pace"))
                     .layout(FieldLayout::Above)
                     .show(ui, |ui, _| {
@@ -319,6 +323,9 @@ impl App {
             ("python", &self.set_python),
             ("mdl", &self.set_mdl),
         ] {
+            if key.starts_with("tempo") && !vxa_core::settings::tempo_modes_enabled() {
+                continue;
+            }
             if current(key) != *edit {
                 changed.push((key.to_string(), edit.clone()));
             }
