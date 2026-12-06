@@ -1407,134 +1407,134 @@
     },
     {
       "id": "llama-cpp-cuda",
-      "display_name": "llama.cpp b11476 (CUDA 13)",
+      "display_name": "llama.cpp b13028 (CUDA 13)",
       "version": "1",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "llama.cpp b11476 (CUDA 13)",
+      "label": "llama.cpp b13028 (CUDA 13)",
       "purpose": "GGUF runtime for NVIDIA GPUs (default).",
       "group": "runtime",
       "license": "MIT",
       "files": [
         {
-          "path": "runtime/llama-b11476-bin-ubuntu-cuda-13.4-x64.tar.gz",
-          "size": 152531760,
-          "sha256": "7d87d14e992939f8b86fc3cf5436ed76a7b29c12e70be033e8dabbc6fd8f9c5c",
+          "path": "runtime/llama-b13028-bin-ubuntu-cuda-13.5-x64.tar.gz",
+          "size": 233885281,
+          "sha256": "bbbda8da756b4cfdc4b2a14533e9aa5e00d87f7d0ef9bdfe8a88ae7148523b9b",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-ubuntu-cuda-13.4-x64.tar.gz"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/llama-b13028-bin-ubuntu-cuda-13.5-x64.tar.gz"
           ]
         }
       ]
     },
     {
       "id": "llama-cpp-vulkan",
-      "display_name": "llama.cpp b11476 (Vulkan)",
+      "display_name": "llama.cpp b13028 (Vulkan)",
       "version": "1",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "llama.cpp b11476 (Vulkan)",
+      "label": "llama.cpp b13028 (Vulkan)",
       "purpose": "GGUF runtime on Vulkan (any GPU with a Vulkan driver).",
       "group": "runtime",
       "license": "MIT",
       "files": [
         {
-          "path": "runtime/llama-b11476-bin-ubuntu-vulkan-x64.tar.gz",
-          "size": 31684207,
-          "sha256": "5bb4306d7917f33e81efda02e6f791ae6a82e86bee121227a3ab2b4e8e40427f",
+          "path": "runtime/llama-b13028-bin-ubuntu-vulkan-x64.tar.gz",
+          "size": 36597921,
+          "sha256": "f178a8b1939dbe9c4dc139b21d2b79245a70611cf8268ea8043c2d98ddfaad20",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-ubuntu-vulkan-x64.tar.gz"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/llama-b13028-bin-ubuntu-vulkan-x64.tar.gz"
           ]
         }
       ]
     },
     {
       "id": "llama-cpp-cpu",
-      "display_name": "llama.cpp b11476 (CPU)",
+      "display_name": "llama.cpp b13028 (CPU)",
       "version": "1",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "llama.cpp b11476 (CPU)",
+      "label": "llama.cpp b13028 (CPU)",
       "purpose": "GGUF runtime on the CPU.",
       "group": "runtime",
       "license": "MIT",
       "files": [
         {
-          "path": "runtime/llama-b11476-bin-ubuntu-x64.tar.gz",
-          "size": 17737286,
-          "sha256": "2cda5ff9363967f1aba5b5b096032e1b7d9eb568b011769282bf34e4f1cf4b5e",
+          "path": "runtime/llama-b13028-bin-ubuntu-x64.tar.gz",
+          "size": 23817324,
+          "sha256": "58b1de58726b5b19666cfb636d432b32723592e3204e54903a93f2fc2c2d482a",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-ubuntu-x64.tar.gz"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/llama-b13028-bin-ubuntu-x64.tar.gz"
           ]
         }
       ]
     },
     {
       "id": "llama-cpp-cuda-win",
-      "display_name": "llama.cpp b11476 (CUDA 13, Windows)",
+      "display_name": "llama.cpp b13028 (CUDA 13, Windows)",
       "version": "1",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "llama.cpp b11476 (CUDA 13, Windows)",
+      "label": "llama.cpp b13028 (CUDA 13, Windows)",
       "purpose": "GGUF runtime for NVIDIA GPUs on Windows (default), with the CUDA runtime files.",
       "group": "runtime",
       "license": "MIT",
       "files": [
         {
-          "path": "runtime/llama-b11476-bin-win-cuda-13.4-x64.zip",
-          "size": 153139193,
-          "sha256": "0f947f51ece3b807a7f556dbdf45dc1a7f31aa6ea265657639007a33ef1ce5e0",
+          "path": "runtime/llama-b13028-bin-win-cuda-13.5-x64.zip",
+          "size": 234981242,
+          "sha256": "8c0562bb54d17a3c0f83ab710218428d0f85c798d41d72213713d0cbb063f07b",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-win-cuda-13.4-x64.zip"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/llama-b13028-bin-win-cuda-13.5-x64.zip"
           ]
         },
         {
-          "path": "runtime/cudart-llama-bin-win-cuda-13.4-x64.zip",
-          "size": 423535356,
-          "sha256": "738f8c251ac22b70c3ae6f83a10cf222725df0395246a2cf58f32bdb85fbe668",
+          "path": "runtime/cudart-llama-bin-win-cuda-13.5-x64.zip",
+          "size": 426314199,
+          "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/cudart-llama-bin-win-cuda-13.4-x64.zip"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/cudart-llama-bin-win-cuda-13.5-x64.zip"
           ]
         }
       ]
     },
     {
       "id": "llama-cpp-vulkan-win",
-      "display_name": "llama.cpp b11476 (Vulkan, Windows)",
+      "display_name": "llama.cpp b13028 (Vulkan, Windows)",
       "version": "1",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "llama.cpp b11476 (Vulkan, Windows)",
+      "label": "llama.cpp b13028 (Vulkan, Windows)",
       "purpose": "GGUF runtime on Vulkan for Windows (any GPU with a Vulkan driver).",
       "group": "runtime",
       "license": "MIT",
       "files": [
         {
-          "path": "runtime/llama-b11476-bin-win-vulkan-x64.zip",
-          "size": 33380424,
-          "sha256": "5c71e7b749697da4a8d46e9ee55486845cbba27c9dfbecb4007f31ba6610d523",
+          "path": "runtime/llama-b13028-bin-win-vulkan-x64.zip",
+          "size": 38679865,
+          "sha256": "1b8792646e85119bb9d0e87377e4865e7093de3e53aa069b19cfb68f488881ae",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-win-vulkan-x64.zip"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/llama-b13028-bin-win-vulkan-x64.zip"
           ]
         }
       ]
     },
     {
       "id": "llama-cpp-cpu-win",
-      "display_name": "llama.cpp b11476 (CPU, Windows)",
+      "display_name": "llama.cpp b13028 (CPU, Windows)",
       "version": "1",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "llama.cpp b11476 (CPU, Windows)",
+      "label": "llama.cpp b13028 (CPU, Windows)",
       "purpose": "GGUF runtime on the CPU for Windows.",
       "group": "runtime",
       "license": "MIT",
       "files": [
         {
-          "path": "runtime/llama-b11476-bin-win-cpu-x64.zip",
-          "size": 19441535,
-          "sha256": "a23e548c6b3525c38bcfeceaff919786ae06741857043cb670279b70100e5483",
+          "path": "runtime/llama-b13028-bin-win-cpu-x64.zip",
+          "size": 25631258,
+          "sha256": "8fccb694f9e41a3752b46786a58ecd86b8d4501ff8eea8e82f767d2546cf430d",
           "mirrors": [
-            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-win-cpu-x64.zip"
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13028/llama-b13028-bin-win-cpu-x64.zip"
           ]
         }
       ]
