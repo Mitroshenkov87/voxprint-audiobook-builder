@@ -19,7 +19,7 @@ use crate::paths;
 use crate::settings::Settings;
 
 /// Locate the `voxprint-mdl` binary: `settings.mdl`, `$VXA_MDL`,
-/// `<worker venv>/bin/voxprint-mdl`, then `PATH`.
+/// the worker venv's `voxprint-mdl` (`.venv/bin`, `.venv\Scripts` on Windows), then `PATH`.
 pub fn locate(settings: &Settings) -> Result<PathBuf> {
     if !settings.mdl.is_empty() {
         let path = PathBuf::from(&settings.mdl);
@@ -40,11 +40,10 @@ pub fn locate(settings: &Settings) -> Result<PathBuf> {
             "VXA_MDL does not point at a file".to_string(),
         ));
     }
-    if let Some(worker_dir) = paths::worker_dir_from(&settings.worker_dir) {
-        let candidate = worker_dir.join(".venv/bin/voxprint-mdl");
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
+    if let Some(worker_dir) = paths::worker_dir_from(&settings.worker_dir)
+        && let Some(candidate) = paths::venv_program(&worker_dir, "voxprint-mdl")
+    {
+        return Ok(candidate);
     }
     paths::find_on_path("voxprint-mdl").ok_or_else(|| {
         VxaError::failed(
@@ -72,6 +71,7 @@ pub fn download(model_ids: &[String], sink: &mut dyn Sink, cancel: &AtomicBool) 
     };
 
     let mut cmd = Command::new(&mdl);
+    paths::apply_ca_bundle(&mut cmd, &mdl);
     cmd.arg("--json")
         .arg("download")
         .arg("--manifest")

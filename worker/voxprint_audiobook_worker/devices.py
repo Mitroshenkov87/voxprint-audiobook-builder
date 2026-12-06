@@ -36,7 +36,36 @@ def _total_ram_bytes() -> int:
     try:
         return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     except (AttributeError, OSError, ValueError):
+        return _windows_ram_bytes()
+
+
+def _windows_ram_bytes() -> int:
+    """Total physical memory on Windows (GlobalMemoryStatusEx); 0 elsewhere or on failure."""
+    if os.name != "nt":
         return 0
+    import ctypes
+
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [  # noqa: RUF012
+            ("length", ctypes.c_ulong),
+            ("memory_load", ctypes.c_ulong),
+            ("total_phys", ctypes.c_ulonglong),
+            ("avail_phys", ctypes.c_ulonglong),
+            ("total_page_file", ctypes.c_ulonglong),
+            ("avail_page_file", ctypes.c_ulonglong),
+            ("total_virtual", ctypes.c_ulonglong),
+            ("avail_virtual", ctypes.c_ulonglong),
+            ("avail_extended_virtual", ctypes.c_ulonglong),
+        ]
+
+    status = MemoryStatus()
+    status.length = ctypes.sizeof(MemoryStatus)
+    try:
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):  # type: ignore[attr-defined]
+            return int(status.total_phys)
+    except (AttributeError, OSError):
+        pass
+    return 0
 
 
 def _cuda() -> dict[str, Any]:

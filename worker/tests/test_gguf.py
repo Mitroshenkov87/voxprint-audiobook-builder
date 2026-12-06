@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import tarfile
 from pathlib import Path
 
@@ -72,6 +73,9 @@ def test_answer_text_drops_thinking_channel():
         gguf.answer_text("<|channel>thought\n* still planning")
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="fake runtime is a shell script; the catalog llama.cpp runtimes are Linux builds"
+)
 def test_llm_generate_end_to_end_with_fake_runtime(worker, tmp_path):
     home, mdl_json = _fake_store(tmp_path)
     rid = worker.send(

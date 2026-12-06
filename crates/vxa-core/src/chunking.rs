@@ -145,9 +145,9 @@ pub enum Pause {
 /// Silence after a cut between words, milliseconds.
 pub const SOFT_MS: u32 = 120;
 /// Silence after a comma, milliseconds.
-pub const COMMA_MS: u32 = 250;
+pub const COMMA_MS: u32 = 380;
 /// Silence after a colon, semicolon or dash, milliseconds.
-pub const COLON_MS: u32 = 350;
+pub const COLON_MS: u32 = 480;
 
 impl Pause {
     /// Pause length in milliseconds for the user's sentence and paragraph

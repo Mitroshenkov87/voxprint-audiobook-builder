@@ -26,9 +26,16 @@ fn worker_dir() -> PathBuf {
 }
 
 fn worker_python() -> String {
-    let venv = worker_dir().join(".venv/bin/python");
+    let dir = worker_dir();
+    let venv = if cfg!(windows) {
+        dir.join(".venv/Scripts/python.exe")
+    } else {
+        dir.join(".venv/bin/python")
+    };
     if venv.is_file() {
         venv.to_string_lossy().into_owned()
+    } else if cfg!(windows) {
+        "python".to_string()
     } else {
         "python3".to_string()
     }
@@ -1359,6 +1366,11 @@ fn pace_and_pauses_change_the_chapter_length() {
         &env,
         &["--json", "settings", "set", "advanced.chunk_chars", "40"],
     );
+    // The default is no time stretch (a calm delivery comes from the voice, not from stretching).
+    assert_eq!(
+        run_ok(&env, &["--json", "settings", "get", "pace"])["value"],
+        "1.0"
+    );
     let normal = seconds(&["narrate", "chapter", "1"]);
     run_ok(
         &env,
@@ -1368,7 +1380,7 @@ fn pace_and_pauses_change_the_chapter_length() {
     assert!(long_pauses > normal + 0.5, "{long_pauses} vs {normal}");
     run_ok(
         &env,
-        &["--json", "settings", "set", "pause_sentence_ms", "300"],
+        &["--json", "settings", "set", "pause_sentence_ms", "750"],
     );
     run_ok(&env, &["--json", "settings", "set", "pace", "0.8"]);
     let slow = seconds(&["narrate", "chapter", "1"]);

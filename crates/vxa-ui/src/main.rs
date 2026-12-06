@@ -1,5 +1,8 @@
 //! `voxprint-audiobook-ui`: the desktop UI of the `VOXPrint` Audiobook Builder.
 
+// The Windows release build is a GUI program (no console window when started from the Start menu).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -40,7 +43,25 @@ struct Args {
     page: Option<String>,
 }
 
+/// A GUI-subsystem program has no console of its own; when started from a terminal, borrow that
+/// terminal's so `--help`, `--version`, `--script` results and errors are visible there.
+#[cfg(all(windows, not(debug_assertions)))]
+fn attach_parent_console() {
+    unsafe extern "system" {
+        fn AttachConsole(process_id: u32) -> i32;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    // SAFETY: plain kernel32 call with no pointers; failing (no parent console) is fine.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
+
+#[cfg(not(all(windows, not(debug_assertions))))]
+fn attach_parent_console() {}
+
 fn main() {
+    attach_parent_console();
     let args = Args::parse();
 
     if let Some(engine) = &args.engine {

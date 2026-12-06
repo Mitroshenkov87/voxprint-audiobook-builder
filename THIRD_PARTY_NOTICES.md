@@ -269,6 +269,24 @@ into `licenses/rust-crates.md`.
 * Status: declared, not imported by this app
 * Note: This is a Python wrapper. The SoX C program, if present on the system, is GPL and is not shipped with this app.
 
+### uv (Astral)
+
+* Purpose: Python package and environment manager. The Windows installer ships uv.exe to create the worker's Python 3.14 environment; the Linux installer expects uv on PATH.
+* Licence: MIT OR Apache-2.0
+* Project: <https://github.com/astral-sh/uv>
+* Status: bundled
+* Note: Copyright Astral Software Inc. Used unmodified (release binary).
+
+## Windows installer
+
+### Inno Setup
+
+* Purpose: Builds the Windows installer; its small setup runtime is part of the installer program.
+* Licence: Inno Setup License (permissive; the setup programs it creates may be distributed freely)
+* Project: <https://jrsoftware.org/isinfo.php>
+* Status: bundled
+* Note: Copyright Jordan Russell and Martijn Laan. Russian and English wizard texts come with Inno Setup.
+
 ## Rust crates called out separately
 
 ### option-ext (Rust crate)
