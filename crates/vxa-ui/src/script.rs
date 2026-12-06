@@ -171,6 +171,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             dir: dir("dir"),
             format: req_str("format")?,
             out: PathBuf::from(req_str("out")?),
+            keep_working: false,
         }),
         "model list" => Ok(Action::ModelList),
         "model needs" => Ok(Action::ModelNeeds {

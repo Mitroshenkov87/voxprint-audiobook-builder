@@ -37,12 +37,16 @@ The **Book** page always shows one card at the top: **Next: ...** with the one b
 2. **Choose who reads it.** In **Narrator voice** pick a voice and press **Listen** to hear it. Then press
    **Narrate the book**. This takes a while; you can use the computer meanwhile. If you stop, the next start continues
    where it stopped.
-3. **Save the audiobook.** When all chapters are done, press **Save the audiobook…**. Choose **MP3** (plays everywhere)
-   or **M4B** (audiobook players; keeps chapter marks).
-   MP3 and M4B need the free audio converter (ffmpeg). The Windows installer gets it for you; if the app says it is
-   missing, open **Downloads** and get **Audio converter (ffmpeg)**.
+3. **Save the audiobook.** When all chapters are done, press **Save the audiobook…**. Choose **MP3** (plays everywhere),
+   **M4B** (audiobook players; keeps chapter marks), **FLAC** (lossless) or **WAV**.
+   Only MP3 and M4B need the free audio converter (ffmpeg); FLAC and WAV are written by the app itself. The Windows
+   installer gets ffmpeg for you; if the app says it is missing, open **Downloads** and get **Audio converter (ffmpeg)**.
 
-To continue later: **Continue a book I started…** on the welcome screen, or **Open another book…** on the Book page.
+**What stays on your disk.** While it narrates, the app keeps each chapter as a lossless FLAC file in the `audio`
+folder of the book folder (about half the size of the same audio as WAV). As soon as the audiobook is saved, the app
+deletes those working chapter files to free disk space, and the chapters show **Saved**. To save the book again, for
+example in another format, you have to narrate it again, so save it in the format you need. Books made by older
+versions, with WAV chapters, still work.
 
 ## 4. The voices
 
@@ -97,7 +101,6 @@ The app explains every problem in plain words and says what to do. The most comm
 - **Voice speed modes** (for example unhurried / calm / brisk). The narration model has no rate control, so each voice
   reads at its reader's natural pace. Speed modes may come with a future model that can control the reading rate.
 - **Finer voice settings.**
-- **Working chapter files saved as FLAC instead of WAV** (lossless, about half the disk space, no ffmpeg needed).
 
 ## Command line
 
@@ -127,7 +130,7 @@ Without `--yes` a download command only prints what it would fetch.
     voxprint-audiobook --project ~/Audiobooks/my-book export --format mp3 --out ~/Audiobooks/my-book.mp3
 
 On Windows write the paths as `C:\Users\you\Documents\VOXPrint Audiobooks\my-book`. `chapters list` shows the chapters,
-`narrate chapter 3` narrates one chapter, `--format` accepts `wav`, `flac`, `mp3` and `m4b`. To continue a book you
+`narrate chapter 3` narrates one chapter, `--format` accepts `wav`, `flac`, `mp3` and `m4b` (only `mp3` and `m4b` need ffmpeg). A successful `export` deletes the working chapter files (`audio/chapter-*.flac`), and `chapters list` then shows the chapters as exported; add `--keep-audio` to keep them, for example to export a second format. Without it you must narrate again to export again. To continue a book you
 started, run the same `narrate book` command again: finished parts are kept. `project show` prints the book's state.
 
 **The voices (section 4)**

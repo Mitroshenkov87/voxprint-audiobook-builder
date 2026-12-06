@@ -67,6 +67,8 @@ pub(crate) struct ChapterRow {
     pub index: u32,
     pub title: String,
     pub audio: Option<String>,
+    /// Saved as an audiobook; the working audio was deleted.
+    pub exported: bool,
 }
 
 /// One voice card (from `voice list`).
@@ -941,6 +943,10 @@ impl App {
                                 index: row.get("index").and_then(Value::as_u64).unwrap_or(0) as u32,
                                 title: str_field(row.get("title")),
                                 audio: opt_str_field(row.get("audio")),
+                                exported: row
+                                    .get("exported")
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false),
                             })
                             .collect()
                     });

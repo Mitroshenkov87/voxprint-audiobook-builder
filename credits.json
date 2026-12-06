@@ -400,6 +400,26 @@
       "flag": "copyleft"
     },
     {
+      "id": "flacenc",
+      "name": "flacenc (Rust crate)",
+      "group": "rust",
+      "purpose": "Lossless FLAC encoder (pure Rust): working chapter audio and FLAC export, no ffmpeg needed.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/yotarok/flacenc-rs",
+      "note": "Used unmodified as a Rust crate.",
+      "used": "bundled"
+    },
+    {
+      "id": "claxon",
+      "name": "claxon (Rust crate)",
+      "group": "rust",
+      "purpose": "FLAC decoder (pure Rust): reading the working chapter audio back for playback checks, joining and export.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/ruuda/claxon",
+      "note": "Used unmodified as a Rust crate.",
+      "used": "bundled"
+    },
+    {
       "id": "uv",
       "name": "uv (Astral)",
       "group": "python",

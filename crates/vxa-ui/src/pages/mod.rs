@@ -425,6 +425,7 @@ impl App {
                     dir: self.project_path(),
                     format: self.export_format.clone(),
                     out: path,
+                    keep_working: false,
                 },
                 Purpose::Result,
             ),

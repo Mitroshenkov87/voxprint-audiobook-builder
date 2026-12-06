@@ -72,7 +72,11 @@ impl App {
             self.book_empty(ui);
             return;
         };
-        let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
+        let done = self
+            .chapters
+            .iter()
+            .filter(|c| c.audio.is_some() || c.exported)
+            .count();
         let subtitle = tf("{} chapters · {} narrated", &[&self.chapters.len(), &done]);
         let title = if project.title.is_empty() {
             t("Book").to_string()
@@ -246,7 +250,11 @@ impl App {
         let has_voice = self.project.as_ref().is_some_and(|p| p.voice.is_some());
         let any_ready_voice = self.voices.iter().any(|v| v.ready);
         let total = self.chapters.len();
-        let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
+        let done = self
+            .chapters
+            .iter()
+            .filter(|c| c.audio.is_some() || c.exported)
+            .count();
         let (text, button): (&str, Option<(&str, NextCmd)>) = if total == 0 {
             (
                 t("Next: add the book's text."),
@@ -273,6 +281,13 @@ impl App {
             (
                 t("Next: narrate the book. It takes a while; you can stop and continue later."),
                 Some((t("Narrate the book"), NextCmd::Narrate)),
+            )
+        } else if !self.chapters.iter().any(|c| c.audio.is_some()) {
+            (
+                t(
+                    "The audiobook is saved. The working chapter files were deleted to free disk space; to save it again, narrate the book again.",
+                ),
+                Some((t("Narrate the book again"), NextCmd::Narrate)),
             )
         } else {
             (
@@ -352,6 +367,7 @@ impl App {
                                     cmd = Some(ChapterCmd::Play(audio.clone()));
                                 }
                             }
+                            None if chapter.exported => kit::badge(ui, t("Saved"), Tone::Good),
                             None => kit::badge(ui, t("Waiting"), Tone::Neutral),
                         }
                     });
@@ -650,7 +666,11 @@ impl App {
                     .show(ui)
                     .clicked();
             } else {
-                let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
+                let done = self
+                    .chapters
+                    .iter()
+                    .filter(|c| c.audio.is_some() || c.exported)
+                    .count();
                 if self.chapters.is_empty() {
                     kit::hint(ui, t("Import a text first."));
                 } else {
@@ -735,12 +755,17 @@ impl App {
             let formats = [
                 Entry::new("mp3".to_string(), "MP3"),
                 Entry::new("m4b".to_string(), "M4B"),
+                Entry::new("flac".to_string(), "FLAC"),
                 Entry::new("wav".to_string(), "WAV"),
             ];
             Segmented::new(t("Format"), Bind::bound(&mut self.export_format), &formats).show(ui);
             kit::hint(
                 ui,
                 t("Chapters are joined in order; M4B keeps chapter marks."),
+            );
+            kit::hint(
+                ui,
+                t("After saving, the working chapter files are deleted to free disk space. To save the book again (for example in another format), narrate it again."),
             );
             export = Button::new(t("Export…"))
                 .icon(icon("arrow_down"))
