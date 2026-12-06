@@ -5,46 +5,80 @@
     python tools/check_script_coverage.py docs/recording-scripts/Voxprint-RecordingScript-en.txt
 
 Counts only the text a speaker really reads (no [hints], no === headers, no speaker tags, no
-consent block).  RU: letters, hard/soft consonant pairs, vowels, shch/ts/ch/zh/sh.  EN: the 39
+voice-owner statement), in the main blocks without the tempo blocks.  Also checks the three tempo
+blocks (same sentences, a time guide on every line) and that no line outside the optional swearing
+block mentions human relationships, love or family (owner rule t80u).  RU: letters, hard/soft consonant pairs, vowels, shch/ts/ch/zh/sh.  EN: the 39
 ARPAbet phonemes from CMUdict (pip install cmudict; the check is skipped without it).
 Exit code 1 when something is below its threshold.
 """
 import re
 import sys
 from collections import Counter
+from pathlib import Path
 
-BLOCK_RE = re.compile(r"^===\s*(?:БЛОК|BLOCK)\s+(\d+)", re.I)
-HINT_RE = re.compile(r"^\s*\[.*\]\s*$")
-SPEAKER_RE = re.compile(r"^\[[^\]]*\]$")
-STRESS = "\u0301"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from split_recording import BLOCK_RE, block_kind, script_entries  # noqa: E402
+
+# t80u (owner, 2026-12-06): the training text is neutral, nothing about human relationships, love or personal
+# feelings. Set expressions in the optional swearing block are exempt (they are interjections, not about people).
+RELATION_RE = re.compile(
+    r"\b(любов\w*|любим\w*|влюб\w*|поцел\w*|свидани\w*|мам[аыеуо]\w*|папа|папы|папе|папу|папой|отец|отц\w*|сын|сына|сыну|сыном|сынок|дочь|дочер\w*|дочк\w*|жен[аыуе]\w*|"
+    r"муж\b|мужа|мужу|бабушк\w*|дедушк\w*|брат\w*|сестр\w*|друг(?!\s+друг)|друз\w*|подруг\w*|близк\w*|"
+    r"love|loved|lover\w*|loving|kiss\w*|darling|sweetheart|mother|father|mum|dad|son|daughter|wife|husband|grandm\w*|grandf\w*|"
+    r"brother|sister|sibling\w*|friend\w*|boyfriend|girlfriend)\b",
+    re.I,
+)
 
 
-def read_blocks(path):
-    """-> {block_number: [spoken lines]} ; lines are the text without [bracket hints]."""
-    blocks, cur = {}, 0
+def swearing_block(header):
+    up = header.upper()
+    return "МАТ" in up.split() or "SWEARING" in up
+
+
+def read_entries(path):
+    """Spoken lines with their block number, kind and tempo tag, plus the block headers."""
+    headers = {}
     for raw in open(path, encoding="utf-8"):
-        line = raw.strip()
-        m = BLOCK_RE.match(line)
+        m = BLOCK_RE.match(raw.strip())
         if m:
-            cur = int(m.group(1))
-            blocks[cur] = []
-            continue
-        if not line or line.startswith("===") or HINT_RE.match(line) or cur == 0:
-            continue
-        line = re.sub(r"\s*\[[^\]]*\]", "", line).replace(STRESS, "")
-        blocks[cur].append(line)
-    return blocks
+            headers[int(m.group(1))] = raw.strip()
+    return script_entries(path), headers
 
 
-def spoken_lines(blocks, with_optional):
-    out = []
-    for n, lines in sorted(blocks.items()):
-        if n in (16, 17) and not with_optional:
-            continue
-        if n >= 18:  # voice-owner statement: not training text
-            continue
-        out.extend(lines)
-    return out
+def spoken_lines(entries, with_optional):
+    """Coverage text: the main blocks without the tempo blocks (they repeat one set of sentences)."""
+    return [e["text"] for e in entries if not e["tempo"] and (with_optional or e["kind"] == "main")]
+
+
+def tempo_report(entries):
+    """The three tempo blocks: present, the same sentences in each, a time guide on every line, slow >= fast."""
+    by_tag = {t: [e for e in entries if e["tempo"] == t] for t in ("slow", "normal", "fast")}
+    problems = []
+    for tag, items in by_tag.items():
+        if not items:
+            problems.append(f"no {tag} tempo block")
+    texts = {t: [e["text"] for e in items] for t, items in by_tag.items()}
+    if texts["slow"] != texts["normal"] or texts["normal"] != texts["fast"]:
+        problems.append("the tempo blocks do not have the same sentences in the same order")
+    for items in by_tag.values():
+        problems += [f"block {e['block']} line {e['index']}: no time guide [≈ N s]" for e in items if e["target_s"] is None]
+    if not problems:
+        for s, n, f in zip(by_tag["slow"], by_tag["normal"], by_tag["fast"]):
+            if not s["target_s"] >= n["target_s"] >= f["target_s"]:
+                problems.append(f"line {s['index']}: time guides are not slow >= thoughtful >= brisk")
+        print(f"tempo blocks: {len(texts['slow'])} sentences x 3 tempos, time guides "
+              f"{sum(e['target_s'] for e in by_tag['slow']):.0f} / {sum(e['target_s'] for e in by_tag['normal']):.0f} / "
+              f"{sum(e['target_s'] for e in by_tag['fast']):.0f} s")
+    print("tempo problems:", ", ".join(problems) or "none")
+    return problems
+
+
+def neutrality_report(entries, headers):
+    hits = [f"block {e['block']}: {m.group(0)!r} in {e['text'][:60]!r}"
+            for e in entries if not swearing_block(headers.get(e["block"], ""))
+            for m in [RELATION_RE.search(e["text"])] if m]
+    print("relationship words (t80u):", "; ".join(hits) or "none")
+    return [f"relationship word {h}" for h in hits]
 
 
 RU_CONS = "бвгдзклмнпрстфх"
@@ -130,17 +164,20 @@ def main():
         return 2
     path = sys.argv[1]
     lang = "ru" if re.search(r"[а-яё]", open(path, encoding="utf-8").read(2000), re.I) else "en"
-    blocks = read_blocks(path)
+    entries, headers = read_entries(path)
     bad = []
     for opt in (False, True):
-        lines = spoken_lines(blocks, opt)
-        print(f"\n== {path}  ({'with' if opt else 'without'} optional blocks 16-17) ==")
+        lines = spoken_lines(entries, opt)
+        print(f"\n== {path}  ({'with' if opt else 'without'} optional blocks; tempo blocks counted separately) ==")
         prosody(lines)
         thr = 4 if lang == "ru" else EN_MIN
         r = ru_report(lines, thr) if lang == "ru" else en_report(lines, thr)
         if not opt:
             bad = r
-    print("\nRESULT:", "OK" if not bad else "gaps in main blocks 1-15: " + ", ".join(bad))
+    print()
+    bad += tempo_report(entries)
+    bad += neutrality_report(entries, headers)
+    print("\nRESULT:", "OK" if not bad else "problems: " + ", ".join(bad))
     return 1 if bad else 0
 
 

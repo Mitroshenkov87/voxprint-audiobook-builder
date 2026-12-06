@@ -73,6 +73,8 @@ struct TestEnv {
     home: PathBuf,
     config: PathBuf,
     projects: PathBuf,
+    /// Turn the experimental tempo modes on (`VXA_TEMPO_MODES=1`).
+    tempo_modes: bool,
 }
 
 impl TestEnv {
@@ -84,6 +86,7 @@ impl TestEnv {
             home: home.path().to_path_buf(),
             config: config.path().to_path_buf(),
             projects: projects.path().to_path_buf(),
+            tempo_modes: false,
             _home: home,
             _config: config,
             _projects: projects,
@@ -105,6 +108,11 @@ impl TestEnv {
             .env_remove("VXA_MDL_JSON")
             .env_remove("VXA_APP_DIR")
             .env_remove("VXA_DEVICE");
+        if self.tempo_modes {
+            cmd.env("VXA_TEMPO_MODES", "1");
+        } else {
+            cmd.env_remove("VXA_TEMPO_MODES");
+        }
         cmd
     }
 
@@ -205,14 +213,70 @@ fn make_project(env: &TestEnv, name: &str) -> PathBuf {
     dir
 }
 
+/// Duration of a WAV or FLAC file.
 fn wav_seconds(path: &Path) -> f64 {
-    let mut reader = hound::WavReader::open(path).expect("valid wav");
-    let spec = reader.spec();
-    let samples = reader.samples::<i16>().count() as f64;
-    samples / f64::from(spec.channels) / f64::from(spec.sample_rate)
+    vxa_core::audio::wav_seconds(path).expect("valid wav or flac")
 }
 
 // ---------- worker-independent tests ----------
+
+#[test]
+fn the_book_language_follows_the_imported_text() {
+    let env = TestEnv::new();
+    let dir = env.project_dir("lang");
+    let dir_str = dir.to_string_lossy().into_owned();
+    // A new book gets the default (ru); an English text turns it into en.
+    let created = run_ok(&env, &["--json", "project", "create", &dir_str]);
+    assert_eq!(created["language"], "ru");
+    let source = env.projects.join("english.txt");
+    std::fs::write(
+        &source,
+        "Good news from the world of technology: the bulletin for today. Computers keep getting smaller.",
+    )
+    .unwrap();
+    let source_str = source.to_string_lossy().into_owned();
+    let imported = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "text",
+            "import",
+            &source_str,
+        ],
+    );
+    assert_eq!(imported["language"], "en");
+    let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
+    assert_eq!(shown["language"], "en");
+
+    // Russian text keeps (or sets) ru, even when the book said en.
+    let ru_dir = env.project_dir("lang-ru");
+    let ru_str = ru_dir.to_string_lossy().into_owned();
+    run_ok(
+        &env,
+        &["--json", "project", "create", &ru_str, "--language", "en"],
+    );
+    let ru_source = env.projects.join("russian.txt");
+    std::fs::write(
+        &ru_source,
+        "Хорошие новости из мира технологий: выпуск на сегодня. Компьютеры становятся всё меньше.",
+    )
+    .unwrap();
+    let ru_source_str = ru_source.to_string_lossy().into_owned();
+    let imported = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &ru_str,
+            "text",
+            "import",
+            &ru_source_str,
+        ],
+    );
+    assert_eq!(imported["language"], "ru");
+}
 
 #[test]
 fn project_create_import_split_list() {
@@ -241,7 +305,7 @@ fn voice_list_catalog() {
     let env = TestEnv::new();
     let result = run_ok(&env, &["--json", "voice", "list"]);
     let voices = result["voices"].as_array().unwrap();
-    assert_eq!(voices.len(), 6);
+    assert_eq!(voices.len(), 12);
     for voice in voices {
         assert_eq!(voice["license"], "CC0-1.0");
         assert!(voice["licence_tag"].is_null());
@@ -249,13 +313,18 @@ fn voice_list_catalog() {
 
     let ready = run_ok(&env, &["--json", "voice", "list", "--ready"]);
     let ready = ready["voices"].as_array().unwrap();
-    assert_eq!(ready.len(), 4);
+    assert_eq!(ready.len(), 12);
+    assert!(
+        ready
+            .iter()
+            .all(|v| ["calm", "medium", "brisk"].contains(&v["pace"].as_str().unwrap_or("")))
+    );
     let male = ready.iter().filter(|v| v["gender"] == "male").count();
     let female = ready.iter().filter(|v| v["gender"] == "female").count();
-    assert_eq!((male, female), (2, 2));
+    assert_eq!((male, female), (6, 6));
 
     let men = run_ok(&env, &["--json", "voice", "list", "--gender", "male"]);
-    assert_eq!(men["voices"].as_array().unwrap().len(), 3);
+    assert_eq!(men["voices"].as_array().unwrap().len(), 6);
 }
 
 #[test]
@@ -320,7 +389,8 @@ fn models_list_needs_and_download_plan() {
     let env = TestEnv::new();
     let list = run_ok(&env, &["--json", "model", "list"]);
     let models = list["models"].as_array().unwrap();
-    assert_eq!(models.len(), 13);
+    // 19 everywhere, plus the Windows-only ffmpeg download.
+    assert_eq!(models.len(), if cfg!(windows) { 20 } else { 19 });
     let base = models
         .iter()
         .find(|m| m["id"] == "qwen3-tts-1.7b-base")
@@ -335,16 +405,16 @@ fn models_list_needs_and_download_plan() {
 
     let needs = run_ok(
         &env,
-        &["--json", "model", "needs", "--feature", "narrate:levi"],
+        &["--json", "model", "needs", "--feature", "narrate:seremet"],
     );
     let parts = needs["parts"].as_array().unwrap();
     assert_eq!(parts.len(), 2);
     assert_eq!(parts[0]["id"], "qwen3-tts-1.7b-base");
-    assert_eq!(parts[1]["id"], "voice-levi");
+    assert_eq!(parts[1]["id"], "voice-seremet");
     assert!(needs["total_bytes"].as_u64().unwrap() > 0);
 
     // Without --yes: plan only, confirmed false, nothing is spawned.
-    let plan = run_ok(&env, &["--json", "model", "download", "voice-levi"]);
+    let plan = run_ok(&env, &["--json", "model", "download", "voice-seremet"]);
     assert_eq!(plan["confirmed"], Value::Bool(false));
     assert_eq!(plan["plan"].as_array().unwrap().len(), 1);
     assert_eq!(plan["plan"][0]["license"], "CC0-1.0");
@@ -616,7 +686,7 @@ fn actions_cover_every_subcommand() {
         cli_paths, registry_paths,
         "REGISTRY and clap subcommands diverge"
     );
-    assert_eq!(registry_paths.len(), 37);
+    assert_eq!(registry_paths.len(), 38);
 }
 
 #[test]
@@ -664,7 +734,7 @@ fn russian_model_is_an_optional_download() {
         ],
     );
     assert!(both["parts"].to_string().contains("ru-stress"));
-    assert!(both["parts"].to_string().contains("voice-levi"));
+    assert!(both["parts"].to_string().contains("voice-seremet"));
 
     // The installer fetches it only when asked.
     let script = std::fs::read_to_string(
@@ -753,7 +823,7 @@ fn stress_dictionary_and_book_model_choice() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Привет.",
             "--out",
@@ -804,11 +874,11 @@ fn narrate_chapter_book_and_export() {
 
     let picked = run_ok(
         &env,
-        &["--json", "--project", &dir_str, "voice", "pick", "levi"],
+        &["--json", "--project", &dir_str, "voice", "pick", "seremet"],
     );
-    assert_eq!(picked["voice"], "levi");
+    assert_eq!(picked["voice"], "seremet");
     let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
-    assert_eq!(shown["voice"], "levi");
+    assert_eq!(shown["voice"], "seremet");
 
     // narrate sample: one synthesize call.
     let sample = env.projects.join("sample.wav");
@@ -820,7 +890,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Короткая проверка голоса.",
             "--out",
@@ -833,6 +903,28 @@ fn narrate_chapter_book_and_export() {
     assert_eq!(sample_result["chunks"], Value::from(1));
     // The text language comes from the text, not from the (Russian) voice.
     assert_eq!(sample_result["language"], "ru");
+    // The file name picks the format: .wav is a WAV, .flac is a real FLAC, and both read back.
+    let magic = |p: &Path| std::fs::read(p).unwrap()[..4].to_vec();
+    assert_eq!(magic(&sample), b"RIFF");
+    let flac_sample = env.projects.join("sample.flac");
+    let flac_str = flac_sample.to_string_lossy().into_owned();
+    let flac_result = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "seremet",
+            "--text",
+            "Короткая проверка голоса.",
+            "--out",
+            &flac_str,
+        ],
+    );
+    assert_eq!(magic(&flac_sample), b"fLaC");
+    assert!(flac_result["seconds"].as_f64().unwrap() > 0.0);
+    assert!((wav_seconds(&flac_sample) - wav_seconds(&sample)).abs() < 0.05);
     let english = env.projects.join("english.wav");
     let english_result = run_ok(
         &env,
@@ -841,7 +933,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Good news from the world of technology: the bulletin for today.",
             "--out",
@@ -850,7 +942,7 @@ fn narrate_chapter_book_and_export() {
     );
     assert_eq!(
         english_result["language"], "en",
-        "levi is a ru voice, the text is English"
+        "seremet is a ru voice, the text is English"
     );
     // An explicit --language wins over detection.
     let forced = env.projects.join("forced.wav");
@@ -861,7 +953,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Good news from the world of technology: the bulletin for today.",
             "--language",
@@ -890,7 +982,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Короткая проверка голоса. Ещё одна короткая фраза здесь.",
             "--out",
@@ -932,10 +1024,37 @@ fn narrate_chapter_book_and_export() {
     let book = run_ok(&env, &["--json", "--project", &dir_str, "narrate", "book"]);
     assert_eq!(book["chapters"], Value::from(3));
     for n in 1..=3 {
-        assert!(dir.join(format!("audio/chapter-{n:03}.wav")).is_file());
+        // Working chapters are lossless FLAC, never WAV.
+        assert!(dir.join(format!("audio/chapter-{n:03}.flac")).is_file());
+        assert!(!dir.join(format!("audio/chapter-{n:03}.wav")).exists());
     }
+    assert!(ch1_out.extension().is_some_and(|e| e == "flac"));
 
-    // export wav -> valid, longer than chapter 1.
+    // export flac with --keep-audio: encoded natively, the working files stay.
+    let flac_out = env.projects.join("audiobook.flac");
+    let flac_str = flac_out.to_string_lossy().into_owned();
+    let flac = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "export",
+            "--format",
+            "flac",
+            "--out",
+            &flac_str,
+            "--keep-audio",
+        ],
+    );
+    assert_eq!(flac["working_removed"], Value::from(0));
+    assert_eq!(&std::fs::read(&flac_out).unwrap()[..4], b"fLaC");
+    assert!(dir.join("audio/chapter-001.flac").is_file());
+    let flac_total = wav_seconds(&flac_out);
+    assert!(flac_total > ch1_seconds);
+
+    // export wav -> valid, longer than chapter 1; the working audio is then
+    // deleted and the chapters show as exported.
     let out = env.projects.join("audiobook.wav");
     let out_str = out.to_string_lossy().into_owned();
     let exported = run_ok(
@@ -958,6 +1077,38 @@ fn narrate_chapter_book_and_export() {
         "export {total} not longer than chapter 1 {ch1_seconds}"
     );
     assert!(total > 1.0);
+    assert!(
+        (total - flac_total).abs() < 0.01,
+        "wav {total} and flac {flac_total} differ"
+    );
+    assert_eq!(exported["working_removed"], Value::from(3));
+    for n in 1..=3 {
+        assert!(!dir.join(format!("audio/chapter-{n:03}.flac")).exists());
+    }
+    let listed = run_ok(&env, &["--json", "--project", &dir_str, "chapters", "list"]);
+    for chapter in listed["chapters"].as_array().unwrap() {
+        assert!(chapter["audio"].is_null());
+        assert_eq!(chapter["exported"], Value::from(true));
+    }
+    // Exporting again needs the chapters narrated again, and says so.
+    let again = run_fail(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "export",
+            "--format",
+            "wav",
+            "--out",
+            &out_str,
+        ],
+        2,
+    );
+    assert!(
+        again.to_string().contains("narrate it again"),
+        "unclear message: {again}"
+    );
 }
 
 #[test]
@@ -1063,12 +1214,20 @@ fn relative_project_and_output_paths_reach_the_worker() {
     std::fs::write(cwd.join("rel.txt"), "Глава 1\nКороткий текст.\n").unwrap();
     run_in(&["--json", "--project", "rel", "text", "import", "rel.txt"]);
     run_in(&["--json", "--project", "rel", "chapters", "split"]);
-    run_in(&["--json", "--project", "rel", "voice", "pick", "noa"]);
+    run_in(&["--json", "--project", "rel", "voice", "pick", "ponomarenko"]);
     let narrated = run_in(&["--json", "--project", "rel", "narrate", "chapter", "1"]);
     assert_eq!(narrated["ok"], true);
-    assert!(cwd.join("rel/audio/chapter-001.wav").is_file());
+    assert!(cwd.join("rel/audio/chapter-001.flac").is_file());
     let sample = run_in(&[
-        "--json", "narrate", "sample", "--voice", "noa", "--text", "Да.", "--out", "s.wav",
+        "--json",
+        "narrate",
+        "sample",
+        "--voice",
+        "ponomarenko",
+        "--text",
+        "Да.",
+        "--out",
+        "s.wav",
     ]);
     assert_eq!(sample["ok"], true);
     assert!(cwd.join("s.wav").is_file());
@@ -1284,7 +1443,10 @@ fn russian_book_uses_the_russian_model_and_stress_when_installed() {
     let env = TestEnv::new();
     let dir = make_project(&env, "ru-book");
     let d = dir.to_string_lossy().into_owned();
-    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "seremet"],
+    );
 
     // Not installed: the base model reads it and says so; nothing is blocked.
     let before = run_ok(
@@ -1356,7 +1518,10 @@ fn pace_and_pauses_change_the_chapter_length() {
     let env = TestEnv::new();
     let dir = make_project(&env, "pace");
     let d = dir.to_string_lossy().into_owned();
-    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "seremet"],
+    );
     let seconds = |args: &[&str]| {
         let mut full = vec!["--json", "--project", d.as_str()];
         full.extend_from_slice(args);
@@ -1386,4 +1551,99 @@ fn pace_and_pauses_change_the_chapter_length() {
     let slow = seconds(&["narrate", "chapter", "1"]);
     assert!(slow > normal * 1.15, "{slow} vs {normal}");
     run_fail(&env, &["--json", "settings", "set", "pace", "3"], 1);
+}
+
+#[test]
+fn tempo_modes_are_off_by_default_and_voices_keep_their_pace() {
+    if !worker_available() {
+        return;
+    }
+    let env = TestEnv::new();
+    let dir = make_project(&env, "natural");
+    let d = dir.to_string_lossy().into_owned();
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "solokha"],
+    );
+    let narrate = || {
+        run_ok(
+            &env,
+            &["--json", "--project", &d, "narrate", "chapter", "1"],
+        )
+    };
+    let natural = narrate();
+    assert_eq!(natural["tempo"], "thoughtful");
+    let natural = natural["seconds"].as_f64().unwrap();
+    // A stored mode from an experiment changes nothing while the modes are off.
+    run_ok(&env, &["--json", "settings", "set", "tempo", "unhurried"]);
+    let after = narrate();
+    assert_eq!(after["tempo"], "thoughtful");
+    let after = after["seconds"].as_f64().unwrap();
+    assert!((after - natural).abs() < 0.05, "{after} vs {natural}");
+    let listed = run_ok(&env, &["--json", "settings", "list"]);
+    assert!(!listed.to_string().contains("tempo_fine"), "{listed}");
+}
+
+#[test]
+fn tempo_modes_change_the_chapter_length_without_stretching() {
+    if !worker_available() {
+        return;
+    }
+    let mut env = TestEnv::new();
+    env.tempo_modes = true;
+    let dir = make_project(&env, "tempo");
+    let d = dir.to_string_lossy().into_owned();
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "seremet"],
+    );
+    run_ok(
+        &env,
+        &["--json", "settings", "set", "advanced.chunk_chars", "40"],
+    );
+    assert_eq!(
+        run_ok(&env, &["--json", "settings", "get", "tempo"])["value"],
+        "thoughtful"
+    );
+    let narrate = || {
+        run_ok(
+            &env,
+            &["--json", "--project", &d, "narrate", "chapter", "1"],
+        )
+    };
+    let thoughtful = narrate();
+    assert_eq!(thoughtful["tempo"], "thoughtful");
+    let thoughtful = thoughtful["seconds"].as_f64().unwrap();
+    run_ok(&env, &["--json", "settings", "set", "tempo", "unhurried"]);
+    let unhurried = narrate()["seconds"].as_f64().unwrap();
+    run_ok(&env, &["--json", "settings", "set", "tempo", "standard"]);
+    let standard = narrate()["seconds"].as_f64().unwrap();
+    assert!(
+        unhurried > thoughtful * 1.1 && thoughtful > standard * 1.1,
+        "{unhurried} / {thoughtful} / {standard}"
+    );
+    run_ok(&env, &["--json", "settings", "set", "tempo_fine", "-10"]);
+    let finer = narrate()["seconds"].as_f64().unwrap();
+    assert!(finer > standard, "{finer} vs {standard}");
+    run_fail(&env, &["--json", "settings", "set", "tempo", "fast"], 1);
+    run_fail(&env, &["--json", "settings", "set", "tempo_fine", "20"], 1);
+    // A sample can override the setting.
+    let out = env.projects.join("sample.wav");
+    let sample = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "seremet",
+            "--text",
+            "Сервер перезапустился, и журнал снова чист.",
+            "--out",
+            &out.to_string_lossy(),
+            "--tempo",
+            "unhurried",
+        ],
+    );
+    assert_eq!(sample["tempo"], "unhurried");
 }

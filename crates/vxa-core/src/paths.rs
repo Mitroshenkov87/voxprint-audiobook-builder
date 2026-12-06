@@ -135,11 +135,25 @@ pub fn projects_root() -> PathBuf {
         let chosen = crate::settings::Settings::load().projects_dir;
         let chosen = chosen.trim();
         if chosen.is_empty() {
-            suite_home().join("projects").join("audiobook-builder")
+            default_projects_root()
         } else {
             PathBuf::from(chosen)
         }
     })
+}
+
+/// Default books folder: `Documents/VOXPrint Audiobooks`, where people look
+/// for their files. The old suite folder is kept when it already holds books,
+/// and when `VOXPRINT_HOME` is set (portable or test installs stay inside it).
+fn default_projects_root() -> PathBuf {
+    let old = suite_home().join("projects").join("audiobook-builder");
+    let old_used = std::fs::read_dir(&old).is_ok_and(|mut d| d.next().is_some());
+    if old_used || env_path("VOXPRINT_HOME").is_some() {
+        return old;
+    }
+    dirs::document_dir()
+        .unwrap_or_else(home)
+        .join("VOXPrint Audiobooks")
 }
 
 /// The folder the running program is installed in (the executable's folder).
@@ -363,7 +377,7 @@ mod tests {
         let mdl: serde_json::Value = serde_json::from_str(EMBEDDED_MDL_JSON).unwrap();
         assert_eq!(mdl["app"], "audiobook-builder");
         let voices: serde_json::Value = serde_json::from_str(EMBEDDED_VOICES_JSON).unwrap();
-        assert_eq!(voices["voices"].as_array().unwrap().len(), 6);
+        assert_eq!(voices["voices"].as_array().unwrap().len(), 12);
     }
 
     #[test]

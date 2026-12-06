@@ -16,9 +16,14 @@ pub struct Chapter {
     pub title: String,
     /// Relative path of the chapter text (e.g. `text/chapter-001.txt`).
     pub text_file: String,
-    /// Relative path of the rendered audio (e.g. `audio/chapter-001.wav`).
+    /// Relative path of the rendered audio (e.g. `audio/chapter-001.flac`;
+    /// projects from older builds hold `.wav`).
     #[serde(default)]
     pub audio: Option<String>,
+    /// The book was exported and the working audio was deleted (narrate the
+    /// chapter again to export it again).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub exported: bool,
 }
 
 /// In-memory project; `dir` is skipped on serialization.
@@ -88,7 +93,7 @@ impl Project {
         let file = dir.join("project.json");
         let text = std::fs::read_to_string(&file).map_err(|_| {
             VxaError::usage(format!(
-                "no project.json in {} (not a project?)",
+                "there is no book in {} (choose the folder of a book you started)",
                 dir.display()
             ))
         })?;

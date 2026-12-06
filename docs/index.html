@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOXPrint AI Audiobook Builder</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #1b1b1b; color: #e6e6e6; font: 16px/1.55 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; }
+  h2 { margin-top: 40px; font-size: 1.3rem; }
+  a { color: #4fc3f7; }
+  video, img { max-width: 100%; height: auto; border-radius: 8px; background: #000; }
+  figure { margin: 20px 0; }
+  figcaption { color: #a8a8a8; font-size: .9rem; margin-top: 6px; }
+  .warn { border-left: 4px solid #e0a030; background: #262626; padding: 10px 14px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>VOXPrint AI Audiobook Builder</h1>
+  <p>Offline audiobook narration for TXT, FB2 and EPUB books. Everything runs on your computer: no account, no cloud,
+     no tracking. Twelve ready voices (Russian and English), and you can train your own.</p>
+  <p class="warn"><strong>Deep alpha.</strong> This software is experimental, and nothing is guaranteed to work. Use at your own risk.</p>
+
+  <h2>Narrate a book</h2>
+  <video controls preload="metadata" poster="media/demo-poster.jpg">
+    <source src="media/demo.mp4" type="video/mp4">
+    <source src="media/demo.webm" type="video/webm">
+    <a href="media/demo.mp4">Watch the demo (MP4)</a>
+  </video>
+  <p>The long wait while the voice reads is sped up. Dark theme, English interface.</p>
+
+  <h2>Train your own voice</h2>
+  <video controls preload="metadata" poster="media/train-poster.jpg">
+    <source src="media/train.mp4" type="video/mp4">
+    <source src="media/train.webm" type="video/webm">
+    <a href="media/train.mp4">Watch the demo (MP4)</a>
+  </video>
+  <p>Read the script aloud, give the recording to the app, and it learns your voice. At the end the new voice reads Russian.</p>
+
+  <h2>Screenshots</h2>
+  <figure><img src="media/book-voice-choice.jpg" alt="Choosing a narrator voice"><figcaption>Choose who reads the book.</figcaption></figure>
+  <figure><img src="media/voices.jpg" alt="The twelve ready voices"><figcaption>Twelve ready voices, CC0-1.0.</figcaption></figure>
+  <figure><img src="media/wizard-3-check.jpg" alt="Training step 3: check"><figcaption>Voice training, step 3: the app checks your recording.</figcaption></figure>
+  <figure><img src="media/settings-light.jpg" alt="Settings, light theme"><figcaption>The light theme is an option in Settings.</figcaption></figure>
+
+  <h2>Guides</h2>
+  <ul>
+    <li>Program guide: <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.en.md">English</a> · <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.ru.md">Русский</a></li>
+    <li>Train your own voice: <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.en.md">English</a> · <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.ru.md">Русский</a></li>
+    <li><a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder">Source code</a> (Apache-2.0)</li>
+  </ul>
+</main>
+</body>
+</html>

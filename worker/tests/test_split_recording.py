@@ -85,3 +85,80 @@ def test_split_reports_mismatch_when_lines_are_missing(tmp_path):
     out = tmp_path / "ds"
     assert sr_mod.main(["--script", str(s), "--audio", str(a), "--out", str(out), "--blocks", "1-2"]) == 2
     assert not out.exists()
+
+
+TEMPO_TXT = """=== БЛОК 16. ТЕМП 1 ИЗ 3: НЕСПЕШНО ===
+[Медленно.]
+
+Сервер снова работает ровно. [≈ 3 с]
+Датчик прогревают десять минут. [≈ 3 с]
+
+=== BLOCK 17. TEMPO 2 OF 3: THOUGHTFUL ===
+Сервер снова работает ровно. [≈ 2 s]
+Датчик прогревают десять минут. [≈ 2 s]
+
+=== БЛОК 18. ТЕМП 3 ИЗ 3: БОДРО ===
+Сервер снова работает ровно. [≈ 2 с]
+Датчик прогревают десять минут. [≈ 2 с]
+
+=== БЛОК 20. НЕОБЯЗАТЕЛЬНО: МАТ ===
+Ну пиздец, опять сборка упала.
+
+=== БЛОК 22. ЗАЯВЛЕНИЕ ВЛАДЕЛЬЦА ГОЛОСА ===
+Меня зовут [ИМЯ].
+"""
+
+
+def test_block_kinds_and_tempo_targets(tmp_path):
+    assert sr_mod.block_kind("=== БЛОК 16. ТЕМП 1 ИЗ 3: НЕСПЕШНО (РЕКОМЕНДУЕТСЯ) ===") == ("main", "slow")
+    assert sr_mod.block_kind("=== BLOCK 18. TEMPO 3 OF 3: BRISK ===") == ("main", "fast")
+    assert sr_mod.block_kind("=== BLOCK 20. OPTIONAL: SWEARING ===") == ("optional", None)
+    assert sr_mod.block_kind("=== BLOCK 22. VOICE OWNER STATEMENT ===") == ("statement", None)
+    p = tmp_path / "s.txt"
+    p.write_text(TEMPO_TXT, encoding="utf-8")
+    entries = sr_mod.script_entries(p)
+    assert [e["tempo"] for e in entries] == ["slow", "slow", "normal", "normal", "fast", "fast", None]
+    assert entries[0]["text"] == "Сервер снова работает ровно." and entries[0]["target_s"] == 3.0
+    assert entries[-1]["kind"] == "optional"
+
+
+def test_tempo_check_names_the_block_to_read_again():
+    entries = [{"tempo": t, "text": "Сервер снова работает ровно."} for t in ("slow", "normal", "fast")]
+    lines, problems = sr_mod.tempo_check(entries, [2.05, 2.0, 1.5])
+    assert len(problems) == 1 and "unhurried block" in problems[0]
+    lines, problems = sr_mod.tempo_check(entries, [2.6, 2.0, 1.5])
+    assert problems == [] and "OK" in lines[-1]
+
+
+@needs_ffmpeg
+def test_split_writes_tempo_tags(tmp_path):
+    s = tmp_path / "s.txt"
+    s.write_text(TEMPO_TXT, encoding="utf-8")
+    a = tmp_path / "rec.wav"
+    parts = [silence(1)]
+    for seconds in (3.0, 3.2, 2.2, 2.4, 1.6, 1.7):
+        parts += [tone(seconds), silence(1.2)]
+    write(a, parts)
+    out = tmp_path / "ds"
+    assert sr_mod.main(["--script", str(s), "--audio", str(a), "--out", str(out), "--blocks", "16-18"]) == 0
+    tags = (out / "tempo.csv").read_text(encoding="utf-8").splitlines()[1:]
+    assert tags == [
+        "b16-01.wav|slow",
+        "b16-02.wav|slow",
+        "b17-01.wav|normal",
+        "b17-02.wav|normal",
+        "b18-01.wav|fast",
+        "b18-02.wav|fast",
+    ]
+    assert (out / "b16-01.txt").read_text(encoding="utf-8").strip() == "Сервер снова работает ровно."
+
+    from voxprint_audiobook_worker import tempo
+
+    assert tempo.read_tags(out) == {
+        "b16-01": "slow",
+        "b16-02": "slow",
+        "b17-01": "normal",
+        "b17-02": "normal",
+        "b18-01": "fast",
+        "b18-02": "fast",
+    }

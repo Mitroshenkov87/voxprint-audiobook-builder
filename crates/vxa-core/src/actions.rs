@@ -19,6 +19,7 @@ use crate::narration;
 use crate::paths;
 use crate::presets;
 use crate::project::Project;
+use crate::recording;
 use crate::settings::Settings;
 use crate::stress::{self, StressDict};
 use crate::text_import;
@@ -122,6 +123,8 @@ pub enum Action {
         model: Option<String>,
         /// Text language (`ru`, `en`, ...); empty = detected from the text.
         language: Option<String>,
+        /// Tempo mode (`unhurried`, `thoughtful`, `standard`); empty = the `tempo` setting.
+        tempo: Option<String>,
     },
     NarrateChapter {
         dir: PathBuf,
@@ -134,6 +137,9 @@ pub enum Action {
         dir: PathBuf,
         format: String,
         out: PathBuf,
+        /// Keep the working chapter files (they are deleted after a
+        /// successful export by default).
+        keep_working: bool,
     },
     ModelList,
     ModelNeeds {
@@ -173,6 +179,17 @@ pub enum Action {
         license: Option<String>,
         speaker: Option<String>,
         source_url: Option<String>,
+        /// Voice language (`ru` / `en`); empty: taken from the recording.
+        language: Option<String>,
+    },
+    /// Cut a reading-script recording (one file, several, or a folder) into
+    /// training clips and check it.
+    TrainingPrepare {
+        inputs: Vec<PathBuf>,
+        language: String,
+        out: Option<PathBuf>,
+        /// Write the clips even when the check found a serious problem.
+        force: bool,
     },
     TrainingStart {
         dir: PathBuf,
@@ -367,6 +384,11 @@ pub static REGISTRY: &[ActionInfo] = &[
         cli: "preset show",
         ui_label: "Preset details",
         ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "training prepare",
+        ui_label: "Check recording",
+        ui_panel: "Training",
     },
     ActionInfo {
         cli: "training config",
@@ -596,7 +618,16 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
         Action::TextImport { dir, file } => {
             let mut project = Project::open(dir)?;
             let imported = text_import::import(&mut project, file)?;
+            // The book's language follows its text (the default for a new book
+            // is the interface language, which is wrong for an English book).
+            let sample: String = imported.text.chars().take(5000).collect();
+            let detected = tts_model::text_language(&project.language, &sample);
+            if detected != project.language {
+                project.language = detected;
+                project.save()?;
+            }
             let mut data = Map::new();
+            data.insert("language".to_string(), json!(project.language));
             data.insert("source".to_string(), json!(project.source));
             data.insert("chars".to_string(), json!(imported.text.chars().count()));
             data.insert("hints".to_string(), json!(imported.hints.len()));
@@ -651,6 +682,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                         "title": c.title,
                         "text_file": c.text_file,
                         "audio": c.audio,
+                        "exported": c.exported,
                     })
                 })
                 .collect();
@@ -676,6 +708,8 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                         "licence_tag": v.licence_tag(),
                         "installed": v.installed(),
                         "reader": v.reader,
+                        "pace": v.pace,
+                        "pace_rate": v.pace_rate,
                     })
                 })
                 .collect();
@@ -716,6 +750,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                     preset: None,
                     model: None,
                     language: language.as_deref(),
+                    tempo: None,
                 },
                 sink,
             )?;
@@ -736,6 +771,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             preset,
             model,
             language,
+            tempo,
         } => {
             let narrated = narration::narrate_sample(
                 &settings,
@@ -746,6 +782,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                     preset: preset.as_deref(),
                     model: model.as_deref(),
                     language: language.as_deref(),
+                    tempo: tempo.as_deref(),
                 },
                 sink,
             )?;
@@ -796,23 +833,38 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
-        Action::Export { dir, format, out } => {
-            let exported = export::export(dir, format, out, sink)?;
+        Action::Export {
+            dir,
+            format,
+            out,
+            keep_working,
+        } => {
+            let exported = export::export(dir, format, out, *keep_working, sink)?;
             let mut data = Map::new();
             data.insert("out".to_string(), json!(exported.out));
             data.insert("format".to_string(), json!(exported.format));
             data.insert("chapters".to_string(), json!(exported.chapters));
+            data.insert("working_removed".to_string(), json!(exported.removed));
             data.insert(
                 "seconds".to_string(),
                 json!(narration::round2(exported.seconds)),
             );
             Ok(Outcome::ok(
-                format!(
-                    "exported {} chapters to {} ({})",
-                    exported.chapters,
-                    out.display(),
-                    format
-                ),
+                if exported.removed > 0 {
+                    format!(
+                        "exported {} chapters to {} ({}); the working chapter files were deleted, narrate again to export again",
+                        exported.chapters,
+                        out.display(),
+                        format
+                    )
+                } else {
+                    format!(
+                        "exported {} chapters to {} ({})",
+                        exported.chapters,
+                        out.display(),
+                        format
+                    )
+                },
                 data,
             ))
         }
@@ -1023,8 +1075,9 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             license,
             speaker,
             source_url,
+            language,
         } => {
-            let project = Project::open(dir)?;
+            let project = training_project(dir)?;
             let dataset_abs = dataset.canonicalize().map_err(|_| {
                 VxaError::usage(format!("dataset dir not found: {}", dataset.display()))
             })?;
@@ -1076,6 +1129,9 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             if let Some(v) = source_url {
                 config.source_url = v.clone();
             }
+            if let Some(v) = language {
+                config.language = v.trim().to_lowercase();
+            }
             training::write_config(&project.dir, &config)?;
             let mut data = serde_json::to_value(&config)?
                 .as_object()
@@ -1093,14 +1149,20 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
+        Action::TrainingPrepare {
+            inputs,
+            language,
+            out,
+            force,
+        } => prepare_recording(inputs, language, out.as_deref(), *force, &settings, sink),
         Action::TrainingStart { dir, dry_run } => {
-            let project = Project::open(dir)?;
+            let project = training_project(dir)?;
             let config = training::read_config(&project.dir)?;
             if !dry_run {
                 return run_training(&project.dir, &config, &settings, sink);
             }
             let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
-            let params = serde_json::to_value(&config)?;
+            let params = train_params(&config, crate::settings::tempo_modes_enabled())?;
             let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
                 sink.progress(stage, fraction, message);
             };
@@ -1135,7 +1197,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             }
         }
         Action::TrainingStatus { dir } => {
-            let project = Project::open(dir)?;
+            let project = training_project(dir)?;
             let status = training::read_status(&project.dir);
             let mut data = serde_json::to_value(&status)?
                 .as_object()
@@ -1234,7 +1296,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 .map_err(to_vxa)?;
             Ok(Outcome::ok(
                 format!(
-                    "deleted voice {} from disk (it can be downloaded again from Models)",
+                    "deleted voice {} from disk (it can be downloaded again from Downloads)",
                     voice.name
                 ),
                 data,
@@ -1451,6 +1513,112 @@ pub fn cancelled(cancel: &AtomicBool) -> bool {
 
 /// Real `LoRA` training through the worker (`train` op, CUDA). The voice
 /// package lands in `<project>/trained/<voice id>/`.
+/// The project training writes into: `dir` when it is a project, else (an
+/// empty path, or `.` without a project) a hidden workspace in the config dir,
+/// so training a voice needs no book project.
+pub fn training_project(dir: &std::path::Path) -> Result<Project> {
+    if dir.join("project.json").is_file() {
+        return Project::open(dir);
+    }
+    if !(dir.as_os_str().is_empty() || dir == std::path::Path::new(".")) {
+        return Project::open(dir);
+    }
+    let ws = training_workspace();
+    if ws.join("project.json").is_file() {
+        Project::open(&ws)
+    } else {
+        Project::create(&ws, "Voice training", "ru")
+    }
+}
+
+/// `ru` / `russian` -> `ru`, `en` / `english` -> `en`; anything else is Russian.
+pub fn language_code(value: &str) -> String {
+    match value.trim().to_lowercase().as_str() {
+        "en" | "english" => "en".to_string(),
+        _ => "ru".to_string(),
+    }
+}
+
+/// The hidden training workspace: `<config dir>/training`.
+pub fn training_workspace() -> PathBuf {
+    paths::config_dir().join("training")
+}
+
+fn prepare_recording(
+    inputs: &[PathBuf],
+    language: &str,
+    out: Option<&std::path::Path>,
+    force: bool,
+    settings: &Settings,
+    sink: &mut dyn Sink,
+) -> Result<Outcome> {
+    let language = if language.trim().eq_ignore_ascii_case("ru") {
+        "ru"
+    } else {
+        "en"
+    };
+    match recording::resolve(inputs)? {
+        recording::Picked::Clips(dir) => {
+            let clips = std::fs::read_dir(&dir)
+                .map(|rd| {
+                    rd.flatten()
+                        .filter(|e| {
+                            let p = e.path();
+                            p.extension().is_some_and(|x| x.eq_ignore_ascii_case("wav"))
+                                && p.with_extension("txt").is_file()
+                        })
+                        .count()
+                })
+                .unwrap_or(0);
+            let mut data = Map::new();
+            data.insert("dataset".to_string(), json!(dir));
+            data.insert("clips".to_string(), json!(clips));
+            data.insert("ready_clips".to_string(), json!(true));
+            data.insert("report".to_string(), json!({"quality": {"issues": []}}));
+            Ok(Outcome::ok(format!("{clips} ready clips"), data))
+        }
+        recording::Picked::Recordings(files) => {
+            let out = out.map_or_else(
+                || training_workspace().join("recording"),
+                std::path::Path::to_path_buf,
+            );
+            let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
+            let params = json!({
+                "inputs": files,
+                "script_text": recording::script_text(language),
+                "out": out,
+                "language": language,
+                "force": force,
+            });
+            let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
+                sink.progress(stage, fraction, message);
+            };
+            let v = worker
+                .request("prepare_recording", params, Some(&mut forward))
+                .map_err(to_vxa)?;
+            let mut data = v.as_object().cloned().unwrap_or_default();
+            for k in ["ok", "code", "message"] {
+                data.remove(k);
+            }
+            data.insert("files".to_string(), json!(files));
+            let message = v
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("checked")
+                .to_string();
+            Ok(Outcome::ok(message, data))
+        }
+    }
+}
+
+/// The worker's training params: the config plus `tempo_tags`. While the tempo modes are off the
+/// worker neither reads `tempo.csv` nor learns tempo offsets (the voice then reads at one speed).
+fn train_params(config: &TrainingConfig, tempo: bool) -> Result<Value> {
+    let mut params = serde_json::to_value(config)?;
+    params["tempo_tags"] = json!(tempo);
+    Ok(params)
+}
+
 fn run_training(
     project_dir: &std::path::Path,
     config: &TrainingConfig,
@@ -1459,7 +1627,7 @@ fn run_training(
 ) -> Result<Outcome> {
     let output_dir = training::output_dir(project_dir, &config.voice_name);
     let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
-    let mut params = serde_json::to_value(config)?;
+    let mut params = train_params(config, crate::settings::tempo_modes_enabled())?;
     params["output_dir"] = json!(output_dir);
     training::write_status(
         project_dir,
@@ -1491,11 +1659,28 @@ fn run_training(
             data.insert("state".to_string(), json!("trained"));
             if let Some(package) = v.get("package").and_then(Value::as_str) {
                 let id = training::voice_id(&config.voice_name);
+                // The worker detects the recording's language (or takes it from the params); an English
+                // voice must not be registered as Russian.
+                let detected = v
+                    .pointer("/meta/language")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let language = language_code(if config.language.trim().is_empty() {
+                    detected
+                } else {
+                    &config.language
+                });
+                let preview_text = if language == "ru" {
+                    "Добрый день. Это короткая проверка голоса."
+                } else {
+                    "Good afternoon. This is a short voice check."
+                }
+                .to_string();
                 let voice = crate::voices::Voice {
                     id: id.clone(),
                     name: config.voice_name.clone(),
                     gender: config.gender.clone(),
-                    language: "ru".to_string(),
+                    language,
                     kind: "lora".to_string(),
                     model_id: format!("user-{id}"),
                     base_model_id: config.base_model_id.clone(),
@@ -1504,12 +1689,15 @@ fn run_training(
                     commercial_use: crate::voices::licence_tag(&config.license).is_none(),
                     source: config.source_url.clone(),
                     reader: config.speaker.clone(),
+                    reader_source: String::new(),
                     ready: true,
                     training_loss: v
                         .pointer("/meta/final_loss")
                         .and_then(Value::as_f64)
                         .unwrap_or(0.0),
-                    preview_text: "Добрый день. Это короткая проверка голоса.".to_string(),
+                    preview_text,
+                    pace: String::new(),
+                    pace_rate: 0,
                     package: package.to_string(),
                 };
                 let entry = crate::voices::register_user_voice(&voice)?;
@@ -1553,6 +1741,18 @@ mod tests {
     }
 
     #[test]
+    fn training_params_carry_the_tempo_switch() {
+        let config = TrainingConfig::default();
+        let off = train_params(&config, false).unwrap();
+        assert_eq!(off["tempo_tags"], json!(false));
+        assert_eq!(off["epochs"], json!(config.epochs));
+        assert_eq!(
+            train_params(&config, true).unwrap()["tempo_tags"],
+            json!(true)
+        );
+    }
+
+    #[test]
     fn registry_has_unique_cli_paths() {
         let mut seen = std::collections::BTreeSet::new();
         for info in REGISTRY {
@@ -1560,7 +1760,7 @@ mod tests {
             assert!(!info.ui_label.is_empty());
             assert!(!info.ui_panel.is_empty());
         }
-        assert_eq!(REGISTRY.len(), 37);
+        assert_eq!(REGISTRY.len(), 38);
     }
 
     #[test]
@@ -1590,7 +1790,7 @@ mod tests {
         assert_eq!(outcome.code, 1);
         let outcome = run(&Action::Actions, &mut NullSink, &cancel);
         assert!(outcome.ok);
-        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 37);
+        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 38);
     }
 
     #[test]

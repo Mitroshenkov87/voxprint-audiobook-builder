@@ -65,65 +65,121 @@ into `licenses/rust-crates.md`.
 * Status: downloaded on request
 * Note: Base model: Gemma 4 12B Instruct by Google DeepMind (https://huggingface.co/google/gemma-4-12B-it, also Apache-2.0; see https://ai.google.dev/gemma/docs/gemma_4_license). Abliteration: huihui-ai/Huihui-gemma-4-12B-it-abliterated. GGUF quantization: mradermacher, revision a1aefdaefe83e63588bab0d7850d968955e58b75. Used unmodified. This is not the official Unsloth GGUF of the stock instruct model.
 
-## Voices (CC0-1.0, from voxprint-voices-ru)
+## Voices (CC0-1.0, from voxprint-voices-ru and voxprint-voices-en)
 
-### Levi
-
-* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
-* Licence: CC0-1.0
-* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
-* Status: downloaded on request
-* Note: Reader: Виталий (LibriVox).
-
-### Natan
+### Seremet
 
 * Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
 * Status: downloaded on request
-* Note: Reader: Victor Seremet (LibriVox).
+* Note: Reader: Victor Seremet (LibriVox), public-domain recording https://librivox.org/childhood-2-by-leo-tolstoy/.
 
-### Miriam
+### Chulsky
+
+* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: Mark Chulsky (LibriVox), public-domain recording https://librivox.org/yuletide-stories-by-nikolai-leskov/.
+
+### Tovarisch
+
+* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: tovarisch (LibriVox), public-domain recording https://librivox.org/zapiski-ohotnika-by-ivan-turgenev/.
+
+### Ponomarenko
 
 * Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
 * Status: downloaded on request
-* Note: Reader: Maya S (LibriVox).
+* Note: Reader: Hanna Ponomarenko (LibriVox), public-domain recording https://librivox.org/russian-fairy-tales-3-by-alexander-nikolayevich-afanasyev/.
 
-### Noa
+### Solokha
 
 * Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
 * Status: downloaded on request
-* Note: Reader: Hanna Ponomarenko (LibriVox).
+* Note: Reader: Anastasiia Solokha (LibriVox), public-domain recording https://librivox.org/stepnyia-skazki-by-grigory-danilevsky/.
 
-### Shimon
+### Xenium
 
-* Purpose: Russian male voice in the catalog (not marked ready).
+* Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
-* Status: in the voice catalog
-* Note: Reader: Create (LibriVox). Listed in app/voices.json; not a ready voice yet.
+* Status: downloaded on request
+* Note: Reader: Xenium5 (LibriVox), public-domain recording https://librivox.org/belkin-tales-by-alexander-pushkin/.
 
-### Rivka
+### Chenevert
 
-* Purpose: Russian female voice in the catalog (not marked ready).
+* Purpose: Ready English male voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
-* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
-* Status: in the voice catalog
-* Note: Reader: Irina Grinberg (LibriVox). Listed in app/voices.json; not a ready voice yet.
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Phil Chenevert (LibriVox), public-domain recording https://librivox.org/the-scarecrow-of-oz-by-l-frank-baum/.
+
+### Gurzynski
+
+* Purpose: Ready English male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Dan Gurzynski (LibriVox), public-domain recording https://librivox.org/the-book-of-dreams-and-ghosts-by-andrew-lang/.
+
+### Tucker
+
+* Purpose: Ready English male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Ben Tucker (LibriVox), public-domain recording https://librivox.org/incredible-adventures-by-algernon-blackwood/.
+
+### Neilson
+
+* Purpose: Ready English female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Lynda Marie Neilson (LibriVox), public-domain recording https://librivox.org/the-history-of-lady-barton-by-elizabeth-griffith/.
+
+### Carlyle
+
+* Purpose: Ready English female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Rosslyn Carlyle (LibriVox), public-domain recording https://librivox.org/a-little-candy-book-for-a-little-girl-by-amy-lane-waterman/.
+
+### Smallheer
+
+* Purpose: Ready English female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: J. M. Smallheer (LibriVox), public-domain recording https://librivox.org/lady-molly-of-scotland-yard-by-baroness-orczy/.
 
 ## Runtimes (downloaded through MDL)
 
-### llama.cpp (build b11476, CUDA / Vulkan / CPU)
+### llama.cpp (build b13028, CUDA / Vulkan / CPU; Linux and Windows)
 
-* Purpose: Runs the optional GGUF text model. The matching runtime tarball is downloaded through MDL and unpacked into the app cache.
+* Purpose: Runs the optional GGUF text model. The matching runtime (Linux tarball or Windows zip) is downloaded through MDL and unpacked into the app cache.
 * Licence: MIT
 * Project: <https://github.com/ggml-org/llama.cpp>
 * Status: downloaded on request
-* Note: Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified.
+* Note: Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified. The Windows zips also carry the LLVM OpenMP runtime (Apache-2.0 WITH LLVM-exception, licence file inside the zip); the Windows CUDA runtime adds NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-13.5-x64.zip from the same llama.cpp release), redistributable under the NVIDIA CUDA Toolkit EULA, downloaded only on request.
+
+### FFmpeg 8.1 (win64 LGPL build)
+
+* Purpose: Saves audiobooks as MP3, FLAC and M4B on Windows and reads MP3/M4A recordings. Downloaded through MDL (id ffmpeg-win) and run as a separate program.
+* Licence: LGPL-3.0-or-later
+* Project: <https://ffmpeg.org>
+* Status: downloaded on first use
+* Note: Pinned unmodified build n8.1.4-4-g49be4137df from https://github.com/BtbN/FFmpeg-Builds (autobuild-2026-12-06-12-40), the lgpl variant: no GPL or non-free parts, with libmp3lame, libopus and libvorbis. Mirrored at https://huggingface.co/Mitroshenkov87/voxprint-mirror-ffmpeg. Source: https://ffmpeg.org/download.html (tag n8.1.4) and the BtbN build scripts. Licence text: licenses/ffmpeg-LGPL-3.0.txt. The program does not link to FFmpeg. FFmpeg is a trademark of Fabrice Bellard.
 
 ## Python worker
 
@@ -298,6 +354,22 @@ into `licenses/rust-crates.md`.
 * Note: Weak copyleft. Used unmodified as a Rust crate; source remains in the Cargo cache / crates.io. See licenses/MPL-2.0.txt and the crate appendix.
 * Flag: weak copyleft — shipped and disclosed; see the compliance notes below.
 
+### flacenc (Rust crate)
+
+* Purpose: Lossless FLAC encoder (pure Rust): working chapter audio and FLAC export, no ffmpeg needed.
+* Licence: Apache-2.0
+* Project: <https://github.com/yotarok/flacenc-rs>
+* Status: bundled
+* Note: Used unmodified as a Rust crate.
+
+### claxon (Rust crate)
+
+* Purpose: FLAC decoder (pure Rust): reading the working chapter audio back for playback checks, joining and export.
+* Licence: Apache-2.0
+* Project: <https://github.com/ruuda/claxon>
+* Status: bundled
+* Note: Used unmodified as a Rust crate.
+
 ## Important compliance notes
 
 The program's own code stays Apache-2.0. Permissive third-party licences (MIT, BSD, ISC,
@@ -331,12 +403,12 @@ dependencies) follows.
 
 ### Overview
 
-- Apache License 2.0 (370)
-- MIT License (97)
+- Apache License 2.0 (381)
+- MIT License (98)
 - Unicode License v3 (32)
-- BSD 3-Clause "New" or "Revised" License (4)
+- BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License (4)
 - zlib License (3)
-- BSD 2-Clause "Simplified" License (2)
+- BSD 2-Clause &quot;Simplified&quot; License (2)
 - ISC License (1)
 - Mozilla Public License 2.0 (1)
 - SIL Open Font License 1.1 (1)
@@ -355,6 +427,8 @@ dependencies) follows.
 #### Apache License 2.0
 
 - [as-raw-xcb-connection 1.0.1](https://github.com/psychon/as-raw-xcb-connection)
+- [claxon 0.4.3](https://github.com/ruuda/claxon)
+- [flacenc 0.5.1](https://github.com/yotarok/flacenc-rs/)
 - [hound 3.5.1](https://github.com/ruuda/hound)
 - [kurbo 0.13.1](https://github.com/linebender/kurbo)
 - [linesweeper 0.5.0](https://github.com/jneem/linesweeper)
@@ -416,6 +490,10 @@ dependencies) follows.
 #### Apache License 2.0
 
 - [zopfli 0.8.4](https://github.com/zopfli-rs/zopfli)
+
+#### Apache License 2.0
+
+- [crc-catalog 2.5.0](https://github.com/akhilles/crc-catalog.git)
 
 #### Apache License 2.0
 
@@ -491,6 +569,10 @@ dependencies) follows.
 
 #### Apache License 2.0
 
+- [crc 3.4.0](https://github.com/mrhooray/crc-rs.git)
+
+#### Apache License 2.0
+
 - [futures-core 0.3.34](https://github.com/rust-lang/futures-rs)
 - [futures-io 0.3.34](https://github.com/rust-lang/futures-rs)
 - [futures-task 0.3.34](https://github.com/rust-lang/futures-rs)
@@ -556,10 +638,13 @@ dependencies) follows.
 - [fastrand 2.5.0](https://github.com/smol-rs/fastrand)
 - [flate2 1.1.11](https://github.com/rust-lang/flate2-rs)
 - [form_urlencoded 1.2.3](https://github.com/servo/rust-url)
+- [fs4 0.13.1](https://github.com/al8n/fs4-rs)
 - [futures-lite 2.7.0](https://github.com/smol-rs/futures-lite)
 - [gethostname 1.1.0](https://codeberg.org/swsnr/gethostname.rs.git)
+- [hash32 0.3.1](https://github.com/japaric/hash32)
 - [hashbrown 0.16.1](https://github.com/rust-lang/hashbrown)
 - [hashbrown 0.17.2](https://github.com/rust-lang/hashbrown)
+- [heapless 0.8.0](https://github.com/rust-embedded/heapless)
 - [heck 0.5.0](https://github.com/withoutboats/heck)
 - [hermit-abi 0.5.3](https://github.com/hermit-os/hermit-rs)
 - [idna 1.1.0](https://github.com/servo/rust-url/)
@@ -585,6 +670,7 @@ dependencies) follows.
 - [plain 0.2.3](https://github.com/randomites/plain)
 - [png 0.18.1](https://github.com/image-rs/image-png)
 - [polling 3.12.0](https://github.com/smol-rs/polling)
+- [pollster 0.4.0](https://github.com/zesterer/pollster)
 - [pollster 1.0.3](https://github.com/zesterer/pollster)
 - [postcard 1.2.0](https://github.com/jamesmunns/postcard)
 - [regex-automata 0.4.19](https://github.com/rust-lang/regex)
@@ -634,6 +720,7 @@ dependencies) follows.
 - [cpufeatures 0.3.1](https://github.com/RustCrypto/utils)
 - [crypto-common 0.1.7](https://github.com/RustCrypto/traits)
 - [digest 0.10.7](https://github.com/RustCrypto/traits)
+- [md-5 0.10.6](https://github.com/RustCrypto/hashes)
 - [sha2 0.10.9](https://github.com/RustCrypto/hashes)
 
 #### Apache License 2.0
@@ -697,6 +784,7 @@ dependencies) follows.
 - [craft-behavior 0.1.0](https://github.com/storytold/craft-libs)
 - [craft-cloud-ui 0.1.0](https://github.com/storytold/craft-libs)
 - [craft-codepage 0.1.0](https://github.com/storytold/craft-libs)
+- [craft-dialogs 0.1.0](https://github.com/storytold/craft-libs)
 - [craft-docpath 0.1.0](https://github.com/storytold/craft-libs)
 - [craft-font-catalog 0.1.0](https://github.com/storytold/craft-libs)
 - [craft-fonts-build 0.1.0](https://github.com/storytold/craft-libs)
@@ -801,6 +889,7 @@ dependencies) follows.
 - [resvg 0.48.1](https://github.com/linebender/resvg)
 - [rustc-hash 2.1.4](https://github.com/rust-lang/rustc-hash)
 - [rustversion 1.0.23](https://github.com/dtolnay/rustversion)
+- [seq-macro 0.3.6](https://github.com/dtolnay/seq-macro)
 - [serde 1.0.229](https://github.com/serde-rs/serde)
 - [serde_core 1.0.229](https://github.com/serde-rs/serde)
 - [serde_derive 1.0.229](https://github.com/serde-rs/serde)
@@ -837,24 +926,24 @@ dependencies) follows.
 
 - [chrono 0.4.45](https://github.com/chronotope/chrono)
 
-#### BSD 2-Clause "Simplified" License
+#### BSD 2-Clause &quot;Simplified&quot; License
 
 - [arrayref 0.3.9](https://github.com/droundy/arrayref)
 
-#### BSD 2-Clause "Simplified" License
+#### BSD 2-Clause &quot;Simplified&quot; License
 
 - [libwayshot-xcap 0.3.3](https://github.com/nashaofu/wayshot)
 
-#### BSD 3-Clause "New" or "Revised" License
+#### BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License
 
 - [tiny-skia-path 0.12.0](https://github.com/linebender/tiny-skia/tree/master/path)
 - [tiny-skia 0.12.0](https://github.com/linebender/tiny-skia)
 
-#### BSD 3-Clause "New" or "Revised" License
+#### BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License
 
 - [alloc-no-stdlib 3.0.0](https://github.com/dropbox/rust-alloc-no-stdlib)
 
-#### BSD 3-Clause "New" or "Revised" License
+#### BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License
 
 - [alloc-stdlib 0.3.0](https://github.com/dropbox/rust-alloc-no-stdlib)
 
@@ -1068,6 +1157,7 @@ dependencies) follows.
 
 - [aho-corasick 1.1.5](https://github.com/BurntSushi/aho-corasick)
 - [byteorder-lite 0.1.0](https://github.com/image-rs/byteorder-lite)
+- [byteorder 1.5.1](https://github.com/BurntSushi/byteorder)
 - [memchr 2.8.3](https://github.com/BurntSushi/memchr)
 
 #### MIT License
@@ -1179,4 +1269,5 @@ dependencies) follows.
 #### zlib License
 
 - [foldhash 0.2.0](https://github.com/orlp/foldhash)
+
 

@@ -67,6 +67,8 @@ pub(crate) struct ChapterRow {
     pub index: u32,
     pub title: String,
     pub audio: Option<String>,
+    /// Saved as an audiobook; the working audio was deleted.
+    pub exported: bool,
 }
 
 /// One voice card (from `voice list`).
@@ -80,6 +82,8 @@ pub(crate) struct VoiceRow {
     pub ready: bool,
     pub installed: bool,
     pub reader: String,
+    /// Natural reading pace: `calm`, `medium`, `brisk` or empty.
+    pub pace: String,
     /// Added (trained or imported) voices carry their package path.
     pub package: Option<String>,
     pub model_id: String,
@@ -237,6 +241,8 @@ pub struct App {
     pub(crate) set_preset: String,
     pub(crate) set_tts_model: String,
     pub(crate) set_pace: String,
+    pub(crate) set_tempo: String,
+    pub(crate) set_tempo_fine: String,
     pub(crate) set_pause_sentence: String,
     pub(crate) set_pause_paragraph: String,
     pub(crate) set_seed: String,
@@ -251,9 +257,8 @@ pub struct App {
     pub(crate) storage: Vec<StorageRow>,
 
     // Training.
-    pub(crate) tr_dataset: String,
-    pub(crate) tr_voice_name: String,
-    pub(crate) tr_gender: String,
+    /// The training guide.
+    pub(crate) wiz: crate::pages::training::Wizard,
     pub(crate) tr_license: String,
     pub(crate) tr_rank: Option<f64>,
     pub(crate) tr_alpha: Option<f64>,
@@ -340,6 +345,8 @@ impl App {
             set_preset: "balanced".to_string(),
             set_tts_model: "auto".to_string(),
             set_pace: String::new(),
+            set_tempo: "thoughtful".to_string(),
+            set_tempo_fine: String::new(),
             set_pause_sentence: String::new(),
             set_pause_paragraph: String::new(),
             set_seed: String::new(),
@@ -355,9 +362,7 @@ impl App {
             preset_values: None,
             worker_info: None,
             storage: Vec::new(),
-            tr_dataset: String::new(),
-            tr_voice_name: String::new(),
-            tr_gender: "female".to_string(),
+            wiz: crate::pages::training::Wizard::default(),
             tr_license: "CC0-1.0".to_string(),
             tr_rank: Some(32.0),
             tr_alpha: Some(128.0),
@@ -382,6 +387,9 @@ impl App {
         app.apply_prefs();
         if !script_mode {
             app.queue_probes();
+        }
+        if let Ok(path) = std::env::var("VXA_UI_DEMO_WIZARD") {
+            app.load_wizard_demo(std::path::Path::new(&path));
         }
         app
     }
@@ -417,16 +425,14 @@ impl App {
         );
         self.queue_once(Action::ModelList, Purpose::Probe);
         self.queue_once(Action::StorageShow, Purpose::Probe);
-        self.queue_once(
-            Action::TrainingStatus {
-                dir: self.project_path(),
-            },
-            Purpose::Probe,
-        );
     }
 
     /// Read the project and its chapters again.
     pub(crate) fn queue_project_reads(&mut self) {
+        // No book open yet (first start): nothing to read, and nothing to complain about.
+        if !self.project_path().join("project.json").is_file() {
+            return;
+        }
         self.queue_once(
             Action::ProjectShow {
                 dir: self.project_path(),
@@ -631,7 +637,8 @@ impl App {
                 first.to_uppercase().collect::<String>() + chars.as_str()
             })
         };
-        if !matches!(purpose, Purpose::Probe) {
+        // Background reads (probes, the book's model check) keep the status bar quiet.
+        if !matches!(purpose, Purpose::Probe | Purpose::RussianOffer) {
             self.last_message = Some((outcome.ok, message.clone()));
         }
         self.log_line(format!("{cli}: {}", outcome.message));
@@ -644,7 +651,7 @@ impl App {
                 ))
                 .tone(Tone::Info),
             );
-        } else if !outcome.ok && !matches!(purpose, Purpose::Probe) {
+        } else if !outcome.ok && !matches!(purpose, Purpose::Probe) && !purpose.is_wizard() {
             toast::post(
                 ctx,
                 &WindowKey::main(),
@@ -763,6 +770,48 @@ impl App {
                     {
                         runner.current_project = PathBuf::from(dir);
                     }
+                }
+            }
+            Purpose::WizardCheck => {
+                self.wiz.checking = false;
+                if outcome.ok {
+                    self.wiz.check = Some(Value::Object(outcome.data.clone()));
+                } else if outcome.code != 3 {
+                    self.wiz.error = Some(crate::pages::training::friendly_error(&outcome.message));
+                }
+            }
+            Purpose::WizardTrain => {
+                if cli == "training start" || !outcome.ok {
+                    self.wiz.training_since = None;
+                }
+                if !outcome.ok {
+                    // A failed config skips the start queued after it.
+                    self.queue
+                        .retain(|(_, p)| !matches!(p, Purpose::WizardTrain));
+                    if outcome.code != 3 {
+                        self.wiz.error =
+                            Some(crate::pages::training::friendly_error(&outcome.message));
+                    }
+                } else if cli == "training start" {
+                    let name = self.wiz.name.trim().to_string();
+                    let id = vxa_core::training::voice_id(&name);
+                    self.wiz.voice_id = Some(id.clone());
+                    self.wiz.step = 5;
+                    self.queue_samples(&id);
+                    self.queue_once(
+                        Action::VoiceList {
+                            gender: None,
+                            ready_only: false,
+                        },
+                        Purpose::Probe,
+                    );
+                }
+            }
+            Purpose::WizardSample { mode } => {
+                if outcome.ok
+                    && let Some(out) = outcome.data.get("out").and_then(Value::as_str)
+                {
+                    self.wiz.samples.push((mode, PathBuf::from(out)));
                 }
             }
             Purpose::Probe | Purpose::Refresh => {}
@@ -894,6 +943,10 @@ impl App {
                                 index: row.get("index").and_then(Value::as_u64).unwrap_or(0) as u32,
                                 title: str_field(row.get("title")),
                                 audio: opt_str_field(row.get("audio")),
+                                exported: row
+                                    .get("exported")
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false),
                             })
                             .collect()
                     });
@@ -934,6 +987,7 @@ impl App {
                                         .and_then(Value::as_bool)
                                         .unwrap_or(false),
                                     reader: known.map_or_default(|v| v.reader.clone()),
+                                    pace: str_field(row.get("pace")),
                                     package: known
                                         .map(|v| v.package.clone())
                                         .filter(|p| !p.is_empty()),
@@ -1014,6 +1068,10 @@ impl App {
                     .filter(|m| !m.is_empty())
                     .unwrap_or_else(|| "auto".to_string());
                 self.set_pace = get("pace");
+                self.set_tempo = Some(get("tempo"))
+                    .filter(|m| vxa_core::settings::TEMPO_MODES.contains(&m.as_str()))
+                    .unwrap_or_else(|| vxa_core::settings::DEFAULT_TEMPO.to_string());
+                self.set_tempo_fine = get("tempo_fine");
                 self.set_pause_sentence = get("pause_sentence_ms");
                 self.set_pause_paragraph = get("pause_paragraph_ms");
                 self.set_seed = get("seed");
@@ -1215,7 +1273,7 @@ impl App {
     }
 
     /// Open the delete confirmation for one voice. A built-in voice says it
-    /// can be downloaded again on the Models page.
+    /// can be downloaded again on the Downloads page.
     pub(crate) fn open_remove_voice_dialog(&mut self, ctx: &egui::Context, id: String) {
         let Some(voice) = self.voices.iter().find(|voice| voice.id == id) else {
             return;
@@ -1227,7 +1285,7 @@ impl App {
             )
         } else {
             t(
-                "The voice files are removed from the model store. You can download the voice again on the Models page.",
+                "The voice files are removed from the model store. You can download the voice again on the Downloads page.",
             )
         };
         let prompt = StandardPrompt::custom(tf("Delete the voice «{}»?", &[&voice.name]))

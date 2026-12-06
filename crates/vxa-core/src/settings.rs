@@ -13,6 +13,29 @@ pub const PACE_RANGE: (f64, f64) = (0.75, 1.25);
 /// Default pace: 1.0 = no time stretch. Pace is a pitch-preserving stretch of the
 /// finished audio (an optional tweak); a calm delivery has to come from the voice,
 /// not from stretching.
+/// Narration tempo modes, slowest first. The mode picks how the voice reads
+/// (its reader's own slower or faster reading, when the voice learned it) and
+/// a pause set; nothing is time-stretched.
+///
+/// Not available to users yet: Qwen3-TTS has no rate control and pulls every
+/// trained voice to its own average pace, so the modes did not reach their
+/// tempos in the 2026-12-06 GPU run. The code stays behind
+/// [`TEMPO_MODES_ENV`]; without it every voice reads at its natural pace.
+pub const TEMPO_MODES: &[&str] = &["unhurried", "thoughtful", "standard"];
+/// Default tempo mode: the calm, immersive audiobook reading.
+pub const DEFAULT_TEMPO: &str = "thoughtful";
+/// Environment switch (`1`) that turns the experimental tempo modes on.
+pub const TEMPO_MODES_ENV: &str = "VXA_TEMPO_MODES";
+
+/// The experimental tempo modes are on (`VXA_TEMPO_MODES=1`).
+pub fn tempo_modes_enabled() -> bool {
+    std::env::var(TEMPO_MODES_ENV).is_ok_and(|v| v.trim() == "1")
+}
+/// Fine tempo adjustment, percent (minus = slower), advanced setting.
+pub const TEMPO_FINE_RANGE: (i32, i32) = (-10, 10);
+/// Pause multiplier per tempo mode, applied to the sentence/paragraph pause
+/// settings (which are the Thoughtful pauses).
+pub const TEMPO_PAUSE_SCALE: [f64; 3] = [1.4, 1.0, 0.75];
 /// Longest allowed pause, milliseconds.
 pub const PAUSE_MAX_MS: u32 = 5000;
 
@@ -47,6 +70,10 @@ pub struct Settings {
     pub tts_model: String,
     /// Speaking pace, 0.75 (slower) .. 1.25 (faster); 1.0 = as generated (default); anything else stretches the audio.
     pub pace: String,
+    /// Narration tempo mode: `unhurried`, `thoughtful` (default) or `standard`.
+    pub tempo: String,
+    /// Fine tempo adjustment, -10 .. 10 percent (minus = slower); 0 by default.
+    pub tempo_fine: String,
     /// Silence after the end of a sentence, milliseconds (comma, colon and
     /// `...` pauses are derived from it). Measured speech to speech.
     pub pause_sentence_ms: String,
@@ -75,6 +102,8 @@ impl Default for Settings {
             projects_dir: String::new(),
             tts_model: "auto".to_string(),
             pace: "1.0".to_string(),
+            tempo: DEFAULT_TEMPO.to_string(),
+            tempo_fine: "0".to_string(),
             pause_sentence_ms: "750".to_string(),
             pause_paragraph_ms: "1300".to_string(),
             seed: "random".to_string(),
@@ -90,6 +119,54 @@ impl Settings {
             Ok(v) if (PACE_RANGE.0..=PACE_RANGE.1).contains(&v) => v,
             _ => 1.0,
         }
+    }
+
+    /// Tempo mode (the default on a bad stored value). Always the default
+    /// (the voice's natural pace) unless the experimental modes are on.
+    pub fn tempo_mode(&self) -> &'static str {
+        self.tempo_mode_when(tempo_modes_enabled())
+    }
+
+    fn tempo_mode_when(&self, enabled: bool) -> &'static str {
+        if !enabled {
+            return DEFAULT_TEMPO;
+        }
+        let v = self.tempo.trim().to_ascii_lowercase();
+        TEMPO_MODES
+            .iter()
+            .find(|m| **m == v)
+            .copied()
+            .unwrap_or(DEFAULT_TEMPO)
+    }
+
+    /// Fine tempo adjustment in percent, clamped to [`TEMPO_FINE_RANGE`];
+    /// 0 unless the experimental modes are on.
+    pub fn tempo_fine_value(&self) -> i32 {
+        self.tempo_fine_when(tempo_modes_enabled())
+    }
+
+    fn tempo_fine_when(&self, enabled: bool) -> i32 {
+        if !enabled {
+            return 0;
+        }
+        self.tempo_fine
+            .trim()
+            .parse::<i32>()
+            .unwrap_or(0)
+            .clamp(TEMPO_FINE_RANGE.0, TEMPO_FINE_RANGE.1)
+    }
+
+    /// Multiplier for every pause of this tempo: the mode's pause set, then the
+    /// fine adjustment (-10 % = 10 % slower = 10 % longer pauses). 1.0 unless
+    /// the experimental modes are on.
+    pub fn pause_scale(&self) -> f64 {
+        self.pause_scale_when(tempo_modes_enabled())
+    }
+
+    fn pause_scale_when(&self, enabled: bool) -> f64 {
+        let mode = self.tempo_mode_when(enabled);
+        let index = TEMPO_MODES.iter().position(|m| *m == mode).unwrap_or(1);
+        TEMPO_PAUSE_SCALE[index] * (1.0 - f64::from(self.tempo_fine_when(enabled)) / 100.0)
     }
 
     /// The fixed seed, or `None` for a random one every run.
@@ -162,6 +239,10 @@ impl Settings {
         map.insert("projects_dir".to_string(), self.projects_dir.clone());
         map.insert("tts_model".to_string(), self.tts_model.clone());
         map.insert("pace".to_string(), self.pace.clone());
+        if tempo_modes_enabled() {
+            map.insert("tempo".to_string(), self.tempo.clone());
+            map.insert("tempo_fine".to_string(), self.tempo_fine.clone());
+        }
         map.insert(
             "pause_sentence_ms".to_string(),
             self.pause_sentence_ms.clone(),
@@ -193,6 +274,8 @@ impl Settings {
             "projects_dir" => Ok(self.projects_dir.clone()),
             "tts_model" => Ok(self.tts_model.clone()),
             "pace" => Ok(self.pace.clone()),
+            "tempo" => Ok(self.tempo.clone()),
+            "tempo_fine" => Ok(self.tempo_fine.clone()),
             "pause_sentence_ms" => Ok(self.pause_sentence_ms.clone()),
             "pause_paragraph_ms" => Ok(self.pause_paragraph_ms.clone()),
             "seed" => Ok(self.seed.clone()),
@@ -226,6 +309,11 @@ impl Settings {
             "projects_dir" => self.projects_dir = value.to_string(),
             "tts_model" => self.tts_model = value.to_string(),
             "pace" => self.pace = value.trim().to_string(),
+            "tempo" => self.tempo = value.trim().to_ascii_lowercase(),
+            "tempo_fine" => {
+                let v = value.trim();
+                self.tempo_fine = if v.is_empty() { "0" } else { v }.to_string();
+            }
             "pause_sentence_ms" => self.pause_sentence_ms = value.trim().to_string(),
             "pause_paragraph_ms" => self.pause_paragraph_ms = value.trim().to_string(),
             "seed" => {
@@ -265,6 +353,17 @@ pub fn validate(key: &str, value: &str) -> Result<()> {
         "preset" => one_of(key, value, &["fast", "balanced", "best"]),
         "export_format" => one_of(key, value, &["wav", "flac", "mp3", "m4b"]),
         "tts_model" => one_of(key, value, &["auto", "base", "ru"]),
+        "tempo" => one_of(key, &value.trim().to_ascii_lowercase(), TEMPO_MODES),
+        "tempo_fine" => match value.trim() {
+            "" => Ok(()),
+            v => match v.parse::<i32>() {
+                Ok(n) if (TEMPO_FINE_RANGE.0..=TEMPO_FINE_RANGE.1).contains(&n) => Ok(()),
+                _ => Err(VxaError::usage(format!(
+                    "tempo_fine must be a whole number of percent from {} to {}, got {value:?}",
+                    TEMPO_FINE_RANGE.0, TEMPO_FINE_RANGE.1
+                ))),
+            },
+        },
         "pace" => match value.trim().parse::<f64>() {
             Ok(v) if (PACE_RANGE.0..=PACE_RANGE.1).contains(&v) => Ok(()),
             _ => Err(VxaError::usage(format!(
@@ -406,6 +505,33 @@ mod tests {
         assert_eq!(s.fixed_seed(), None);
         assert_eq!(s.set("seed", "-3").unwrap_err().code(), 1);
         assert_eq!(s.set("seed", "abc").unwrap_err().code(), 1);
+    }
+
+    #[test]
+    fn tempo_modes_and_pause_sets() {
+        let mut s = Settings::default();
+        assert_eq!(s.tempo_mode_when(true), "thoughtful");
+        assert_eq!(s.tempo_fine_when(true), 0);
+        assert!((s.pause_scale_when(true) - 1.0).abs() < 1e-9);
+        s.set("tempo", "Unhurried").unwrap();
+        assert_eq!(s.tempo, "unhurried");
+        assert!((s.pause_scale_when(true) - 1.4).abs() < 1e-9);
+        s.set("tempo_fine", "-10").unwrap();
+        assert!((s.pause_scale_when(true) - 1.54).abs() < 1e-9);
+        // Modes off (the default): natural pace, plain pauses, whatever is stored.
+        assert_eq!(s.tempo_mode_when(false), "thoughtful");
+        assert_eq!(s.tempo_fine_when(false), 0);
+        assert!((s.pause_scale_when(false) - 1.0).abs() < 1e-9);
+        s.set("tempo", "standard").unwrap();
+        s.set("tempo_fine", "").unwrap();
+        assert_eq!(s.tempo_fine, "0");
+        assert!((s.pause_scale_when(true) - 0.75).abs() < 1e-9);
+        assert_eq!(s.set("tempo", "fast").unwrap_err().code(), 1);
+        assert_eq!(s.set("tempo_fine", "11").unwrap_err().code(), 1);
+        assert_eq!(s.set("tempo_fine", "2.5").unwrap_err().code(), 1);
+        s.tempo = "bogus".to_string();
+        assert_eq!(s.tempo_mode_when(true), "thoughtful");
+        assert_eq!(s.get("tempo").unwrap(), "bogus");
     }
 
     #[test]

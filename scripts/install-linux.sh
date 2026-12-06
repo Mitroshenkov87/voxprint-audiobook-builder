@@ -50,7 +50,8 @@ version="$(grep -m1 '^version' crates/vxa-cli/Cargo.toml | cut -d'"' -f2)"
   --version "$version" --descriptor "$prefix/mdl.json"
 if [ "$models" = 1 ]; then
   "$mdl" ensure --app-manifest "$prefix/mdl.json" --model qwen3-tts-1.7b-base \
-    --model voice-levi --model voice-natan --model voice-miriam --model voice-noa
+    --model voice-seremet --model voice-chulsky --model voice-tovarisch --model voice-ponomarenko --model voice-solokha --model voice-xenium5 \
+    --model voice-chenevert --model voice-gurzynski --model voice-tucker --model voice-neilson --model voice-carlyle --model voice-smallheer
   if [ "$ru_model" = 1 ]; then
     "$mdl" ensure --app-manifest "$prefix/mdl.json" --model qwen3-tts-1.7b-ru-stress --model ruaccent-turbo2
   fi

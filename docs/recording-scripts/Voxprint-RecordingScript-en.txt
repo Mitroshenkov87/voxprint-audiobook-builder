@@ -4,7 +4,7 @@
 [1. Read only the ordinary lines. Everything in square brackets and the lines with === are hints: do not read them aloud.]
 [2. One line is one sentence. Read it, take an easy breath, wait a second, then go on to the next line.]
 [3. Stumbled? Stay silent for two seconds and read the same sentence again from its beginning. There is no need to stop the recording; the failed take is cut out afterwards.]
-[4. You do not have to act out the emotions: a slight change of voice is enough. If it does not come naturally, use your normal voice. Blocks marked OPTIONAL can be skipped entirely.]
+[4. You do not have to act out the emotions: a slight change of voice is enough. If it does not come naturally, use your normal voice. Blocks marked OPTIONAL can be skipped entirely. Blocks 16–18 are the same sentences at three tempos: read them as the hint says, so the voice learns to read slower and faster.]
 [Before you start: a quiet room, the microphone a hand's width from your mouth, no sound enhancement.]
 
 === BLOCK 1. GREETING ===
@@ -12,17 +12,17 @@
 
 Hello there! This is a recording of my voice, and in a moment I will calmly read a short text for the program.
 The program will listen carefully, slowly learn to speak in a similar way, and then it will be able to read books and all sorts of texts aloud.
-I will read without hurrying, in an even voice, as if I were telling something to a good friend.
+I will read without hurrying, in an even voice, as if I were explaining a familiar device to a colleague.
 There is no need to rush, and there is no audience waiting behind the door: only a quiet room and an honest recording.
 
 === BLOCK 2. THE STORY OF THE IDEA ===
-[Calmly, as if you were telling a friend. This is the longest passage, so take your time.]
+[Calmly, as if you were explaining something to a colleague. This is the longest passage, so take your time.]
 
 Long ago, when computers filled whole rooms, people were already dreaming that a machine would one day learn to talk.
 The first talking devices sounded hollow and mechanical, and you could only understand them with a good deal of effort.
 Later came programs that put speech together from tiny snippets of recorded words, and they sounded much clearer, although they were still rather monotonous.
 For years everyone simply got used to robots reading in a flat and tiresome way, without a smile or a sigh.
-Yet a living voice always carries warmth: you can hear when a person is smiling, when they are tired, and when they are about to say something important.
+Yet a living voice always carries small details: a smile, a touch of tiredness, and a short breath before an important word.
 Then neural networks arrived, learning from real speech and noticing little things like intonation, breathing and the short pause before the right word.
 It turned out that a good result does not need dozens of hours of recording, only clean sound, a little patience and some time for training.
 The first smartphone had a very similar story.
@@ -31,7 +31,7 @@ Then somebody gathered them into one handy device, and everyone suddenly realise
 Something like that is happening with voices now: the right pieces have been lying on the table for a while, and all that remains is to put them together in a single window.
 Everything is done at home, on your own computer, and the recording of your voice is never sent anywhere.
 You simply choose a recording, press one button and wait calmly while the program gets used to your voice.
-The idea is really quite simple: let favourite books sound as if they were being read by someone close and familiar.
+The idea is really quite simple: let long books sound as if a living narrator were reading them, not an automaton.
 
 === BLOCK 3. NUMBERS AND DATES ===
 [Clearly and without hurrying.]
@@ -55,10 +55,10 @@ A black cat sat on the warm windowsill and squinted at the bright morning light.
 The flowers stood in a yellow vase, and a faint scent of summer drifted through the room.
 We drove for a long time along a winding road through the forest, and then stopped by the river for a cup of hot tea.
 Bread, cheese and ripe apples lay on the table, which made the kitchen feel especially cosy.
-The children played in the yard until evening, until their parents called them home one after another.
+The workers painted the fence until evening, until the street lamps came on one after another.
 In winter, white smoke rose above the rooftops, and it seemed as though the whole town was breathing quietly.
-Grandmother baked cherry pies and always saved the most golden one for whoever arrived first.
-The boy drew a blue ship with great white sails and gave it to a younger sibling.
+The bakery made cherry pies every morning, and the most golden ones always sold out first.
+The designer drew a blue ship with great white sails and sent the drawing off for review.
 Early in the morning a thick fog lay over the lake, and somewhere far away a bird called softly.
 A hedgehog hid under a big leaf and listened to the rain tapping on the branches.
 The wind rustled in the tall trees, and light leaves slowly circled above the path.
@@ -91,12 +91,12 @@ The lamp throws a soft circle of light across the desk, and the rest of the room
 Breathing comes easily, and each sentence can land without any hurry at all.
 
 === BLOCK 7. JOY ===
-[Say it a little warmer, with a smile. No need to act. Keep it natural, as if sharing good news with a friend.]
+[Say it a little warmer, with a smile. No need to act. Keep it natural, as if sharing good news with your colleagues.]
 
 It worked after all, and the voice has finished learning, and it sounds simply wonderful on the first full sample.
 What marvellous news that is, especially since every single check passed on the first try.
 Everything is ready now, and there is finally room to celebrate in peace with a quiet smile.
-It is such a lovely day that it makes me want to smile at everyone who might ever listen to this recording.
+It is such a lovely day that I want to show this result to the whole team right away.
 I can hardly believe how clear it sounds, and I keep wanting to play the sample again.
 Hooray, it all worked!
 
@@ -132,8 +132,6 @@ Well, that was quick!
 
 === BLOCK 11. WHISPER AND LOUD ===
 [First whisper, closer to the microphone, but do not blow into it. Then loud: move a full arm's length away from the microphone and do not shout with all your strength.]
-[Whispering:]
-[Whispering:]
 [Whispering:]
 
 Quiet, please, everyone fell asleep ages ago, and the screen is barely glowing in the dark.
@@ -202,54 +200,95 @@ The person pressed the button with care, and a familiar, wonderfully clear voice
 For a moment nobody moved, as if a sudden noise might scare the new voice away.
 Then a sample sentence filled the room, warm and even, and the person laughed with quiet relief.
 
-=== BLOCK 15. BOOK PASSAGE: AN EVENING IN THE VILLAGE (RECOMMENDED FOR TRAINING) ===
-[Read it like an audiobook: evenly, with natural pauses, no acting. Give the characters' words a touch more life. This block adds about eight more minutes of speech to the recording.]
+=== BLOCK 15. BOOK PASSAGE: THE NIGHT SHIFT (RECOMMENDED FOR TRAINING) ===
+[Read it like an audiobook: evenly, with natural pauses, no acting. Give the engineers' words a touch more life. This block adds about seven more minutes of speech to the recording.]
 
-By evening the sky above the village had grown high and clear, and far beyond the field a thin line of sunset was glowing.
-Philip stepped out onto the porch with a mug of hot milk and stood for a long time, listening to the roosters calling lazily behind the vegetable gardens.
-Across the road, by the well, a few women were discussing the weather, the harvest, and why the apple trees had turned yellow so early this year.
-"It is a cunning sort of autumn," said the neighbour, straightening her scarf, "a bit of sun, a bit of rain, and no telling what to prepare for."
-"Then we will not try to guess," Philip answered, "we will fetch the jam from the cellar and wait to hear what December has to say."
-The old dog, Pirate, rose from the straw, stretched, and, as always, walked solemnly with his master as far as the gate.
-A heavy lock hung on the barn door, and across the river, among the dark firs, stood a ruined castle with a crumbling tower.
-They said that a philosopher had once lived in that castle, a man who loved violet ink and spoke to nobody but the birds.
-The boys of the village claimed that a candle burned in the tower at night, but none of them dared to come closer than twenty paces.
-Philip did not believe such stories, and yet every time he passed the old wall he quietly quickened his step.
-The houses along the street stood close together, shoulder to shoulder, and one by one a warm yellow light appeared in every window.
-A steady thread of smoke rose from the chimney of the last cottage, and the air smelled of birch logs, fresh bread and dry herbs.
-The frail little bridge over the stream creaked under his feet, and a startled bird flew out from beneath it.
-"Hush, silly thing," Philip smiled, "I am neither a hunter nor a thief, I am only walking home."
-He paused by the river, where the water moved slowly and quietly, mirroring the pink clouds, and there was something almost solemn in that stillness.
-He remembered how his father had taught him to fish when he was a boy: first to sit in silence, then to wait with patience, and only then to be amazed at the catch.
-"The main thing is never to hurry," his father used to say, "a fish feels haste just as a man feels falseness."
-More than thirty years had passed since then, and those words still seemed to Philip the surest rule in the world.
-His father now lived in the city, on the seventh floor, and every evening he telephoned to ask how things were and whether the house was growing too cold.
-That evening the call came at nine o'clock exactly, and Philip, before he had even taken off his jacket, snatched up the receiver.
-"Good evening, son," said his father, "has the snow not come to you yet?"
-"Not yet, but the wind is already from the north," Philip replied, "I think it will bury us by the weekend."
-"Then be sure to check the stove and lay in plenty of wood," said his father, "winter does not like to be met empty-handed."
-They talked for nearly an hour about the weather, the price of coal, the neighbours, and how people in town had quite forgotten how to say good morning.
-When the conversation ended, a real night stood outside the window, deep and starry, with a narrow moon above the barn roof.
-Philip went out into the yard to close the shutters, and suddenly noticed that a small light really was flickering in the old tower across the river.
-He stood for a minute, then another, and the light did not vanish: it swayed gently, as though someone were slowly climbing the stairs with a lamp.
-"Well, then," Philip said quietly to himself, "and they told me it was all invention."
-He felt a little afraid and very curious, and after some hesitation he put on his warm jacket and took the lantern.
-The path to the castle ran across the meadow, then through a narrow ford, and after that climbed steeply between bushes wet with dew.
-Pirate walked beside him, never falling behind by a single step, and now and then glanced up at his master with the look of someone who had known it all along.
-At the foot of the tower Philip stopped, listened, and made out a low, even voice that was reading something aloud.
-He climbed the steps carefully, pushed the heavy door open, and saw an old man in a warm sweater sitting beside a small lamp.
-"Good evening," said the old man without lifting his head, "come in, I am just finishing the last chapter."
-"Forgive me for disturbing you," Philip answered, "we thought nobody had lived here for ages."
-"And so it is," the old man smiled, "I only come here to read: in this silence the words can be heard especially clearly."
-He closed the book, marked the page with a pressed leaf, and invited his guest to sit on the wide wooden bench.
-They drank tea from a flask, ate bread and cheese, and talked about books and stars and how many good stories there are in the world that nobody has ever heard.
-When Philip finally set off for home, the sky in the east had begun to brighten, and a thin silver mist was spreading over the meadow.
-"Come again," said the old man at parting, "I am here most evenings, and you, as I can see, know how to listen."
-Philip nodded and started down the path, and Pirate, delighted, ran ahead of him, wagging his tail.
-At breakfast the next morning he suddenly realised that for the first time in many years he was thinking neither of the weather, nor of the harvest, nor of the price of coal.
-He was thinking that a good story, told at the right moment in a calm voice, can warm a person better than any stove.
+By eleven at night only two engineers on duty remained in the machine hall, along with the steady hum of hundreds of fans.
+Philip sat at the big monitor and watched the temperature chart, which had been rising slowly but stubbornly for three hours.
+Vera was going through the event log and now and then underlined a suspicious line with a pencil.
+"Look," she said, "the cooling in cabinet fourteen is working at its limit, and yet the load has hardly changed."
+"Then it is not the load," Philip answered, "either the filter is clogged, or something is blocking the airflow."
+They took a torch and a thermal camera and walked along the long row of server racks.
+Between the cabinets it was as cold as a cellar, while behind them, in the hot aisle, the air shimmered as if above a summer highway.
+The thermal camera showed a bright orange patch on its screen, and Vera whistled: "Would you look at that, almost sixty degrees."
+Behind the grille they found a cardboard box that someone had forgotten, half covering the ventilation opening.
+"A classic," Philip grinned, "millions spent on cooling systems, and ordinary cardboard beats them all."
+They removed the box, and within five minutes the chart on the monitor obediently crept down.
+But it was too early to celebrate: a new warning appeared in the log, saying that one of the disks was answering with a delay.
+Vera opened the detailed report and frowned: the number of read errors was growing every few seconds.
+"Better to replace that disk now," she said, "while the array is intact and the data can be moved to the spare in peace."
+Philip took a new disk in an antistatic bag out of the cupboard and carefully checked its serial number against the table.
+The swap took less than a minute: the click of a latch, a gentle push, and the light on the panel changed from red to green.
+Now they only had to wait for the array to rebuild, which, by the program's estimate, would take about four hours.
+They went back to the console, poured hot tea from a flask, and spread the power diagram of the whole building across the desk.
+"This feed has been worrying me for a while," Philip said, pointing at the switchboard in the basement, "nobody has serviced it since the year before last."
+"We will put it in the report," Vera nodded, "the electricians can look at it in daylight; right now the main thing is to wait for the rebuild."
+At about three in the morning the lights in the hall flickered for an instant, and both engineers looked up at once.
+The uninterruptible power supplies took over the load immediately, and the diesel generator in the yard started with a low rumble.
+"Well, there is our test," Philip said, "good thing the generator was refuelled on Friday."
+After forty seconds the city grid came back, and the generator idled for a little longer before falling silent.
+Vera noted the time of the outage in the log and added that not a single server had rebooted and not a single file had been harmed.
+By morning the array had fully rebuilt, and the temperature chart settled into a calm, level line.
+When the day shift arrived, a tidy one-page report was waiting on the desk: the box, the disk, the switchboard in the basement, and forty seconds without electricity.
+"A quiet night," Philip said, zipping up his jacket, and Vera laughed, because in eight hours they had not sat down for even five minutes.
+Outside it was already getting light, the first lorries were moving along the highway, and above the roof the blades of the cooling tower turned slowly.
 
-=== BLOCK 16. OPTIONAL: STORY FOUR, A BAD DAY ===
+=== BLOCK 16. TEMPO 1 OF 3: UNHURRIED (RECOMMENDED) ===
+[Blocks 16–18 are the same sentences read at three tempos. From them the program teaches the voice to read slower and faster without distorting the sound. Without these blocks the voice reads at one tempo only.]
+[UNHURRIED: slowly and calmly, like a bedtime story or a meditation text. Do not drag the words out; simply speak more evenly and hold the pauses at commas a little longer. The time in square brackets at the end of a line is a guide for this tempo; do not read it aloud. No stopwatch needed: what matters is that this block sounds clearly slower than the next one.]
+
+The server restarted at half past two, and the log is showing a steady processor load again. [≈ 8 s]
+To calibrate the sensor, you warm it up for ten minutes and then compare it with the reference. [≈ 8 s]
+The bridge is built for strong winds, so its spans sway slightly, and that is perfectly normal. [≈ 8 s]
+The new firmware fixes a bug in the driver and saves almost a quarter of the battery. [≈ 8 s]
+If the cooling runs quieter than usual, check the filter and clean the dust out of the fan. [≈ 8 s]
+The satellite passes over the station every ninety minutes and sends its images during that window. [≈ 7 s]
+Before the foundation was poured, the surveyors checked the layout once more and found a two-centimetre error. [≈ 8 s]
+The archive is compressed at night when the network is free, and by morning the copy is on the backup drive. [≈ 9 s]
+Amazingly, the old lathe still holds its accuracy to a hundredth of a millimetre. [≈ 6 s]
+How long will the build take if we run it on all eight cores at once? [≈ 7 s]
+Excellent, the test passed on the first try, so we can move on to the next stage! [≈ 8 s]
+The laboratory works in two shifts, and every result goes into the shared log. [≈ 6 s]
+The pump switches on automatically as soon as the water rises above the mark. [≈ 6 s]
+The route map refreshes every five minutes, so traffic jams show up almost at once. [≈ 7 s]
+
+=== BLOCK 17. TEMPO 2 OF 3: THOUGHTFUL (RECOMMENDED) ===
+[THOUGHTFUL: the same sentences at a calm audiobook pace, the way you read the main blocks. Neither hurry nor slow down on purpose.]
+
+The server restarted at half past two, and the log is showing a steady processor load again. [≈ 7 s]
+To calibrate the sensor, you warm it up for ten minutes and then compare it with the reference. [≈ 7 s]
+The bridge is built for strong winds, so its spans sway slightly, and that is perfectly normal. [≈ 7 s]
+The new firmware fixes a bug in the driver and saves almost a quarter of the battery. [≈ 7 s]
+If the cooling runs quieter than usual, check the filter and clean the dust out of the fan. [≈ 7 s]
+The satellite passes over the station every ninety minutes and sends its images during that window. [≈ 6 s]
+Before the foundation was poured, the surveyors checked the layout once more and found a two-centimetre error. [≈ 7 s]
+The archive is compressed at night when the network is free, and by morning the copy is on the backup drive. [≈ 8 s]
+Amazingly, the old lathe still holds its accuracy to a hundredth of a millimetre. [≈ 5 s]
+How long will the build take if we run it on all eight cores at once? [≈ 6 s]
+Excellent, the test passed on the first try, so we can move on to the next stage! [≈ 7 s]
+The laboratory works in two shifts, and every result goes into the shared log. [≈ 5 s]
+The pump switches on automatically as soon as the water rises above the mark. [≈ 5 s]
+The route map refreshes every five minutes, so traffic jams show up almost at once. [≈ 6 s]
+
+=== BLOCK 18. TEMPO 3 OF 3: BRISK (RECOMMENDED) ===
+[BRISK: the same sentences livelier and faster, like a news presenter or an upbeat podcast. No gabbling: every word must stay clear, and the pauses between lines stay as long as everywhere else.]
+
+The server restarted at half past two, and the log is showing a steady processor load again. [≈ 5 s]
+To calibrate the sensor, you warm it up for ten minutes and then compare it with the reference. [≈ 6 s]
+The bridge is built for strong winds, so its spans sway slightly, and that is perfectly normal. [≈ 5 s]
+The new firmware fixes a bug in the driver and saves almost a quarter of the battery. [≈ 5 s]
+If the cooling runs quieter than usual, check the filter and clean the dust out of the fan. [≈ 6 s]
+The satellite passes over the station every ninety minutes and sends its images during that window. [≈ 5 s]
+Before the foundation was poured, the surveyors checked the layout once more and found a two-centimetre error. [≈ 5 s]
+The archive is compressed at night when the network is free, and by morning the copy is on the backup drive. [≈ 6 s]
+Amazingly, the old lathe still holds its accuracy to a hundredth of a millimetre. [≈ 4 s]
+How long will the build take if we run it on all eight cores at once? [≈ 5 s]
+Excellent, the test passed on the first try, so we can move on to the next stage! [≈ 5 s]
+The laboratory works in two shifts, and every result goes into the shared log. [≈ 4 s]
+The pump switches on automatically as soon as the water rises above the mark. [≈ 4 s]
+The route map refreshes every five minutes, so traffic jams show up almost at once. [≈ 5 s]
+
+=== BLOCK 19. OPTIONAL: STORY FOUR, A BAD DAY ===
 [You can skip this block entirely. Read it with a slight smile, like a funny story about a rotten day. Rough words such as "idiot" or "jerk" are aimed at the machine and the circumstances, never at real people. There is no swearing here.]
 
 The morning went wrong from the very beginning: the alarm did not ring, the tea went cold, and the computer greeted the day with a long and completely useless silence.
@@ -263,7 +302,39 @@ By evening it became clear that the whole trouble had come from one stupid cable
 And the printer, that bloody nuisance, never did accept the new driver, so the person only waved a hand, with no anger left at all.
 "Well, what a day, I must say," they said, laughed, and poured a fresh cup of tea.
 
-=== BLOCK 17. OPTIONAL: TERMS ===
+=== BLOCK 20. OPTIONAL: SWEARING ===
+[You can skip this block entirely; training will not break without it. It is here so that a trained voice can swear naturally: without such a recording, speech synthesis usually pronounces swear words clumsily. The swearing is aimed at machines and circumstances, never at people. Read it as live speech, from muttering under your breath to a sharp remark, but do not shout.]
+[Calmly, under your breath:]
+
+Well, shit, the build crashed in exactly the same place again.
+Fuck, somebody pushed straight to the main branch without a review again.
+Oh, for fuck's sake, this test passed yesterday and today it is broken.
+God knows why the damn server decided to reboot at exactly midnight.
+Crap, that bloody cable has come loose again.
+
+[Annoyed, a little louder:]
+
+Son of a bitch, the driver went missing after the update again!
+Why the hell is the printer spitting out blank pages when the cartridge is brand new?
+Holy shit, how much longer do we have to wait for this goddamn download to finish?
+This power supply is a piece of crap, it cuts out at every voltage spike.
+What the fuck, the database is already four hundred gigabytes and we only just launched it.
+I am sick of this bastard of a fan: it howls like a jet engine and does nothing useful.
+Piss off, you useless asshole of a router, and give me my connection back!
+
+[Sharp, full voice, but not screaming:]
+
+Who the fuck writes a config like this, it is total bullshit, not settings!
+Fuck this, I am done, I am switching this motherfucking machine off until morning!
+Holy fucking hell, it actually works now, damn it!
+Screw it, let it run as it is, and tomorrow we will figure out what the hell is going on in there.
+
+[Ending, calmly, with a grin:]
+
+All right, it was a shitty day, but the server is alive, and that is what matters.
+It was a fucked-up mess, sure, but everything is in the log, so we will find out who screwed up.
+
+=== BLOCK 21. OPTIONAL: TERMS ===
 [You can skip this block entirely. These are difficult or foreign words from the program. Read them one by one, with a pause after each. In brackets is how the word is written in the program; do not read it aloud.]
 
 Voxprint
@@ -293,7 +364,7 @@ microphone
 audio file
 voice training
 
-=== BLOCK 18. VOICE OWNER STATEMENT: THE VERY END OF THE RECORDING ===
+=== BLOCK 22. VOICE OWNER STATEMENT: THE VERY END OF THE RECORDING ===
 [Calmly, clearly, in your normal voice. Read one sentence, saying your own name and today's date instead of the words in square brackets. Read it only if the voice is yours or you have the voice owner's permission. This is a plain spoken record: it does not replace a contract and is not legal advice. This block is not part of the training text: keep it as a separate file.]
 
 My name is [YOUR NAME], today is [DATE, e.g. December fifth, twenty twenty-six], this is my own voice, and I give permission to use this recording for training a speech synthesis model.

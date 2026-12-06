@@ -5,7 +5,7 @@
 mod book;
 mod models;
 mod settings;
-mod training;
+pub(crate) mod training;
 mod voices;
 
 use craft_theme::variant::Tone;
@@ -80,7 +80,7 @@ impl Page {
             Page::Book => t("Book"),
             Page::Voices => t("Voices"),
             Page::Training => t("Training"),
-            Page::Models => t("Models"),
+            Page::Models => t("Downloads"),
             Page::Settings => t("Settings"),
         }
     }
@@ -274,7 +274,7 @@ impl App {
                 t("Open project"),
                 t("Open"),
                 t("Project folder"),
-                t("A folder with project.json inside."),
+                t("The folder of a book you started before."),
             ),
             PathDialog::ImportText => (
                 t("Import text"),
@@ -425,6 +425,7 @@ impl App {
                     dir: self.project_path(),
                     format: self.export_format.clone(),
                     out: path,
+                    keep_working: false,
                 },
                 Purpose::Result,
             ),
@@ -484,4 +485,26 @@ pub(crate) fn card_stack(salt: impl std::hash::Hash + std::fmt::Debug) -> Stack<
         .pad(Pad::Roomy)
         .gap(Gap::Item)
         .fill_width()
+}
+
+/// The three narration tempo modes, slowest first.
+pub(crate) fn tempo_entries() -> Vec<Entry<String>> {
+    vxa_core::settings::TEMPO_MODES
+        .iter()
+        .map(|m| {
+            let label = match *m {
+                "unhurried" => t("Unhurried"),
+                "standard" => t("Standard"),
+                _ => t("Thoughtful"),
+            };
+            Entry::new((*m).to_string(), label)
+        })
+        .collect()
+}
+
+/// What the tempo modes mean.
+pub(crate) fn tempo_hint() -> &'static str {
+    t(
+        "Thoughtful is the calm audiobook reading (default). Unhurried is slower, with longer pauses, for bedtime and meditative texts. Standard is the brisk Audible pace. Voices trained with tempo blocks read each mode in their own slower or faster way; other voices change only the pauses.",
+    )
 }

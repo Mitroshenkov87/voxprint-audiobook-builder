@@ -98,6 +98,7 @@ impl WorkerClient {
         let python = resolve_python(settings, &worker_dir);
 
         let mut cmd = Command::new(&python);
+        crate::process::no_window(&mut cmd);
         paths::apply_ca_bundle(&mut cmd, std::path::Path::new(&python));
         cmd.arg("-m")
             .arg("voxprint_audiobook_worker")
@@ -125,6 +126,23 @@ impl WorkerClient {
             .unwrap_or_else(|| settings.device.clone());
         cmd.env("VXA_DEVICE", device);
         cmd.env("VOXPRINT_HOME", paths::suite_home());
+        // The worker reads MP3/M4A recordings through ffmpeg: give it the one we found
+        // (on Windows it is often not on PATH).
+        let ffmpeg_dir = if cfg!(windows) {
+            crate::ffmpeg::find().and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+        } else {
+            None
+        };
+        if let Some(dir) = ffmpeg_dir {
+            let mut parts = vec![dir];
+            if let Some(existing) = std::env::var_os("PATH") {
+                parts.extend(std::env::split_paths(&existing));
+            }
+            if let Ok(joined) = std::env::join_paths(parts) {
+                cmd.env("PATH", joined);
+            }
+        }
+
         // The worker's scratch files (temp trees, checkpoints) go to the app's
         // cache, which is purged at start, not the system temp folder.
         let scratch = crate::jobs::worker_tmp();
