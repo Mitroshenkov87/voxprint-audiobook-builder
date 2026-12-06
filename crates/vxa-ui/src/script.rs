@@ -137,6 +137,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             preset: opt_str("preset"),
             model: opt_str("model"),
             language: opt_str("language"),
+            tempo: opt_str("tempo"),
         }),
         "project model" => Ok(Action::ProjectModel {
             dir: dir("dir"),
@@ -319,11 +320,13 @@ mod tests {
             preset,
             model,
             language,
+            tempo,
         } = action
         else {
             panic!("expected NarrateSample");
         };
         assert_eq!(language, None);
+        assert_eq!(tempo, None);
         assert_eq!(voice, "levi");
         assert_eq!(text, "Привет.");
         assert_eq!(model, None);

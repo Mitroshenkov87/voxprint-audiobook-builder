@@ -389,6 +389,18 @@ fn ru(en: &str) -> Option<&'static str> {
         "'+' must stand right before the stressed vowel" => "«+» должен стоять прямо перед ударной гласной",
         "the acute mark must follow a vowel" => "знак ударения должен стоять после гласной",
         "the word has no vowel" => "в слове нет гласной",
+        "Tempo" => "Темп",
+        "Unhurried" => "Неспешно",
+        "Thoughtful" => "Вдумчиво",
+        "Standard" => "Стандарт",
+        "Thoughtful is the calm audiobook reading (default). Unhurried is slower, with longer pauses, for bedtime and meditative texts. Standard is the brisk Audible pace. Voices trained with tempo blocks read each mode in their own slower or faster way; other voices change only the pauses." => "«Вдумчиво» — спокойное чтение аудиокниги (по умолчанию). «Неспешно» — медленнее и с более длинными паузами, для сказок на ночь и медитативных текстов. «Стандарт» — бодрый темп Audible. Голоса, обученные с блоками темпа, читают каждый режим по-своему медленнее или быстрее; у остальных голосов меняются только паузы.",
+        "Fine tempo, %" => "Точная подстройка темпа, %",
+        "From -10 (a little slower) to 10 (a little faster) within the chosen tempo; 0 by default. It moves the voice towards the neighbouring tempo and shortens or lengthens the pauses." => "От -10 (чуть медленнее) до 10 (чуть быстрее) внутри выбранного темпа; по умолчанию 0. Голос сдвигается к соседнему темпу, а паузы укорачиваются или удлиняются.",
+        "Tempo: {} unhurried, {} thoughtful and {} brisk clips." => "Темп: неспешных фраз {}, вдумчивых {}, бодрых {}.",
+        "Too few slow or fast clips: the voice will keep one tempo, and only the pauses will change between tempo modes. Record the three tempo blocks of the reading script to get all three." => "Слишком мало медленных или быстрых фраз: голос останется в одном темпе, а между режимами будут меняться только паузы. Чтобы получить все три темпа, начитайте три блока темпа из текста для записи.",
+        "The unhurried block is only {}% slower than the thoughtful one (8% or more is needed). Read it again, slower and with longer breaths." => "Неспешный блок медленнее вдумчивого всего на {}% (нужно не меньше 8%). Перечитайте его медленнее, с более длинными вдохами.",
+        "The brisk block is only {}% faster than the thoughtful one (8% or more is needed). Read it again, livelier, like a news presenter." => "Бодрый блок быстрее вдумчивого всего на {}% (нужно не меньше 8%). Перечитайте его живее, как ведущий новостей.",
+        "The three tempos differ enough: the voice will learn all three." => "Три темпа достаточно различаются: голос выучит все три.",
         _ => return None,
     })
 }

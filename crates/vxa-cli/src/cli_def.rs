@@ -259,6 +259,10 @@ pub enum NarrateCmd {
         /// from the voice.
         #[arg(long)]
         language: Option<String>,
+        /// Tempo mode: unhurried, thoughtful or standard; default: the
+        /// `tempo` setting (thoughtful).
+        #[arg(long, value_parser = ["unhurried", "thoughtful", "standard"])]
+        tempo: Option<String>,
     },
     /// Narrate one chapter by number.
     Chapter { n: u32 },
@@ -292,8 +296,12 @@ pub enum SettingsCmd {
     List,
     /// Get one setting.
     Get { key: String },
-    /// Set one setting.
-    Set { key: String, value: String },
+    /// Set one setting (negative numbers such as `tempo_fine -5` are values, not flags).
+    Set {
+        key: String,
+        #[arg(allow_hyphen_values = true)]
+        value: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -463,6 +471,7 @@ impl Cli {
                     preset,
                     model,
                     language,
+                    tempo,
                 } => Action::NarrateSample {
                     voice,
                     text,
@@ -470,6 +479,7 @@ impl Cli {
                     preset,
                     model,
                     language,
+                    tempo,
                 },
                 NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
                 NarrateCmd::Book => Action::NarrateBook { dir: project },

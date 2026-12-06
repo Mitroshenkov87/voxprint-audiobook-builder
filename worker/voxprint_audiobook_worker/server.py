@@ -22,7 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import __version__, devices, gguf, lora_train, mdl_bridge, pace, stress, training
+from . import __version__, devices, gguf, lora_train, mdl_bridge, pace, stress, tempo, training
 from .engines import Engine
 from .errors import CancelledError, WorkerError
 
@@ -245,6 +245,10 @@ class Server:
         if not out:
             raise WorkerError(1, "synthesize: params.out is required")
         language = str(params.get("language") or voice.get("language") or "auto")
+        try:
+            tempo.normalize_mode(params.get("tempo"))
+        except ValueError as exc:
+            raise WorkerError(1, f"synthesize: {exc}") from None
         engine = self._select_engine(params)
         text = str(text)
         progress = self.progress_fn(request_id)

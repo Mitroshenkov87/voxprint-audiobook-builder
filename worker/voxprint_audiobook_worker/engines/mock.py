@@ -21,12 +21,14 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 
+from .. import tempo
 from ..errors import CancelledError, WorkerError
 from . import ProgressFn
 
 SAMPLE_RATE = 24000
 _VOWELS = frozenset("aeiouyаеёиоуыэюя")
 _LONG_PAUSE = frozenset(".,!?;")
+_MOCK_TEMPO_SPEED = {"unhurried": 0.85, "thoughtful": 1.0, "standard": 1.2}
 _SHORT_PAUSE_S = 0.05
 _LONG_PAUSE_S = 0.22
 _SYLLABLE_SLEEP_S = 0.002
@@ -60,7 +62,9 @@ class MockEngine:
         progress: ProgressFn,
     ) -> dict[str, Any]:
         del language  # the mock voice does not care
-        speed = _preset_speed(preset)
+        mode = tempo.normalize_mode(params.get("tempo"))
+        # The mock "reader" is slower or faster per tempo mode, like a multi-tempo voice.
+        speed = _preset_speed(preset) * _MOCK_TEMPO_SPEED[mode] * (1 + tempo.clamp_fine(params.get("tempo_fine")) / 100)
         seed = int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "little")
         rng = random.Random(seed)
         pitch = voice_base_pitch(voice)
@@ -100,6 +104,8 @@ class MockEngine:
             "sample_rate": SAMPLE_RATE,
             "duration_s": round(len(samples) / SAMPLE_RATE, 3),
             "seed": params.get("seed"),  # echoed; the mock is deterministic by text
+            "tempo": mode,
+            "tempo_tag": tempo.MODE_TAG[mode],
         }
 
     def unload(self) -> None:
@@ -109,7 +115,7 @@ class MockEngine:
 def _preset_speed(preset: dict[str, Any]) -> float:
     try:
         speed = float(preset.get("speed", 1.0))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         speed = 1.0
     return min(max(speed, 0.5), 2.0)
 

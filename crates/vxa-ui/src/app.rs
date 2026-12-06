@@ -237,6 +237,8 @@ pub struct App {
     pub(crate) set_preset: String,
     pub(crate) set_tts_model: String,
     pub(crate) set_pace: String,
+    pub(crate) set_tempo: String,
+    pub(crate) set_tempo_fine: String,
     pub(crate) set_pause_sentence: String,
     pub(crate) set_pause_paragraph: String,
     pub(crate) set_seed: String,
@@ -263,6 +265,8 @@ pub struct App {
     pub(crate) tr_grad_accum: Option<f64>,
     pub(crate) tr_adapter_scale: Option<f64>,
     pub(crate) training_state: Option<String>,
+    /// Tempo check of the last training check or run (localized lines).
+    pub(crate) training_tempo: Vec<String>,
 
     // Dialogs and notices.
     pub(crate) path_dialog: Option<PathDialog>,
@@ -340,6 +344,8 @@ impl App {
             set_preset: "balanced".to_string(),
             set_tts_model: "auto".to_string(),
             set_pace: String::new(),
+            set_tempo: "thoughtful".to_string(),
+            set_tempo_fine: String::new(),
             set_pause_sentence: String::new(),
             set_pause_paragraph: String::new(),
             set_seed: String::new(),
@@ -367,6 +373,7 @@ impl App {
             tr_grad_accum: Some(8.0),
             tr_adapter_scale: Some(0.5),
             training_state: None,
+            training_tempo: Vec::new(),
             path_dialog: None,
             path_form: PathForm::default(),
             picker: None,
@@ -1014,6 +1021,10 @@ impl App {
                     .filter(|m| !m.is_empty())
                     .unwrap_or_else(|| "auto".to_string());
                 self.set_pace = get("pace");
+                self.set_tempo = Some(get("tempo"))
+                    .filter(|m| vxa_core::settings::TEMPO_MODES.contains(&m.as_str()))
+                    .unwrap_or_else(|| vxa_core::settings::DEFAULT_TEMPO.to_string());
+                self.set_tempo_fine = get("tempo_fine");
                 self.set_pause_sentence = get("pause_sentence_ms");
                 self.set_pause_paragraph = get("pause_paragraph_ms");
                 self.set_seed = get("seed");
@@ -1038,6 +1049,11 @@ impl App {
                 } else {
                     format!("{state}: {message}")
                 });
+                self.training_tempo = data
+                    .get("plan")
+                    .and_then(|plan| plan.get("tempo").or_else(|| plan.pointer("/meta/tempo")))
+                    .map(crate::pages::training::tempo_lines)
+                    .unwrap_or_default();
             }
             "worker status" => {
                 let engines = data
