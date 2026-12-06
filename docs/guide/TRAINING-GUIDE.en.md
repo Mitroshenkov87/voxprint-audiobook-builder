@@ -30,7 +30,8 @@ Good sound, simply:
 - Close the window, switch off fans, air conditioning and music. Curtains and soft furniture help.
 - Hold the microphone about a hand's width from your mouth, and keep that distance the whole time.
 - Speak in your normal, calm reading voice. Don't act, don't whisper (except where the script asks).
-- Save as WAV or FLAC if your recorder offers it. MP3 or M4A also work.
+- Save as WAV or FLAC if your recorder offers it. MP3 or M4A also work once the audio converter is
+  installed (on Windows: **Downloads** > **Audio converter (ffmpeg)**).
 - One long file is fine. Several files are fine too; the app joins them in name order.
 
 The last block, the voice owner statement, is recorded only if the voice is yours or you have the owner's permission.
@@ -63,7 +64,7 @@ Fix and press **Check again**, or press **Use it anyway** to train on this recor
 ### 4. Train
 
 Press **Train the voice**. A bar shows the progress, the time spent and about how much is left. You can keep using the
-computer; just leave the app open. **Stop** pauses the training, and the next start continues from where it stopped.
+computer; just leave the app open. **Stop** ends the training; nothing is kept from a stopped run, so **Train the voice** starts again from the beginning.
 
 ### 5. Listen
 
@@ -93,3 +94,50 @@ Share only voices whose owner agrees.
   Today the voice reads at its natural pace: the narration model has no rate control. The blocks are kept so your
   recording is ready if a future model brings speed modes.
 - **Finer voice settings.**
+
+## Command line
+
+The same five steps from a terminal (`voxprint-audiobook`; on Windows `voxprint-audiobook.exe` in the `bin` folder of the
+install folder). Training needs a project folder: create one first (any name). Add `--help` to any command, `--json` for
+machine-readable output.
+
+    voxprint-audiobook project create ~/Voices/my-voice-work --title "My voice work"
+
+**1. Your recording and 3. Check.** `training prepare` cuts one long file (or several files in reading order, or a
+folder) into sentences, compares it with the reading script and prints the same plain check as the app:
+
+    voxprint-audiobook --project ~/Voices/my-voice-work training prepare my-reading.flac --language en --out ~/Voices/my-clips
+    voxprint-audiobook --project ~/Voices/my-voice-work training prepare part1.wav part2.wav --language en --out ~/Voices/my-clips
+
+`--language` is the language of the reading script (`en` or `ru`). The command stops with a plain message when the
+recording needs another take; **Use it anyway** is `--force`, which writes the clips even then:
+
+    voxprint-audiobook --project ~/Voices/my-voice-work training prepare my-reading.flac --language en --out ~/Voices/my-clips --force
+
+**2. About the voice and 4. Train.**
+
+    voxprint-audiobook --project ~/Voices/my-voice-work training config --dataset ~/Voices/my-clips --voice-name "My voice" --gender female --language en
+    voxprint-audiobook --project ~/Voices/my-voice-work training start --dry-run     # only checks and prints the plan
+    voxprint-audiobook --project ~/Voices/my-voice-work training start
+    voxprint-audiobook --project ~/Voices/my-voice-work training status
+
+Training needs an NVIDIA card. A stopped training is not resumed: `training start` begins again.
+
+**5. Listen and use.** The finished voice is in the list; play a sample and use it:
+
+    voxprint-audiobook voice list
+    voxprint-audiobook voice preview my-voice --text "Hello, this is my new voice." --out sample.wav
+    voxprint-audiobook --project my-book voice pick my-voice
+
+**Share a voice.**
+
+    voxprint-audiobook voice import their-voice.zip
+
+On Windows write paths like `C:\Users\you\Documents\my-reading.flac`.
+
+**For experienced users.** `scripts/split_recording.py` cuts a long recording into per-sentence clips without the app (see
+`docs/recording-scripts/README.md`); the app's Training page accepts the resulting folder too.
+
+**Not available in the terminal:** **Open the reading script** (open the PDF in `docs\recording-scripts` of the install
+folder, or `docs/recording-scripts` in the source tree), dragging files into the window, and the **Stop** button
+(press Ctrl+C in the terminal to stop the run).

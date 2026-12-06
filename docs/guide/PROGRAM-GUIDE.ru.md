@@ -39,6 +39,8 @@
    с того же места.
 3. **Сохраните аудиокнигу.** Когда все главы готовы, нажмите **Сохранить аудиокнигу…**. Выберите **MP3** (играет
    везде) или **M4B** (для программ-аудиокниг, сохраняет главы).
+   Для MP3 и M4B нужен бесплатный конвертер звука (ffmpeg). Установщик Windows ставит его сам; если программа пишет,
+   что его нет, откройте **Загрузки** и скачайте **Конвертер звука (ffmpeg)**.
 
 Продолжить позже: **Продолжить начатую книгу…** на первом экране или **Открыть другую книгу…** на странице «Книга».
 
@@ -97,3 +99,62 @@ LibriVox, на чьей записи он обучен. **Выбрать** ст�
   каждый голос читает в естественном темпе своего чтеца. Режимы могут появиться с будущей моделью, которая умеет
   управлять скоростью чтения.
 - **Более тонкие настройки голоса.**
+
+## Командная строка
+
+Всё, о чём рассказано в этом руководстве, можно сделать и из терминала. Программа называется `voxprint-audiobook`
+(Linux) или `voxprint-audiobook.exe` (Windows, папка `bin` внутри папки установки; отметьте в установщике «Добавить
+команду voxprint-audiobook в PATH моей учётной записи», тогда команда работает из любой папки). Добавьте `--help` к
+любой команде, чтобы увидеть её параметры, и `--json` для вывода, удобного для программ. Команды про одну книгу берут
+`--project <папка книги>` (или запускайте их внутри этой папки).
+
+**Скачать диктора и голоса (раздел 2)**
+
+    voxprint-audiobook model list
+    voxprint-audiobook model needs --feature narrate:ponomarenko
+    voxprint-audiobook model download qwen3-tts-1.7b-base voice-ponomarenko --yes
+    voxprint-audiobook model download qwen3-tts-1.7b-ru-stress ruaccent-turbo2 --yes    # необязательно: русская озвучка
+    voxprint-audiobook model download ffmpeg-win --yes                                   # Windows: нужен для MP3, FLAC, M4B
+    voxprint-audiobook voice list --ready
+
+Без `--yes` команда скачивания только показывает, что она скачала бы.
+
+**Сделать аудиокнигу (раздел 3)**
+
+    voxprint-audiobook project create ~/Audiobooks/my-book --title "Моя книга" --language ru
+    voxprint-audiobook --project ~/Audiobooks/my-book text import ~/Books/my-book.epub
+    voxprint-audiobook --project ~/Audiobooks/my-book chapters split --mode auto
+    voxprint-audiobook --project ~/Audiobooks/my-book voice pick ponomarenko
+    voxprint-audiobook --project ~/Audiobooks/my-book narrate book
+    voxprint-audiobook --project ~/Audiobooks/my-book export --format mp3 --out ~/Audiobooks/my-book.mp3
+
+В Windows пишите пути так: `C:\Users\you\Documents\VOXPrint Audiobooks\my-book`. `chapters list` показывает главы,
+`narrate chapter 3` озвучивает одну главу, `--format` принимает `wav`, `flac`, `mp3` и `m4b`. Чтобы продолжить начатую
+книгу, запустите ту же команду `narrate book` ещё раз: готовые части сохраняются. `project show` показывает состояние
+книги.
+
+**Голоса (раздел 4)**
+
+    voxprint-audiobook voice list --gender female
+    voxprint-audiobook voice preview ponomarenko --text "Здравствуйте, это мой голос." --out hello.wav
+    voxprint-audiobook voice import my-voice.zip
+    voxprint-audiobook voice remove ponomarenko
+
+`voice remove` для готового голоса удаляет его файл с диска (скачать снова можно командой `model download`).
+
+**Ударения в русских книгах (раздел 5)**
+
+    voxprint-audiobook --project my-book stress set замок замОк
+    voxprint-audiobook --project my-book stress list
+    voxprint-audiobook --project my-book stress preview "В замке был замок."
+
+**Параметры (раздел 6)**
+
+    voxprint-audiobook settings list
+    voxprint-audiobook settings set preset fast             # fast, balanced или best
+    voxprint-audiobook settings set pause_sentence_ms 750
+    voxprint-audiobook storage show
+    voxprint-audiobook storage set-models-dir D:\Models
+
+**В терминале недоступно:** тёмная и светлая тема и язык интерфейса, **Показать в папке**, прослушивание образца
+и приветственный экран. Это возможности только окна программы.

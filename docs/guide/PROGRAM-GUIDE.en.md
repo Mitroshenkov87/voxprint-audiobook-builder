@@ -39,6 +39,8 @@ The **Book** page always shows one card at the top: **Next: ...** with the one b
    where it stopped.
 3. **Save the audiobook.** When all chapters are done, press **Save the audiobook…**. Choose **MP3** (plays everywhere)
    or **M4B** (audiobook players; keeps chapter marks).
+   MP3 and M4B need the free audio converter (ffmpeg). The Windows installer gets it for you; if the app says it is
+   missing, open **Downloads** and get **Audio converter (ffmpeg)**.
 
 To continue later: **Continue a book I started…** on the welcome screen, or **Open another book…** on the Book page.
 
@@ -95,3 +97,60 @@ The app explains every problem in plain words and says what to do. The most comm
 - **Voice speed modes** (for example unhurried / calm / brisk). The narration model has no rate control, so each voice
   reads at its reader's natural pace. Speed modes may come with a future model that can control the reading rate.
 - **Finer voice settings.**
+
+## Command line
+
+Everything in this guide can also be done from a terminal. The program is `voxprint-audiobook` (Linux) or
+`voxprint-audiobook.exe` (Windows, in the `bin` folder of the install folder; tick "Add the voxprint-audiobook command to the PATH of my user account" in the installer to run it
+as `voxprint-audiobook` from any folder). Add `--help` to any command for its options, `--json` for machine-readable
+output. Commands about one book take `--project <book folder>` (or run them inside that folder).
+
+**Download the narrator and the voices (section 2)**
+
+    voxprint-audiobook model list
+    voxprint-audiobook model needs --feature narrate:tucker
+    voxprint-audiobook model download qwen3-tts-1.7b-base voice-tucker --yes
+    voxprint-audiobook model download qwen3-tts-1.7b-ru-stress ruaccent-turbo2 --yes    # optional Russian narration
+    voxprint-audiobook model download ffmpeg-win --yes                                   # Windows: needed for MP3, FLAC, M4B
+    voxprint-audiobook voice list --ready
+
+Without `--yes` a download command only prints what it would fetch.
+
+**Make an audiobook (section 3)**
+
+    voxprint-audiobook project create ~/Audiobooks/my-book --title "My book" --language en
+    voxprint-audiobook --project ~/Audiobooks/my-book text import ~/Books/my-book.epub
+    voxprint-audiobook --project ~/Audiobooks/my-book chapters split --mode auto
+    voxprint-audiobook --project ~/Audiobooks/my-book voice pick tucker
+    voxprint-audiobook --project ~/Audiobooks/my-book narrate book
+    voxprint-audiobook --project ~/Audiobooks/my-book export --format mp3 --out ~/Audiobooks/my-book.mp3
+
+On Windows write the paths as `C:\Users\you\Documents\VOXPrint Audiobooks\my-book`. `chapters list` shows the chapters,
+`narrate chapter 3` narrates one chapter, `--format` accepts `wav`, `flac`, `mp3` and `m4b`. To continue a book you
+started, run the same `narrate book` command again: finished parts are kept. `project show` prints the book's state.
+
+**The voices (section 4)**
+
+    voxprint-audiobook voice list --gender female
+    voxprint-audiobook voice preview tucker --text "Hello, this is my voice." --out hello.wav
+    voxprint-audiobook voice import my-voice.zip
+    voxprint-audiobook voice remove tucker
+
+`voice remove` on a ready-made voice deletes its file from the disk (download it again with `model download`).
+
+**Russian stress marks (section 5)**
+
+    voxprint-audiobook --project my-book stress set замок замОк
+    voxprint-audiobook --project my-book stress list
+    voxprint-audiobook --project my-book stress preview "В замке был замок."
+
+**Settings (section 6)**
+
+    voxprint-audiobook settings list
+    voxprint-audiobook settings set preset fast             # fast, balanced or best
+    voxprint-audiobook settings set pause_sentence_ms 750
+    voxprint-audiobook storage show
+    voxprint-audiobook storage set-models-dir D:\Models
+
+**Not available in the terminal:** the dark/light theme and the interface language, **Show in folder**, playing a
+sample, and the welcome screen. Those are windows features only.
