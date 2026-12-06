@@ -1074,7 +1074,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Seremet",
-      "purpose": "Ready male Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready male Russian voice, medium natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1100,7 +1100,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Chulsky",
-      "purpose": "Ready male Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready male Russian voice, medium natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1126,7 +1126,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Tovarisch",
-      "purpose": "Ready male Russian voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready male Russian voice, brisk natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1152,7 +1152,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Ponomarenko",
-      "purpose": "Ready female Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready female Russian voice, medium natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1178,7 +1178,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Solokha",
-      "purpose": "Ready female Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready female Russian voice, medium natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1204,7 +1204,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Xenium",
-      "purpose": "Ready female Russian voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready female Russian voice, brisk natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1230,7 +1230,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Chenevert",
-      "purpose": "Ready male English voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready male English voice, medium natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1256,7 +1256,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Gurzynski",
-      "purpose": "Ready male English voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready male English voice, brisk natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1282,7 +1282,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Tucker",
-      "purpose": "Ready male English voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready male English voice, brisk natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1308,7 +1308,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Neilson",
-      "purpose": "Ready female English voice, calm natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready female English voice, calm natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1334,7 +1334,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Carlyle",
-      "purpose": "Ready female English voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready female English voice, medium natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
@@ -1360,7 +1360,7 @@
       "vram_tier": "any",
       "on_demand": true,
       "label": "Smallheer",
-      "purpose": "Ready female English voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "purpose": "Ready female English voice, brisk natural pace.",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
