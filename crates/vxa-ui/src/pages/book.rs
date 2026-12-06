@@ -158,7 +158,7 @@ impl App {
         });
         card_stack("book-empty-voice").show(ui, |ui, _| {
             kit::card_title(ui, t("Your own voice"));
-            kit::hint(ui, t("The app can learn your voice (or a relative's) from an hour of reading aloud, and read books with it."));
+            kit::hint(ui, t("The app can learn your voice (or a relative's) from half an hour of reading aloud, and read books with it."));
             train = Button::new(t("Train my own voice"))
                 .icon(icon("sparkles"))
                 .variant(Variant::GHOST)

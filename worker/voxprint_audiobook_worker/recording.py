@@ -307,8 +307,10 @@ def prepare(params: dict[str, Any], cancel: threading.Event, progress: ProgressF
     speech_s = sum((b - a) for a, b in runs) / SR
     report["speech_minutes"] = round(speech_s / 60, 1)
     issues = report["quality"]["issues"]
+    if speech_s < 15 * 60:
+        level = "bad" if speech_s < 5 * 60 else "warn"
+        issues.append({"code": "short", "level": level, "value": round(speech_s / 60, 1)})
     if speech_s < 60:
-        issues.append({"code": "short", "level": "bad", "value": round(speech_s / 60, 1)})
         return {"dataset": str(out), "clips": 0, "minutes": 0.0, "report": report, "message": "recording too short"}
 
     all_entries = script_entries(script_text)

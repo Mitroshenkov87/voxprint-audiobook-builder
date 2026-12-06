@@ -384,6 +384,9 @@ impl App {
         if !script_mode {
             app.queue_probes();
         }
+        if let Ok(path) = std::env::var("VXA_UI_DEMO_WIZARD") {
+            app.load_wizard_demo(std::path::Path::new(&path));
+        }
         app
     }
 
