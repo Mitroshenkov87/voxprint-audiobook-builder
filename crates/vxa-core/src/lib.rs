@@ -18,6 +18,7 @@ pub mod narration;
 pub mod paths;
 pub mod presets;
 pub mod project;
+pub mod recording;
 pub mod settings;
 pub mod stress;
 pub mod text_import;

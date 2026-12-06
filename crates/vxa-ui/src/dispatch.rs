@@ -46,8 +46,24 @@ pub enum Purpose {
     AfterStorageChange,
     /// A render, export or training run whose result folder the window offers to open.
     Result,
+    /// The training guide's recording check.
+    WizardCheck,
+    /// The training guide's config and training run.
+    WizardTrain,
+    /// One tempo sample of the voice the guide trained.
+    WizardSample { mode: String },
     /// A step of `--script` (its index in the script).
     Script { step: usize },
+}
+
+impl Purpose {
+    /// A job of the training guide: its failures show in the guide, not as toasts.
+    pub fn is_wizard(&self) -> bool {
+        matches!(
+            self,
+            Purpose::WizardCheck | Purpose::WizardTrain | Purpose::WizardSample { .. }
+        )
+    }
 }
 
 /// One event from a job thread.
@@ -103,6 +119,7 @@ pub fn cli_path(action: &Action) -> &'static str {
         Action::PresetList => "preset list",
         Action::PresetShow { .. } => "preset show",
         Action::TrainingConfig { .. } => "training config",
+        Action::TrainingPrepare { .. } => "training prepare",
         Action::TrainingStart { .. } => "training start",
         Action::TrainingStatus { .. } => "training status",
         Action::WorkerStatus => "worker status",

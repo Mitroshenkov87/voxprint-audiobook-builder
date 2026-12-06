@@ -79,16 +79,6 @@ impl App {
         self.ask_pick(ctx, dialog, PickFor::FormPath);
     }
 
-    /// Browse for a plain folder (the dataset).
-    pub(crate) fn browse_dataset(&mut self, ctx: &egui::Context) {
-        let mut dialog = FileDialog::folder().title(t("Dataset folder"));
-        let current = PathBuf::from(self.tr_dataset.trim());
-        if current.is_dir() {
-            dialog = dialog.directory(current);
-        }
-        self.ask_pick(ctx, dialog, PickFor::Dataset);
-    }
-
     /// Browse for a program file (Python, MDL).
     pub(crate) fn browse_program(&mut self, ctx: &egui::Context, which: PickFor) {
         let title = if which == PickFor::MdlPath {
@@ -236,6 +226,26 @@ impl App {
     pub(crate) fn pump_pickers(&mut self, ctx: &egui::Context) {
         let answers = self.ensure_picker(ctx).pump();
         for (then, answer) in answers {
+            if then == PickFor::Recording {
+                if let craft_dialogs::Answer::Paths(paths) = &answer
+                    && !paths.is_empty()
+                {
+                    let mut paths = paths.clone();
+                    if paths.len() > 1 {
+                        paths.sort_by_key(|p| {
+                            p.file_name().map(|n| n.to_string_lossy().to_lowercase())
+                        });
+                    }
+                    self.wiz.files = paths;
+                    self.wiz.check = None;
+                    self.wiz.error = None;
+                    continue;
+                }
+                if let craft_dialogs::Answer::Unavailable(cause) = &answer {
+                    self.picker_unavailable(ctx, then, cause);
+                }
+                continue;
+            }
             let path = match first_path(&answer) {
                 Ok(Some(path)) => path,
                 Ok(None) => continue,
@@ -254,7 +264,7 @@ impl App {
                     }
                 }
                 PickFor::VoiceFile => self.add_voice_from(ctx, &path),
-                PickFor::Dataset => self.tr_dataset = path.to_string_lossy().into_owned(),
+                PickFor::Recording => {}
                 PickFor::MdlPath => self.set_mdl = path.to_string_lossy().into_owned(),
                 PickFor::PythonPath => self.set_python = path.to_string_lossy().into_owned(),
                 PickFor::ModelsFolder => self.confirm_models_move(ctx, path),
