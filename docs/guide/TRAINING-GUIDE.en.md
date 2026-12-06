@@ -4,8 +4,6 @@ The app can learn a voice (yours, or a relative's with their permission) from ab
 then read any book with it. You read a ready text, give the recording to the app, and press one button. All settings
 are chosen for you.
 
-<!-- Screenshots (dark theme, English): wizard-1-recording.jpg, wizard-2-about.jpg, wizard-3-check.jpg,
-     wizard-4-train.jpg, wizard-5-listen.jpg -->
 
 ## What you need
 
@@ -38,17 +36,31 @@ The last block, the voice owner statement, is recorded only if the voice is your
 
 ## The five steps in the app
 
+Video: training a voice (the long wait is sped up; the voice reads Russian at the end).
+
+<video controls preload="metadata" width="720" poster="../media/train-poster.jpg">
+  <source src="../media/train.mp4" type="video/mp4">
+  <source src="../media/train.webm" type="video/webm">
+  <a href="../media/train.mp4"><img src="../media/train-poster.jpg" width="720" alt="Video: training a voice (the long wait is sped up; the voice reads Russian at the end)."></a>
+</video>
+
 ### 1. Your recording
+
+![Step 1: your recording](../media/wizard-1-recording.jpg)
 
 Press **Choose recording…** and pick your file (or several files, or a folder). You can also drag the files into the
 window. Press **Next**.
 
 ### 2. About the voice
 
+![Step 2: about the voice](../media/wizard-2-about.jpg)
+
 Type a **Name of the voice** (for example "My voice"), choose **Gender** and the **Language of the recording**. You can
 change the name later. Press **Next: check the recording**.
 
 ### 3. Check
+
+![Step 3: check](../media/wizard-3-check.jpg)
 
 The app listens to the recording and compares it with the script. This takes a minute or two. Then it tells you, in
 plain words, what it found:
@@ -63,10 +75,18 @@ Fix and press **Check again**, or press **Use it anyway** to train on this recor
 
 ### 4. Train
 
+![Step 4: train](../media/wizard-4-train.jpg)
+
+![Training in progress](../media/train-progress.jpg)
+
 Press **Train the voice**. A bar shows the progress, the time spent and about how much is left. You can keep using the
 computer; just leave the app open. **Stop** ends the training; nothing is kept from a stopped run, so **Train the voice** starts again from the beginning.
 
 ### 5. Listen
+
+![Step 5: listen](../media/wizard-5-listen.jpg)
+
+![Your new voice in Voices](../media/voices-new.jpg)
 
 When the voice is ready, the app saves it under **Voices** and plays a short sample. Press **Listen**, then **Done**.
 The new voice now appears in the book's **Narrator voice** list. **Train another voice** starts again from step 1.

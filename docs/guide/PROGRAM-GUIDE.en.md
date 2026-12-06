@@ -3,7 +3,6 @@
 This guide is for everyone, no technical knowledge needed. The app turns a book into an audiobook read by a natural
 voice. Everything runs on your own computer: no account, no cloud, no tracking.
 
-<!-- Screenshots (dark theme, English): welcome.jpg, downloads.jpg, book.jpg, voices.jpg, export.jpg, settings.jpg -->
 
 ## What you need
 
@@ -14,12 +13,16 @@ voice. Everything runs on your own computer: no account, no cloud, no tracking.
 
 ## 1. Install and first start
 
+![The welcome page](../media/welcome.jpg)
+
 1. Run the installer and press **Next** until it finishes. The default choices suit almost everyone.
 2. Start **VOXPrint AI Audiobook Builder** from the Start menu.
 3. The app opens in the dark theme and in English. You can switch to the light theme or to Russian at any time in
    **Settings** (bottom left).
 
 ## 2. Download the narrator and the voices (once)
+
+![Downloads: narrator and voices](../media/downloads.jpg)
 
 On the first start the app opens **Downloads** and says what narration needs.
 
@@ -29,6 +32,22 @@ On the first start the app opens **Downloads** and says what narration needs.
    naturally and follows stress marks.
 
 ## 3. Make an audiobook in three steps
+
+Video: narrating a book (about a minute; the long wait is sped up).
+
+<video controls preload="metadata" width="720" poster="../media/demo-poster.jpg">
+  <source src="../media/demo.mp4" type="video/mp4">
+  <source src="../media/demo.webm" type="video/webm">
+  <a href="../media/demo.mp4"><img src="../media/demo-poster.jpg" width="720" alt="Video: narrating a book (about a minute; the long wait is sped up)."></a>
+</video>
+
+![Choosing a narrator voice](../media/book-voice-choice.jpg)
+
+![The Book page, ready to narrate](../media/book.jpg)
+
+![The Book page after narration](../media/book-narrated.jpg)
+
+![Saving the audiobook](../media/export.jpg)
 
 The **Book** page always shows one card at the top: **Next: ...** with the one button you need now.
 
@@ -49,6 +68,8 @@ example in another format, you have to narrate it again, so save it in the forma
 versions, with WAV chapters, still work.
 
 ## 4. The voices
+
+![The twelve ready voices](../media/voices.jpg)
 
 **Voices** shows every voice as a card: name, male or female, language, its natural pace and the LibriVox reader it
 comes from. **Use** puts the voice into the open book, the play button plays a short sample.
@@ -79,6 +100,10 @@ page: type the word and its stressed form, for example `замОк` or `зам+�
 only fill in the rest. **Show marks** shows how a word or the start of the chapter will be read.
 
 ## 6. Settings
+
+![Settings, dark theme](../media/settings.jpg)
+
+![Settings, light theme (optional)](../media/settings-light.jpg)
 
 - **Appearance:** theme (dark by default) and interface language.
 - **Narration:** quality (**Fast** for checking a chapter, **Balanced**, **Best** takes about three times longer),
