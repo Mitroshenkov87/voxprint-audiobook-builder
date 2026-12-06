@@ -8,7 +8,7 @@ import soundfile as sf
 from test_server import _synthesize_params, _train_config
 
 from voxprint_audiobook_worker import tempo
-from voxprint_audiobook_worker.training import dataset_rows, tempo_analysis
+from voxprint_audiobook_worker.training import dataset_rows, tempo_analysis, use_tempo_tags
 
 SR = 24000
 TEXT = "Сервер перезапустился, и журнал снова показывает ровную загрузку процессора."
@@ -69,6 +69,25 @@ def test_report_enables_offsets_and_flags_same_tempo_blocks(tmp_path):
     assert info["reread"] == ["unhurried"]
     assert info["steps_pct"]["unhurried"] == 0 and info["steps_pct"]["brisk"] > 20
     assert info["tags"]["normal"]["speech_wpm"] > 0
+
+
+def test_tempo_tags_off_ignores_tempo_csv(tmp_path):
+    # The same dataset as above, but the app says tempo modes are off: tempo.csv is not read at all.
+    durations = [6.0] * 14 + [6.0] * 14 + [4.5] * 14
+    tags = {f"b{i:03d}": "slow" for i in range(14)} | {f"b{i:03d}": "fast" for i in range(28, 42)}
+    root = _dataset(tmp_path / "ds", durations, tags)
+    rows = dataset_rows(root)
+    tempo_analysis(root, rows, script_tags=False)
+    assert all(row["tempo_source"] == "auto" for row in rows)
+    assert all(t["script_clips"] == 0 for t in tempo_analysis(root, dataset_rows(root), script_tags=False)["tags"].values())
+    on = tempo_analysis(root, dataset_rows(root))
+    assert on["tags"]["slow"]["script_clips"] == 14
+
+
+def test_use_tempo_tags_flag():
+    assert use_tempo_tags({}) is True
+    assert use_tempo_tags({"tempo_tags": True}) is True
+    assert use_tempo_tags({"tempo_tags": False}) is False
 
 
 def test_report_without_enough_tagged_clips(tmp_path):

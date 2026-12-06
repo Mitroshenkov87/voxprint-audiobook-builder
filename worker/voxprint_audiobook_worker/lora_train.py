@@ -42,7 +42,7 @@ from . import tempo
 from .engines import ProgressFn
 from .errors import CancelledError, WorkerError
 from .mdl_bridge import build_file_tree, load_descriptor, resolve_home, resolve_mdl_json
-from .training import _validate, dataset_rows, tempo_analysis
+from .training import _validate, dataset_rows, tempo_analysis, use_tempo_tags
 
 TRAIN_SR = 24000
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj"]
@@ -70,8 +70,9 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
     output_dir = Path(str(out_raw)).expanduser()
     voice_id = _voice_id(values["voice_name"])
     rows = _rows(values["dataset_dir"])
-    tempo_info = tempo_analysis(values["dataset_dir"], rows)
-    use_tempo = bool(tempo_info["enabled"]) and params.get("tempo_tags", True) is not False
+    tags_on = use_tempo_tags(params)
+    tempo_info = tempo_analysis(values["dataset_dir"], rows, script_tags=tags_on)
+    use_tempo = bool(tempo_info["enabled"]) and tags_on
     tempo_lr = float(params.get("tempo_lr") or TEMPO_LR)
     try:
         import torch
