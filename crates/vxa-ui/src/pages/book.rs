@@ -392,9 +392,13 @@ impl App {
                     Purpose::Result,
                 ));
             }
-            Some(ChapterCmd::Play(path)) => self.open_file(ui.ctx(), std::path::Path::new(&path)),
+            Some(ChapterCmd::Play(path)) => {
+                let full = crate::reveal::in_project(&self.project_path(), &path);
+                self.open_file(ui.ctx(), &full);
+            }
             Some(ChapterCmd::Show(path)) => {
-                self.show_in_folder(ui.ctx(), std::path::Path::new(&path));
+                let full = crate::reveal::in_project(&self.project_path(), &path);
+                self.show_in_folder(ui.ctx(), &full);
             }
             None => {}
         }
