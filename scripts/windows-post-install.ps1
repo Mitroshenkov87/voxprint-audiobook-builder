@@ -34,9 +34,11 @@ $descriptor = Join-Path $InstallDir 'mdl.json'
     --version $Version --descriptor $descriptor
 if ($LASTEXITCODE -ne 0) { throw "voxprint-mdl register failed (exit $LASTEXITCODE)" }
 
-$wanted = @()
+# The audio converter (ffmpeg, LGPL build) is always fetched: MP3, FLAC and M4B export need it.
+$wanted = @('ffmpeg-win')
 if ($Models -contains 'base') {
-    $wanted += @('qwen3-tts-1.7b-base', 'voice-levi', 'voice-natan', 'voice-miriam', 'voice-noa')
+    $wanted += @('qwen3-tts-1.7b-base')
+    $wanted += @('voice-seremet', 'voice-chulsky', 'voice-tovarisch', 'voice-ponomarenko', 'voice-solokha', 'voice-xenium5', 'voice-chenevert', 'voice-gurzynski', 'voice-tucker', 'voice-neilson', 'voice-carlyle', 'voice-smallheer')
 }
 if ($Models -contains 'ru') { $wanted += @('qwen3-tts-1.7b-ru-stress', 'ruaccent-turbo2') }
 if ($wanted.Count -gt 0) {

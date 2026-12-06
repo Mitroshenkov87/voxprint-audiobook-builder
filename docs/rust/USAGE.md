@@ -27,13 +27,13 @@ voxprint-audiobook project create ~/Books/Duel --title "Duel"
 voxprint-audiobook --project ~/Books/Duel text import duel.epub
 voxprint-audiobook --project ~/Books/Duel chapters split --mode auto
 voxprint-audiobook voice list --ready
-voxprint-audiobook --project ~/Books/Duel voice pick miriam
-voxprint-audiobook model needs --feature narrate:miriam      # what is missing: name, size, licence
-voxprint-audiobook model download qwen3-tts-1.7b-base voice-miriam --yes
+voxprint-audiobook --project ~/Books/Duel voice pick solokha
+voxprint-audiobook model needs --feature narrate:solokha      # what is missing: name, size, licence
+voxprint-audiobook model download qwen3-tts-1.7b-base voice-solokha --yes
 voxprint-audiobook --project ~/Books/Duel --json narrate chapter 1
 voxprint-audiobook --project ~/Books/Duel narrate book
 voxprint-audiobook --project ~/Books/Duel export --format m4b --out Duel.m4b
-voxprint-audiobook narrate sample --voice levi --text "Добрый вечер." --out levi.wav   # text language is detected from the text (override: --language en)
+voxprint-audiobook narrate sample --voice seremet --text "Добрый вечер." --out seremet.wav   # text language is detected from the text (override: --language en)
 voxprint-audiobook settings set preset best
 voxprint-audiobook --project ~/Books/Duel training config --dataset ~/clips --voice-name Me
 voxprint-audiobook --project ~/Books/Duel training start --dry-run
@@ -55,7 +55,7 @@ voxprint-audiobook settings set pace 0.85                              # 0.75-1.
 voxprint-audiobook settings set pause_sentence_ms 350                  # sentence end, speech to speech; comma/colon/... follow from it
 voxprint-audiobook settings set pause_paragraph_ms 800
 voxprint-audiobook settings set seed 12345                             # same take every time; "random" (default) = new take, seed shown
-voxprint-audiobook narrate sample --voice levi --model ru --text "Если вы слышите мой голос..." --out levi-ru.wav
+voxprint-audiobook narrate sample --voice seremet --model ru --text "Если вы слышите мой голос..." --out seremet-ru.wav
 ```
 A stress is written `з+амок` (plus before the vowel) or `зАмок`, or with U+0301 after the vowel. Marks are only
 added for the Russian model; the base model gets plain text. The mirrors of both downloads are our own Hugging Face

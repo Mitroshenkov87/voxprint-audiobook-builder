@@ -51,7 +51,7 @@ def test_pace_one_leaves_file_alone(tmp_path):
 def test_synthesize_with_stress_and_pace(worker, tmp_path):
     params = {
         "text": "Добрый день. Это короткая проверка голоса.",
-        "voice": {"id": "levi", "gender": "male", "language": "ru"},
+        "voice": {"id": "seremet", "gender": "male", "language": "ru"},
         "preset": {},
         "out": str(tmp_path / "plain.wav"),
         "language": "ru",

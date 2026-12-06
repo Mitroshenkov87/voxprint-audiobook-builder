@@ -14,9 +14,10 @@ use crate::i18n::Lang;
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     /// Follow the system's light or dark mode.
-    #[default]
     System,
     Light,
+    /// The default on first start (owner's decision 2026-12-06).
+    #[default]
     Dark,
 }
 
@@ -55,7 +56,7 @@ pub struct UiPrefs {
 impl Default for UiPrefs {
     fn default() -> Self {
         UiPrefs {
-            theme: ThemeMode::System,
+            theme: ThemeMode::Dark,
             language: Lang::default(),
             compact_nav: false,
         }
@@ -113,5 +114,6 @@ mod tests {
     #[test]
     fn the_bundled_theme_parses() {
         assert!(super::fluent_theme().is_some());
+        assert_eq!(super::UiPrefs::default().theme, super::ThemeMode::Dark);
     }
 }

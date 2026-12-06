@@ -49,15 +49,30 @@ pub struct Voice {
     pub source: String,
     #[serde(default)]
     pub reader: String,
+    /// Where the reader's original public-domain recording is.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reader_source: String,
     #[serde(default)]
     pub ready: bool,
     #[serde(default)]
     pub training_loss: f64,
     #[serde(default)]
     pub preview_text: String,
+    /// The voice's natural reading pace, measured on a narrated news text:
+    /// `calm`, `medium` or `brisk` (empty for voices nobody measured).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pace: String,
+    /// The measured rate behind [`Voice::pace`]: characters per minute for
+    /// Russian, words per minute for other languages (0 = not measured).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pace_rate: u32,
     /// Trained (user) voices: path of the local voice package zip.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub package: String,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[derive(Deserialize)]
@@ -322,9 +337,12 @@ pub fn import_package(path: &std::path::Path, options: &ImportOptions) -> Result
         license_url: String::new(),
         source: field("project_url").unwrap_or_default(),
         reader: field("speaker").unwrap_or_default(),
+        reader_source: String::new(),
         ready: true,
         training_loss: 0.0,
         preview_text: "Добрый день. Это короткая проверка голоса.".to_string(),
+        pace: String::new(),
+        pace_rate: 0,
         package: target.to_string_lossy().into_owned(),
     };
     register_user_voice(&voice)?;
@@ -395,13 +413,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_has_six_voices() {
+    fn catalog_has_twelve_voices() {
         let voices = catalog().unwrap();
-        assert_eq!(voices.len(), 6);
+        assert_eq!(voices.len(), 12);
         let ready: Vec<_> = voices.iter().filter(|v| v.ready).collect();
-        assert_eq!(ready.len(), 4);
-        assert_eq!(ready.iter().filter(|v| v.gender == "male").count(), 2);
-        assert_eq!(ready.iter().filter(|v| v.gender == "female").count(), 2);
+        assert_eq!(ready.len(), 12);
+        assert_eq!(ready.iter().filter(|v| v.gender == "male").count(), 6);
+        assert_eq!(ready.iter().filter(|v| v.gender == "female").count(), 6);
         for v in &voices {
             assert_eq!(v.license, "CC0-1.0");
             assert_eq!(v.licence_tag(), None);
@@ -427,16 +445,51 @@ mod tests {
 
     #[test]
     fn list_filters() {
-        assert_eq!(list(None, false).unwrap().len(), 6);
-        assert_eq!(list(Some("male"), true).unwrap().len(), 2);
-        assert_eq!(list(Some("female"), false).unwrap().len(), 3);
-        assert_eq!(list(None, true).unwrap().len(), 4);
+        assert_eq!(list(None, false).unwrap().len(), 12);
+        assert_eq!(list(Some("male"), true).unwrap().len(), 6);
+        assert_eq!(list(Some("female"), false).unwrap().len(), 6);
+        assert_eq!(list(None, true).unwrap().len(), 12);
         assert_eq!(list(Some("other"), false).unwrap_err().code(), 1);
     }
 
     #[test]
     fn get_unknown_is_usage_error() {
         assert_eq!(get("nobody").unwrap_err().code(), 1);
-        assert_eq!(get("levi").unwrap().name, "Levi");
+        assert_eq!(get("solokha").unwrap().name, "Solokha");
+        // Retired and restricted voices are gone for good.
+        for gone in [
+            "levi", "natan", "miriam", "noa", "shimon", "rivka", "kazbek", "anyanov",
+        ] {
+            assert!(get(gone).is_err(), "{gone} must not ship");
+        }
+    }
+
+    #[test]
+    fn bundled_voices_carry_their_measured_pace() {
+        let all = list(None, false).unwrap();
+        for lang in ["ru", "en"] {
+            for gender in ["male", "female"] {
+                let n = all
+                    .iter()
+                    .filter(|v| v.language == lang && v.gender == gender)
+                    .count();
+                assert_eq!(n, 3, "{lang} {gender}");
+            }
+        }
+        for v in &all {
+            assert!(
+                ["calm", "medium", "brisk"].contains(&v.pace.as_str()),
+                "{}",
+                v.id
+            );
+            assert!(v.pace_rate > 0 && v.reader.contains("LibriVox"), "{}", v.id);
+            assert_eq!(v.license, "CC0-1.0");
+            assert_eq!(v.model_id, format!("voice-{}", v.id));
+            assert!(
+                models::get(&v.model_id).is_ok(),
+                "{} not in mdl.json",
+                v.model_id
+            );
+        }
     }
 }

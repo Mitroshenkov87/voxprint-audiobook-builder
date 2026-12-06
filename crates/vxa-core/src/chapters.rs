@@ -118,6 +118,7 @@ pub fn split(project: &mut Project, mode: SplitMode) -> Result<Vec<Chapter>> {
             },
             text_file,
             audio: None,
+            exported: false,
         });
     }
     project.chapters = chapters.clone();

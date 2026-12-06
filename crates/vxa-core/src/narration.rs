@@ -31,6 +31,13 @@ pub struct Tts {
     pub seed: u64,
     /// The seed comes from the `seed` setting, not a fresh random one.
     pub seed_fixed: bool,
+    /// Tempo mode (`unhurried`, `thoughtful`, `standard`): the voice's own
+    /// slower or faster reading plus the mode's pause set.
+    pub tempo: String,
+    /// Fine tempo adjustment, percent (minus = slower).
+    pub tempo_fine: i32,
+    /// Multiplier for every pause (mode and fine adjustment).
+    pub pause_scale: f64,
 }
 
 /// A random seed for one run (a std hasher is randomly keyed per process).
@@ -54,6 +61,9 @@ impl Tts {
             pace: settings.pace_value(),
             seed: fixed.unwrap_or_else(random_seed),
             seed_fixed: fixed.is_some(),
+            tempo: settings.tempo_mode().to_string(),
+            tempo_fine: settings.tempo_fine_value(),
+            pause_scale: settings.pause_scale(),
         }
     }
 
@@ -65,7 +75,10 @@ impl Tts {
         } else {
             String::new()
         };
-        format!("{}|{}|{:.3}|{seed}", self.model_id, self.stress, self.pace)
+        format!(
+            "{}|{}|{:.3}|{seed}|{}|{}",
+            self.model_id, self.stress, self.pace, self.tempo, self.tempo_fine
+        )
     }
 }
 
@@ -80,13 +93,14 @@ fn chunk_limit(settings: &Settings, preset: &Preset, tts: &Tts) -> usize {
 }
 
 /// Silence between chunk `i` and `i + 1`, milliseconds: by the punctuation the
-/// chunk ends with and the user's sentence and paragraph settings, divided by
-/// the pace (a faster read pauses less).
-fn join_pauses(chunks: &[chunking::Chunk], settings: &Settings, pace: f64) -> Vec<u32> {
+/// chunk ends with and the user's sentence and paragraph settings, scaled by
+/// the tempo's pause set and divided by the pace (a faster read pauses less).
+fn join_pauses(chunks: &[chunking::Chunk], settings: &Settings, tts: &Tts) -> Vec<u32> {
     let (sentence, paragraph) = (settings.sentence_pause_ms(), settings.paragraph_pause_ms());
+    let scale = tts.pause_scale / tts.pace;
     chunks
         .iter()
-        .map(|c| (f64::from(c.pause_after.ms(sentence, paragraph)) / pace).round() as u32)
+        .map(|c| (f64::from(c.pause_after.ms(sentence, paragraph)) * scale).round() as u32)
         .collect()
 }
 
@@ -105,6 +119,8 @@ pub struct Narrated {
     pub seed: u64,
     /// Text language the worker was told (`ru`, `en`, ...).
     pub language: String,
+    /// Tempo mode of this run.
+    pub tempo: String,
 }
 
 /// Who speaks and how: the voice, the sampling preset and the text language.
@@ -143,6 +159,8 @@ pub fn synthesize_to(
         "stress": tts.stress,
         "pace": tts.pace,
         "seed": tts.seed,
+        "tempo": tts.tempo,
+        "tempo_fine": tts.tempo_fine,
     });
     let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
         sink.progress(stage, fraction, message);
@@ -168,6 +186,8 @@ pub struct SampleRequest<'a> {
     pub model: Option<&'a str>,
     /// Text language (`ru`, `en`, ...); `None` = detected from the text.
     pub language: Option<&'a str>,
+    /// Tempo mode for this sample; `None` = the `tempo` setting.
+    pub tempo: Option<&'a str>,
 }
 
 /// `narrate sample`: chunk, synthesize and join a short text. The text
@@ -184,7 +204,18 @@ pub fn narrate_sample(
         preset: preset_name,
         model: model_choice,
         language: language_override,
+        tempo: tempo_override,
     } = *request;
+    let mut tempo_settings;
+    let settings = match tempo_override.filter(|t| !t.trim().is_empty()) {
+        Some(mode) => {
+            crate::settings::validate("tempo", mode)?;
+            tempo_settings = settings.clone();
+            tempo_settings.tempo = mode.trim().to_ascii_lowercase();
+            &tempo_settings
+        }
+        None => settings,
+    };
     if text.trim().is_empty() {
         return Err(VxaError::usage("text must not be empty".to_string()));
     }
@@ -223,7 +254,15 @@ pub fn narrate_sample(
             synthesize_to(&worker, &speaker, &chunk.text, &path, &tts, sink)?;
             paths.push(path);
         }
-        audio::join_chunks(&paths, out, &join_pauses(&chunks, settings, tts.pace))
+        let pauses = join_pauses(&chunks, settings, &tts);
+        if audio::is_flac(out) {
+            // The file name asks for FLAC: join into a scratch WAV, then encode (never a WAV with a .flac name).
+            let joined = dir.join("sample-joined.wav");
+            audio::join_chunks(&paths, &joined, &pauses)?;
+            audio::encode_flac(&joined, out)
+        } else {
+            audio::join_chunks(&paths, out, &pauses)
+        }
     })();
     let _ = crate::jobs::finish(&dir);
     rendered?;
@@ -237,6 +276,7 @@ pub fn narrate_sample(
         stressed: tts.stress,
         seed: tts.seed,
         language,
+        tempo: tts.tempo.clone(),
     })
 }
 
@@ -299,7 +339,7 @@ fn narrate_chapter_with(
     } else {
         String::new()
     };
-    let pauses = join_pauses(&chunks, settings, tts.pace);
+    let pauses = join_pauses(&chunks, settings, &tts);
 
     // Chunks are intermediate files: they live in the app's job cache (the
     // resume cache of this chapter), never in the project folder.
@@ -352,11 +392,27 @@ fn narrate_chapter_with(
         paths.push(path);
     }
 
-    let out = project.audio_dir().join(format!("chapter-{n:03}.wav"));
-    audio::join_chunks(&paths, &out, &pauses)?;
-    let seconds = audio::wav_seconds(&out)?;
+    // The chapter is joined into a scratch WAV in the job cache, then stored
+    // in the project as lossless FLAC (native encoder; about half the size).
+    // Should the encoder refuse the audio, the WAV is kept instead.
+    let joined = chunks_dir.join(format!("chapter-{n:03}-joined.wav"));
+    audio::join_chunks(&paths, &joined, &pauses)?;
+    let seconds = audio::wav_seconds(&joined)?;
+    std::fs::create_dir_all(project.audio_dir())?;
+    let flac = project.audio_dir().join(format!("chapter-{n:03}.flac"));
+    let wav = project.audio_dir().join(format!("chapter-{n:03}.wav"));
+    let (out, rel) = if audio::encode_flac(&joined, &flac).is_ok() {
+        let _ = std::fs::remove_file(&wav);
+        (flac, format!("audio/chapter-{n:03}.flac"))
+    } else {
+        let _ = std::fs::remove_file(&flac);
+        std::fs::copy(&joined, &wav)?;
+        (wav, format!("audio/chapter-{n:03}.wav"))
+    };
 
-    project.chapters[n as usize - 1].audio = Some(format!("audio/chapter-{n:03}.wav"));
+    let chapter = &mut project.chapters[n as usize - 1];
+    chapter.audio = Some(rel);
+    chapter.exported = false;
     project.save()?;
     // The chapter is done: its chunks are no longer needed (also those an
     // older build kept in the project's audio/chunks folder).
@@ -372,6 +428,7 @@ fn narrate_chapter_with(
         stressed: tts.stress,
         seed: tts.seed,
         language,
+        tempo: tts.tempo.clone(),
     })
 }
 
@@ -461,6 +518,7 @@ pub fn narrated_json(n: &Narrated) -> Value {
         "stress": n.stressed,
         "seed": n.seed,
         "language": n.language,
+        "tempo": n.tempo,
     })
 }
 
@@ -471,14 +529,17 @@ mod tests {
     #[test]
     fn hash_is_stable_and_distinct() {
         let preset = presets::named("balanced").unwrap();
-        let a = chunk_hash("Привет.", "levi", &preset, "");
-        let b = chunk_hash("Привет.", "levi", &preset, "");
+        let a = chunk_hash("Привет.", "seremet", &preset, "");
+        let b = chunk_hash("Привет.", "seremet", &preset, "");
         assert_eq!(a, b);
         assert_eq!(a.len(), 16);
-        assert_ne!(a, chunk_hash("Привет!", "levi", &preset, ""));
-        assert_ne!(a, chunk_hash("Привет.", "natan", &preset, ""));
+        assert_ne!(a, chunk_hash("Привет!", "seremet", &preset, ""));
+        assert_ne!(a, chunk_hash("Привет.", "chulsky", &preset, ""));
         let best = presets::named("best").unwrap();
-        assert_ne!(a, chunk_hash("Привет.", "levi", &best, ""));
-        assert_ne!(a, chunk_hash("Привет.", "levi", &preset, "ru|true|1.000"));
+        assert_ne!(a, chunk_hash("Привет.", "seremet", &best, ""));
+        assert_ne!(
+            a,
+            chunk_hash("Привет.", "seremet", &preset, "ru|true|1.000")
+        );
     }
 }

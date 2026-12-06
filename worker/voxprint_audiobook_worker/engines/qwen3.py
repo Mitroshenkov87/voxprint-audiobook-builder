@@ -32,6 +32,7 @@ from typing import Any
 
 import soundfile as sf
 
+from .. import tempo
 from ..errors import CancelledError, WorkerError
 from ..mdl_bridge import blobs_dir, build_file_tree, load_descriptor, resolve_home, resolve_mdl_json
 from . import ProgressFn
@@ -56,6 +57,11 @@ class Qwen3Engine:
         self._device: str | None = None
         self._tree: Path | None = None
         self._model_id: str | None = None
+        # Tempo: speaker centroid, learned offsets and per-tag reference clips of the merged voice.
+        self._center: Any = None
+        self._offsets: dict[str, Any] = {}
+        self._refs: dict[str, tuple[Any, int, str]] = {}
+        self._prompts: dict[tuple[str, int], Any] = {}
 
     def synthesize(
         self,
@@ -89,13 +95,16 @@ class Qwen3Engine:
             self._voice_key = voice_key
         if cancel.is_set():
             raise CancelledError
+        mode = tempo.normalize_mode(params.get("tempo"))
+        fine = tempo.clamp_fine(params.get("tempo_fine"))
+        prompt, tag = self._prompt_for(mode, fine)
         kwargs = {key: preset[key] for key in _PRESET_KEYS if preset.get(key) is not None}
         seed = _apply_seed(params.get("seed"))
         progress("generate", 0.5, "generating speech")
         wavs, sample_rate = self._model.generate_voice_clone(
             text=text,
             language=_LANGUAGES.get(language, "Auto"),
-            voice_clone_prompt=self._prompt,
+            voice_clone_prompt=prompt,
             **kwargs,
         )
         if cancel.is_set():
@@ -110,7 +119,29 @@ class Qwen3Engine:
             "sample_rate": int(sample_rate),
             "duration_s": round(len(wavs[0]) / sample_rate, 3),
             "seed": seed,
+            "tempo": mode,
+            "tempo_tag": tag,
+            "tempo_learned": bool(self._offsets),
         }
+
+    def _prompt_for(self, mode: str, fine: int) -> tuple[Any, str]:
+        """Voice-clone prompt for a mode: the tag's reference clip and centroid + blended tempo offset."""
+        tag = tempo.MODE_TAG[mode]
+        if not self._offsets:
+            return self._prompt, tag  # a single-tempo voice: the modes differ only in the app's pauses
+        key = (tag, fine)
+        if key not in self._prompts:
+            import torch
+
+            wav, sr, text = self._refs.get(tag) or self._refs["normal"]
+            prompt = self._model.create_voice_clone_prompt(ref_audio=(wav, sr), ref_text=text)
+            offset = tempo.blend(self._offsets, tag, fine)
+            for item in prompt:
+                embedding = item.ref_spk_embedding
+                vec = self._center.float() + torch.from_numpy(offset).float().reshape(self._center.shape)
+                item.ref_spk_embedding = vec.to(embedding.dtype).reshape(embedding.shape).to(embedding.device)
+            self._prompts[key] = prompt
+        return self._prompts[key], tag
 
     def unload(self) -> None:
         self._model = None
@@ -118,6 +149,10 @@ class Qwen3Engine:
         self._voice_key = None
         self._device = None
         self._model_id = None
+        self._center = None
+        self._offsets = {}
+        self._refs = {}
+        self._prompts = {}
         if self._tree is not None:
             shutil.rmtree(self._tree, ignore_errors=True)
             self._tree = None
@@ -198,6 +233,19 @@ class Qwen3Engine:
             for item in self._prompt:
                 embedding = item.ref_spk_embedding
                 item.ref_spk_embedding = center.to(embedding.dtype).reshape(embedding.shape)
+            self._center = center
+            self._refs = {"normal": (ref_wav, ref_sr, training_meta["ref_sample_text"])}
+            self._offsets = {}
+            self._prompts = {}
+            tempo_meta = training_meta.get("tempo") or {}
+            offsets_name = tempo_meta.get("offsets_file")
+            if tempo_meta.get("enabled") and offsets_name and any(n.endswith(offsets_name) for n in names):
+                loaded = safetensors_load(read_member(offsets_name))
+                self._offsets = {tag: vec.float().numpy() for tag, vec in loaded.items() if tag in ("slow", "fast")}
+                for tag, ref in (tempo_meta.get("refs") or {}).items():
+                    if any(n.endswith(ref["audio"]) for n in names):
+                        wav, sr = sf.read(io.BytesIO(read_member(ref["audio"])), dtype="float32")
+                        self._refs[tag] = (wav, sr, ref["text"])
 
 
 def _apply_seed(value: Any) -> int | None:
@@ -226,7 +274,7 @@ def _resolve_device(requested: str) -> str:
 
 
 def _voice_blob(descriptor: dict[str, Any], home: Path, voice_key: str) -> Path:
-    """Blob path of the voice zip, accepting a model id (`voice-levi`) or short id (`levi`)."""
+    """Blob path of the voice zip, accepting a model id (`voice-seremet`) or short id (`seremet`)."""
     models = {model["id"]: model for model in descriptor.get("models", [])}
     model = models.get(voice_key) or models.get(f"voice-{voice_key}")
     if model is None or not model.get("files"):
