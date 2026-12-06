@@ -254,7 +254,15 @@ pub fn narrate_sample(
             synthesize_to(&worker, &speaker, &chunk.text, &path, &tts, sink)?;
             paths.push(path);
         }
-        audio::join_chunks(&paths, out, &join_pauses(&chunks, settings, &tts))
+        let pauses = join_pauses(&chunks, settings, &tts);
+        if audio::is_flac(out) {
+            // The file name asks for FLAC: join into a scratch WAV, then encode (never a WAV with a .flac name).
+            let joined = dir.join("sample-joined.wav");
+            audio::join_chunks(&paths, &joined, &pauses)?;
+            audio::encode_flac(&joined, out)
+        } else {
+            audio::join_chunks(&paths, out, &pauses)
+        }
     })();
     let _ = crate::jobs::finish(&dir);
     rendered?;

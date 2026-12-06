@@ -903,6 +903,28 @@ fn narrate_chapter_book_and_export() {
     assert_eq!(sample_result["chunks"], Value::from(1));
     // The text language comes from the text, not from the (Russian) voice.
     assert_eq!(sample_result["language"], "ru");
+    // The file name picks the format: .wav is a WAV, .flac is a real FLAC, and both read back.
+    let magic = |p: &Path| std::fs::read(p).unwrap()[..4].to_vec();
+    assert_eq!(magic(&sample), b"RIFF");
+    let flac_sample = env.projects.join("sample.flac");
+    let flac_str = flac_sample.to_string_lossy().into_owned();
+    let flac_result = run_ok(
+        &env,
+        &[
+            "--json",
+            "narrate",
+            "sample",
+            "--voice",
+            "seremet",
+            "--text",
+            "Короткая проверка голоса.",
+            "--out",
+            &flac_str,
+        ],
+    );
+    assert_eq!(magic(&flac_sample), b"fLaC");
+    assert!(flac_result["seconds"].as_f64().unwrap() > 0.0);
+    assert!((wav_seconds(&flac_sample) - wav_seconds(&sample)).abs() < 0.05);
     let english = env.projects.join("english.wav");
     let english_result = run_ok(
         &env,
