@@ -16,6 +16,7 @@ GROUPS = [
     ("voices", "Voices (CC0-1.0, from voxprint-voices-ru)"),
     ("runtimes", "Runtimes (downloaded through MDL)"),
     ("python", "Python worker"),
+    ("installer", "Windows installer"),
     ("rust", "Rust crates called out separately"),
 ]
 USED = {

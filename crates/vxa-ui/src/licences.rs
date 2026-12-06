@@ -51,13 +51,14 @@ pub fn catalog() -> &'static Credits {
     CATALOG.get_or_init(|| serde_json::from_str(CREDITS_JSON).expect("credits.json must parse"))
 }
 
-fn groups() -> [(&'static str, &'static str); 6] {
+fn groups() -> [(&'static str, &'static str); 7] {
     [
         ("ui", t("User interface")),
         ("models", t("Models")),
         ("voices", t("Voices")),
         ("runtimes", t("Runtimes")),
         ("python", t("Python worker")),
+        ("installer", t("Windows installer")),
         ("rust", t("Rust crates")),
     ]
 }
@@ -186,7 +187,6 @@ mod tests {
         for stale in [
             "pyside",
             "pyinstaller",
-            "inno setup",
             "openvoice",
             "opus-mt",
             "dnsmos",
