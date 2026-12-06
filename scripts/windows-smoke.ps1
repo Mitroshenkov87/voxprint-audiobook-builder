@@ -22,6 +22,7 @@ try {
     $needs = (& $cli --json model needs --feature llm:cuda | Select-Object -Last 1) | ConvertFrom-Json
     if (-not ($needs.parts | Where-Object { $_.id -eq 'llama-cpp-cuda-win' })) { throw "llm:cuda does not ask for llama-cpp-cuda-win: $($needs | ConvertTo-Json -Depth 4)" }
     if ($list.models | Where-Object { $_.id -eq 'llama-cpp-cuda' }) { throw 'the Linux llama.cpp runtime is listed on Windows' }
+    if (-not ($list.models | Where-Object { $_.id -eq 'ffmpeg-win' })) { throw 'the Windows ffmpeg download (ffmpeg-win) is not listed' }
     $text = 'Добрый день. Это проверка.'
     $out = (& $cli --engine mock --json narrate sample --voice seremet --text $text --out (Join-Path $tmp 'cli.wav') | Select-Object -Last 1)
     Write-Host $out

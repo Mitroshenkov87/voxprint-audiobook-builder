@@ -173,6 +173,14 @@ into `licenses/rust-crates.md`.
 * Status: downloaded on request
 * Note: Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified. The Windows zips also carry the LLVM OpenMP runtime (Apache-2.0 WITH LLVM-exception, licence file inside the zip); the Windows CUDA runtime adds NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-13.4-x64.zip from the same llama.cpp release), redistributable under the NVIDIA CUDA Toolkit EULA, downloaded only on request.
 
+### FFmpeg 8.1 (win64 LGPL build)
+
+* Purpose: Saves audiobooks as MP3, FLAC and M4B on Windows and reads MP3/M4A recordings. Downloaded through MDL (id ffmpeg-win) and run as a separate program.
+* Licence: LGPL-3.0-or-later
+* Project: <https://ffmpeg.org>
+* Status: downloaded on first use
+* Note: Pinned unmodified build n8.1.4-4-g49be4137df from https://github.com/BtbN/FFmpeg-Builds (autobuild-2026-12-06-12-40), the lgpl variant: no GPL or non-free parts, with libmp3lame, libopus and libvorbis. Mirrored at https://huggingface.co/Mitroshenkov87/voxprint-mirror-ffmpeg. Source: https://ffmpeg.org/download.html (tag n8.1.4) and the BtbN build scripts. Licence text: licenses/ffmpeg-LGPL-3.0.txt. The program does not link to FFmpeg. FFmpeg is a trademark of Fabrice Bellard.
+
 ## Python worker
 
 ### qwen-tts (qwen-tts-hf 0.1.1.post1)

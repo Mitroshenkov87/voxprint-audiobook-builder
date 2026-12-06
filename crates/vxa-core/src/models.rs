@@ -151,10 +151,10 @@ pub fn catalog() -> Result<Vec<Model>> {
 /// The llama.cpp runtimes come per platform: `llama-cpp-<backend>` for Linux,
 /// `llama-cpp-<backend>-win` for Windows. Each platform lists only its own.
 fn for_this_platform(id: &str, windows: bool) -> bool {
-    if !id.starts_with("llama-cpp-") {
-        return true;
+    if id.ends_with("-win") {
+        return windows;
     }
-    id.ends_with("-win") == windows
+    !(id.starts_with("llama-cpp-") && windows)
 }
 
 /// MDL id of the llama.cpp runtime for `backend` on this platform.
@@ -285,12 +285,14 @@ mod tests {
         assert!(for_this_platform("llama-cpp-cuda-win", true));
         assert!(!for_this_platform("llama-cpp-cpu", true));
         assert!(for_this_platform("voice-solokha", true));
+        assert!(for_this_platform("ffmpeg-win", true));
+        assert!(!for_this_platform("ffmpeg-win", false));
     }
 
     #[test]
     fn catalog_loads() {
         let models = catalog().unwrap();
-        assert_eq!(models.len(), 19);
+        assert_eq!(models.len(), if cfg!(windows) { 20 } else { 19 });
         let base = get("qwen3-tts-1.7b-base").unwrap();
         assert_eq!(base.license, "Apache-2.0");
         assert!(base.size() > 4_000_000_000);

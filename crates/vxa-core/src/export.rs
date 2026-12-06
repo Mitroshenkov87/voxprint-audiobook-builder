@@ -6,7 +6,6 @@ use std::process::Command;
 use crate::actions::Sink;
 use crate::audio;
 use crate::error::{Result, VxaError};
-use crate::paths;
 use crate::project::Project;
 
 /// Formats the exporter knows.
@@ -72,9 +71,9 @@ pub fn export(
     if format == "wav" {
         audio::concat(&wavs, out, 0)?;
     } else {
-        let ffmpeg = paths::find_on_path("ffmpeg").ok_or_else(|| {
+        let ffmpeg = crate::ffmpeg::find().ok_or_else(|| {
             VxaError::failed(format!(
-                "ffmpeg not found on PATH; it is required for {format} export — install ffmpeg or use --format wav"
+                "ffmpeg is missing; it is needed for {format} export. On Windows get \"Audio converter (ffmpeg)\" on the Downloads page; elsewhere install ffmpeg. Or save as WAV."
             ))
         })?;
         std::fs::create_dir_all(crate::jobs::worker_tmp())?;
