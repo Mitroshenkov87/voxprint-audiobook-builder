@@ -56,6 +56,8 @@ pub(crate) struct Wizard {
     pub voice_id: Option<String>,
     /// Finished samples by tempo mode.
     pub samples: Vec<(String, PathBuf)>,
+    /// A fixed progress for screenshots (`VXA_UI_DEMO_WIZARD`).
+    pub demo_progress: Option<(String, Option<f64>, String)>,
 }
 
 impl Default for Wizard {
@@ -76,6 +78,7 @@ impl Default for Wizard {
             training_since: None,
             voice_id: None,
             samples: Vec::new(),
+            demo_progress: None,
         }
     }
 }
@@ -166,7 +169,7 @@ impl App {
         kit::hint(
             ui,
             t(
-                "Print or open the reading script and read it aloud into a microphone or your phone, in a quiet room. It takes about an hour. One long file is fine; several files work too, the app puts them together in name order and cuts the recording into sentences itself.",
+                "Print or open the reading script and read it aloud into a microphone or your phone, in a quiet room. It takes about half an hour. One long file is fine; several files work too, the app puts them together in name order and cuts the recording into sentences itself.",
             ),
         );
         let mut open_script = false;
@@ -525,7 +528,11 @@ impl App {
 
     /// The progress bar of the running job with the elapsed time and the time left.
     fn progress_bar(&self, ui: &mut Ui, since: Option<Instant>) {
-        let fraction = self.progress.as_ref().and_then(|(_, f, _)| *f);
+        let fraction = self
+            .progress
+            .as_ref()
+            .or(self.wiz.demo_progress.as_ref())
+            .and_then(|(_, f, _)| *f);
         match fraction {
             Some(f) => Progress::new(f as f32).show(ui),
             None => Progress::indeterminate().show(ui),
@@ -569,6 +576,61 @@ impl App {
                 },
             ));
         }
+    }
+
+    /// Screenshots and guides: put the guide into a state from a JSON file
+    /// (`VXA_UI_DEMO_WIZARD`): `step`, `files`, `name`, `gender`, `language`,
+    /// `check` (a `training prepare` result), `elapsed_s` + `progress`
+    /// (`[stage, fraction, message]`) for a running training, `samples`
+    /// (`[[mode, path]]`).
+    pub(crate) fn load_wizard_demo(&mut self, path: &Path) {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let Ok(v) = serde_json::from_str::<Value>(&text) else {
+            return;
+        };
+        let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+        let w = &mut self.wiz;
+        w.step = v
+            .get("step")
+            .and_then(Value::as_u64)
+            .unwrap_or(1)
+            .clamp(1, 5) as u8;
+        if let Some(files) = v.get("files").and_then(Value::as_array) {
+            w.files = files
+                .iter()
+                .filter_map(Value::as_str)
+                .map(PathBuf::from)
+                .collect();
+        }
+        w.name = s("name").unwrap_or_default();
+        w.gender = s("gender").unwrap_or_else(|| "female".to_string());
+        w.language = s("language").unwrap_or_else(|| "en".to_string());
+        w.check = v.get("check").cloned();
+        if let Some(elapsed) = v.get("elapsed_s").and_then(Value::as_f64) {
+            w.training_since =
+                Instant::now().checked_sub(std::time::Duration::from_secs_f64(elapsed));
+        }
+        if let Some(samples) = v.get("samples").and_then(Value::as_array) {
+            w.samples = samples
+                .iter()
+                .filter_map(|p| {
+                    Some((
+                        p.get(0)?.as_str()?.to_string(),
+                        PathBuf::from(p.get(1)?.as_str()?),
+                    ))
+                })
+                .collect();
+        }
+        if let Some(p) = v.get("progress").and_then(Value::as_array) {
+            self.wiz.demo_progress = Some((
+                p.first().and_then(Value::as_str).unwrap_or("").to_string(),
+                p.get(1).and_then(Value::as_f64),
+                p.get(2).and_then(Value::as_str).unwrap_or("").to_string(),
+            ));
+        }
+        self.page = Page::Training;
     }
 
     /// Open the printable reading script in the recording's (else the interface's) language.
@@ -657,7 +719,7 @@ pub(crate) fn check_lines(check: Option<&Value>) -> Vec<(Tone, String)> {
         let value = issue.get("value").and_then(Value::as_f64).unwrap_or(0.0);
         let text = match issue.get("code").and_then(Value::as_str).unwrap_or("") {
             "empty" => t("The file is empty or silent. Check that the microphone was on and record again.").to_string(),
-            "short" => tf("Only {} minutes of speech were found. Read the whole script: about an hour of speech is needed.", &[&value]),
+            "short" => tf("Only {} minutes of speech were found. Read the whole script: about 25 minutes of speech are needed.", &[&value]),
             "noisy" if level == "bad" => t("There is a lot of background noise. Record again in a quieter room: close the window, switch off fans and music.").to_string(),
             "noisy" => t("There is some background noise. The voice will still learn, but a quieter room gives a cleaner voice.").to_string(),
             "quiet" if level == "bad" => t("The recording is very quiet. Hold the microphone closer (a hand's width from the mouth) and record again.").to_string(),
