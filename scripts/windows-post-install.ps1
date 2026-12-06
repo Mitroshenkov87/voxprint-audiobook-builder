@@ -43,6 +43,10 @@ if ($wanted.Count -gt 0) {
     & $say "Downloading models through VOXPrint MDL (several GB) ..."
     $ensure = @('ensure', '--app-manifest', $descriptor)
     foreach ($id in $wanted) { $ensure += @('--model', $id) }
+    # A fresh Windows keeps only a few roots in its store (CryptoAPI fetches the rest lazily, OpenSSL never asks),
+    # so downloads fail with CERTIFICATE_VERIFY_FAILED. Use certifi's bundle unless the user set one.
+    $bundle = Join-Path $worker '.venv\Lib\site-packages\certifi\cacert.pem'
+    if (-not $env:SSL_CERT_FILE -and (Test-Path $bundle)) { $env:SSL_CERT_FILE = $bundle }
     & $mdl @ensure
     if ($LASTEXITCODE -ne 0) { throw "model download failed (exit $LASTEXITCODE); run this script again to retry" }
 }

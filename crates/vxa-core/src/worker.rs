@@ -98,6 +98,7 @@ impl WorkerClient {
         let python = resolve_python(settings, &worker_dir);
 
         let mut cmd = Command::new(&python);
+        paths::apply_ca_bundle(&mut cmd, std::path::Path::new(&python));
         cmd.arg("-m")
             .arg("voxprint_audiobook_worker")
             .current_dir(&worker_dir)

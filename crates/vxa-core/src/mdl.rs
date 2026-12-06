@@ -71,6 +71,7 @@ pub fn download(model_ids: &[String], sink: &mut dyn Sink, cancel: &AtomicBool) 
     };
 
     let mut cmd = Command::new(&mdl);
+    paths::apply_ca_bundle(&mut cmd, &mdl);
     cmd.arg("--json")
         .arg("download")
         .arg("--manifest")
