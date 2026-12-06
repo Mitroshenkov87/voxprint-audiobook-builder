@@ -127,7 +127,7 @@ const CORE_MESSAGES: &[&str] = &[
     "added voice {} ({}); the file was moved",
     "added voice {} ({}); the file was copied",
     "deleted voice {}",
-    "deleted voice {} from disk (it can be downloaded again from Models)",
+    "deleted voice {} from disk (it can be downloaded again from Downloads)",
     "cleared the cache ({} bytes)",
     "models folder is now {} for every VOXPrint app; {} files moved from {}",
     "models folder is now {} for every VOXPrint app; files already in {} were not moved",

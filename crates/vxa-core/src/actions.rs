@@ -1268,7 +1268,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 .map_err(to_vxa)?;
             Ok(Outcome::ok(
                 format!(
-                    "deleted voice {} from disk (it can be downloaded again from Models)",
+                    "deleted voice {} from disk (it can be downloaded again from Downloads)",
                     voice.name
                 ),
                 data,

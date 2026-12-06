@@ -6,6 +6,8 @@ separate Python model worker (Qwen3-TTS). Models come only through VOXPrint MDL 
 > [!WARNING]
 > **Deep alpha.** This software is experimental, and nothing is guaranteed to work. Use at your own risk.
 
+- Program guide: [English](docs/guide/PROGRAM-GUIDE.en.md) · [Русский](docs/guide/PROGRAM-GUIDE.ru.md)
+- Train your own voice (recording and training): [English](docs/guide/TRAINING-GUIDE.en.md) · [Русский](docs/guide/TRAINING-GUIDE.ru.md)
 - Build and run: [docs/rust/USAGE.md](docs/rust/USAGE.md)
 - Design, CLI protocol and worker protocol: [docs/rust/DESIGN.md](docs/rust/DESIGN.md)
 - Reading scripts for voice training (RU/EN, PDFs, recording tips): [docs/recording-scripts/](docs/recording-scripts/README.md)
