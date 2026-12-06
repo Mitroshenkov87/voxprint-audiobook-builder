@@ -17,18 +17,19 @@ import os
 import queue
 import sys
 import threading
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import __version__, devices, gguf, lora_train, mdl_bridge, training
+from . import __version__, devices, gguf, lora_train, mdl_bridge, pace, stress, training
 from .engines import Engine
 from .errors import CancelledError, WorkerError
 
 logger = logging.getLogger("voxprint_audiobook_worker")
 
 PROTOCOL = 1
-JOB_OPS = frozenset({"synthesize", "train_dry_run", "train", "llm_generate"})
+JOB_OPS = frozenset({"synthesize", "accentuate", "train_dry_run", "train", "llm_generate"})
 
 Job = tuple[str, str, dict[str, Any], threading.Event]
 
@@ -40,6 +41,7 @@ class Server:
         self._cancels: dict[str, threading.Event] = {}
         self._cancels_lock = threading.Lock()
         self._engines: dict[str, Engine] = {}
+        self._accentuator = stress.Accentuator()
         self._job_thread = threading.Thread(target=self._job_loop, name="vxa-jobs", daemon=True)
 
     # ---- protocol I/O ----
@@ -172,6 +174,7 @@ class Server:
         for engine in self._engines.values():
             engine.unload()
         self._engines.clear()
+        self._accentuator.unload()
         self.result(request_id, ok=True, code=0, message="engines unloaded")
 
     def _models_state(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -202,6 +205,8 @@ class Server:
                     raise CancelledError
                 if op == "synthesize":
                     fields = self._run_synthesize(request_id, params, event)
+                elif op == "accentuate":
+                    fields = self._run_accentuate(params)
                 elif op == "llm_generate":
                     fields = gguf.llm_generate(params, event)
                 elif op == "train":
@@ -241,16 +246,40 @@ class Server:
             raise WorkerError(1, "synthesize: params.out is required")
         language = str(params.get("language") or voice.get("language") or "auto")
         engine = self._select_engine(params)
-        return engine.synthesize(
-            text=str(text),
+        text = str(text)
+        progress = self.progress_fn(request_id)
+        extra: dict[str, Any] = {}
+        if params.get("stress"):
+            progress("stress", 0.0, "marking stress")
+            text = self._accentuate(text, engine.name == "mock", params)
+            extra["spoken_text"] = text
+        fields = engine.synthesize(
+            text=text,
             voice=voice,
             preset=preset,
             out=Path(str(out)),
             language=language,
             params=params,
             cancel=event,
-            progress=self.progress_fn(request_id),
+            progress=progress,
         )
+        pace_value = params.get("pace")
+        if pace_value is not None and pace.apply_to_file(Path(str(out)), float(pace_value)):
+            fields["pace"] = float(pace_value)
+        fields.update(extra)
+        return fields
+
+    def _accentuate(self, text: str, mock: bool, params: dict[str, Any]) -> str:
+        if mock:
+            return stress.mock_accentuate(text)
+        return self._accentuator.accentuate(text, params)
+
+    def _run_accentuate(self, params: dict[str, Any]) -> dict[str, Any]:
+        text = params.get("text")
+        if not text or not str(text).strip():
+            raise WorkerError(1, "accentuate: params.text is required")
+        name = str(params.get("engine") or os.environ.get("VXA_ENGINE") or "auto")
+        return {"text": self._accentuate(str(text), name == "mock", params)}
 
     # ---- engines ----
 
@@ -270,19 +299,28 @@ class Server:
     def _select_engine(self, params: dict[str, Any]) -> Engine:
         name = str(params.get("engine") or os.environ.get("VXA_ENGINE") or "auto")
         if name == "auto":
-            reason = mdl_bridge.qwen3_unavailable_reason(_mdl_json_or_none(params), mdl_bridge.resolve_home(params))
+            reason = mdl_bridge.qwen3_unavailable_reason(
+                _mdl_json_or_none(params), mdl_bridge.resolve_home(params), model_id=_tts_model_id(params)
+            )
             if reason is not None:
                 raise WorkerError(2, f"Qwen3-TTS engine not available: {reason}")
             name = "qwen3"
         if name not in ("mock", "qwen3"):
             raise WorkerError(1, f"unknown engine: {name!r} (expected mock, qwen3 or auto)")
         if name == "qwen3":
-            reason = mdl_bridge.qwen3_unavailable_reason(_mdl_json_or_none(params), mdl_bridge.resolve_home(params))
+            reason = mdl_bridge.qwen3_unavailable_reason(
+                _mdl_json_or_none(params), mdl_bridge.resolve_home(params), model_id=_tts_model_id(params)
+            )
             if reason is not None:
                 raise WorkerError(2, f"Qwen3-TTS engine not available: {reason}")
         if name not in self._engines:
             self._engines[name] = _create_engine(name)
         return self._engines[name]
+
+
+def _tts_model_id(params: dict[str, Any]) -> str:
+    voice = params.get("voice") if isinstance(params.get("voice"), dict) else {}
+    return str(params.get("tts_model_id") or voice.get("base_model_id") or mdl_bridge.BASE_MODEL_ID)
 
 
 def _mdl_json_or_none(params: dict[str, Any]) -> Path | None:
@@ -300,12 +338,25 @@ def _create_engine(name: str) -> Engine:
     return Qwen3Engine()
 
 
+class _QuietHarmless(logging.Filter):
+    """Drop library notices that appear on every take and mean nothing to the user."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if "code_predictor_config is None" in message:
+            return False
+        return not ("repetition_penalty" in message and "inputs_embeds" in message)
+
+
 def main() -> int:
     logging.basicConfig(
         stream=sys.stderr,
         level=logging.INFO,
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
     )
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(_QuietHarmless())
+    warnings.filterwarnings("ignore", message=r".*repetition_penalty.*inputs_embeds.*")
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")

@@ -33,10 +33,21 @@ pub struct Project {
     pub preset: String,
     #[serde(default)]
     pub source: Option<String>,
+    /// Per-book TTS model choice: `auto`, `base` or `ru`; absent = follow the
+    /// `tts_model` setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tts_model: Option<String>,
+    /// The owner chose "Don't ask again" for the Russian-model download offer.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ru_offer_declined: bool,
     #[serde(default)]
     pub chapters: Vec<Chapter>,
     #[serde(skip)]
     pub dir: PathBuf,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn default_preset() -> String {
@@ -63,6 +74,8 @@ impl Project {
             voice: None,
             preset: default_preset(),
             source: None,
+            tts_model: None,
+            ru_offer_declined: false,
             chapters: Vec::new(),
             dir,
         };

@@ -25,6 +25,7 @@ qwen3 = [
     "onnxruntime",
     "librosa",
     "sox",
+    "ruaccent==1.6.0",
 ]
 mdl = [
     "voxprint-common @ git+https://github.com/Mitroshenkov87/voxprint-common@ab7f1a04095cd998a590963649be69e4ee11a246",

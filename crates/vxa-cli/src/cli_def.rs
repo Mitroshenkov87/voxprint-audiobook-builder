@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 use vxa_core::actions::Action;
 
-/// VOXPrint Audiobook Builder.
+/// `VOXPrint` Audiobook Builder.
 #[derive(Parser, Debug)]
 #[command(
     name = "voxprint-audiobook",
@@ -58,6 +58,12 @@ pub enum Commands {
         #[command(subcommand)]
         command: VoiceCmd,
     },
+    /// Per-word Russian stress dictionary of the book (applied before the
+    /// automatic stress pass).
+    Stress {
+        #[command(subcommand)]
+        command: StressCmd,
+    },
     /// Narrate samples, chapters or the whole book.
     Narrate {
         #[command(subcommand)]
@@ -92,7 +98,7 @@ pub enum Commands {
         #[command(subcommand)]
         command: PresetCmd,
     },
-    /// Voice training (LoRA on Qwen3-TTS; real run needs CUDA).
+    /// Voice training (`LoRA` on Qwen3-TTS; real run needs CUDA).
     Training {
         #[command(subcommand)]
         command: TrainingCmd,
@@ -120,6 +126,37 @@ pub enum ProjectCmd {
     Open { dir: PathBuf },
     /// Show the current project.
     Show,
+    /// Show or set which model narrates the book (auto, base, ru, inherit).
+    Model {
+        /// New choice; omit to show the current one.
+        #[arg(value_parser = ["auto", "base", "ru", "inherit"])]
+        choice: Option<String>,
+        /// Stop offering the optional Russian model download for this book.
+        #[arg(long, conflicts_with = "ask")]
+        no_ask: bool,
+        /// Offer the Russian model download again for this book.
+        #[arg(long)]
+        ask: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum StressCmd {
+    /// List the stress overrides.
+    List,
+    /// Set the stress of a word: `stress set замок замОк` (also `зам+ок` or the
+    /// U+0301 mark after the vowel).
+    Set { word: String, stressed: String },
+    /// Remove an override.
+    Remove { word: String },
+    /// Show a text with stress marks as the Russian model will hear it. The
+    /// text is a positional argument or `--text`.
+    Preview {
+        #[arg(conflicts_with = "text_flag", required_unless_present = "text_flag")]
+        text: Option<String>,
+        #[arg(long = "text", id = "text_flag", value_name = "TEXT")]
+        text_flag: Option<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -160,6 +197,9 @@ pub enum VoiceCmd {
         text: Option<String>,
         #[arg(long)]
         out: Option<PathBuf>,
+        /// Text language (ru, en, ...); default: detected from the text.
+        #[arg(long)]
+        language: Option<String>,
     },
     /// Add a trained voice package (.zip, or a folder holding one). The file is
     /// moved into the voices folder; --keep-source copies it instead.
@@ -190,7 +230,7 @@ pub enum StorageCmd {
     Show,
     /// Delete the cache folder's contents.
     ClearCache,
-    /// Change the shared models folder for every VOXPrint app and move the
+    /// Change the shared models folder for every `VOXPrint` app and move the
     /// files already downloaded there (--keep-files leaves them behind).
     SetModelsDir {
         dir: PathBuf,
@@ -211,6 +251,14 @@ pub enum NarrateCmd {
         out: PathBuf,
         #[arg(long)]
         preset: Option<String>,
+        /// Narration model: auto (default; the Russian one for Russian text
+        /// when installed), base or ru.
+        #[arg(long, value_parser = ["auto", "base", "ru"])]
+        model: Option<String>,
+        /// Text language (ru, en, ...); default: detected from the text, not
+        /// from the voice.
+        #[arg(long)]
+        language: Option<String>,
     },
     /// Narrate one chapter by number.
     Chapter { n: u32 },
@@ -292,7 +340,7 @@ pub enum TrainingCmd {
         #[arg(long)]
         source_url: Option<String>,
     },
-    /// Train the voice (LoRA, needs an NVIDIA GPU); --dry-run only validates and plans.
+    /// Train the voice (`LoRA`, needs an NVIDIA GPU); --dry-run only validates and plans.
     Start {
         /// Validate the config and print the plan without training.
         #[arg(long)]
@@ -326,6 +374,34 @@ impl Cli {
                 },
                 ProjectCmd::Open { dir } => Action::ProjectOpen { dir },
                 ProjectCmd::Show => Action::ProjectShow { dir: project },
+                ProjectCmd::Model {
+                    choice,
+                    no_ask,
+                    ask,
+                } => Action::ProjectModel {
+                    dir: project,
+                    choice,
+                    declined: if no_ask {
+                        Some(true)
+                    } else if ask {
+                        Some(false)
+                    } else {
+                        None
+                    },
+                },
+            },
+            Commands::Stress { command } => match command {
+                StressCmd::List => Action::StressList { dir: project },
+                StressCmd::Set { word, stressed } => Action::StressSet {
+                    dir: project,
+                    word,
+                    stressed,
+                },
+                StressCmd::Remove { word } => Action::StressRemove { dir: project, word },
+                StressCmd::Preview { text, text_flag } => Action::StressPreview {
+                    dir: project,
+                    text: text.or(text_flag).unwrap_or_default(),
+                },
             },
             Commands::Text { command } => match command {
                 TextCmd::Import { file } => Action::TextImport { dir: project, file },
@@ -344,7 +420,17 @@ impl Cli {
                     ready_only: ready,
                 },
                 VoiceCmd::Pick { id } => Action::VoicePick { dir: project, id },
-                VoiceCmd::Preview { id, text, out } => Action::VoicePreview { id, text, out },
+                VoiceCmd::Preview {
+                    id,
+                    text,
+                    out,
+                    language,
+                } => Action::VoicePreview {
+                    id,
+                    text,
+                    out,
+                    language,
+                },
                 VoiceCmd::Import {
                     path,
                     name,
@@ -375,11 +461,15 @@ impl Cli {
                     text,
                     out,
                     preset,
+                    model,
+                    language,
                 } => Action::NarrateSample {
                     voice,
                     text,
                     out,
                     preset,
+                    model,
+                    language,
                 },
                 NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
                 NarrateCmd::Book => Action::NarrateBook { dir: project },

@@ -1,4 +1,4 @@
-//! Desktop UI of the VOXPrint Audiobook Builder, built on storytold/craft-libs
+//! Desktop UI of the `VOXPrint` Audiobook Builder, built on storytold/craft-libs
 //! (`craft-ui`, egui).
 //!
 //! Every button and every script step builds a [`vxa_core::actions::Action`]
@@ -26,6 +26,11 @@ pub const UI_ACTIONS: &[&str] = &[
     "project create",
     "project open",
     "project show",
+    "project model",
+    "stress list",
+    "stress set",
+    "stress remove",
+    "stress preview",
     "text import",
     "chapters split",
     "chapters list",

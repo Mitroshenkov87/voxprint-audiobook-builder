@@ -67,8 +67,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
     let dir = |key: &str| {
         args.get(key)
             .and_then(Value::as_str)
-            .map(PathBuf::from)
-            .unwrap_or_else(|| project.to_path_buf())
+            .map_or_else(|| project.to_path_buf(), PathBuf::from)
     };
     let req_str = |key: &str| -> Result<String, String> {
         args.get(key)
@@ -114,6 +113,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             id: req_str("id")?,
             text: opt_str("text"),
             out: opt_str("out").map(PathBuf::from),
+            language: opt_str("language"),
         }),
         "voice import" => Ok(Action::VoiceImport {
             path: PathBuf::from(req_str("path")?),
@@ -135,6 +135,27 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             text: req_str("text")?,
             out: PathBuf::from(req_str("out")?),
             preset: opt_str("preset"),
+            model: opt_str("model"),
+            language: opt_str("language"),
+        }),
+        "project model" => Ok(Action::ProjectModel {
+            dir: dir("dir"),
+            choice: opt_str("choice"),
+            declined: opt_bool("declined"),
+        }),
+        "stress list" => Ok(Action::StressList { dir: dir("dir") }),
+        "stress set" => Ok(Action::StressSet {
+            dir: dir("dir"),
+            word: req_str("word")?,
+            stressed: req_str("stressed")?,
+        }),
+        "stress remove" => Ok(Action::StressRemove {
+            dir: dir("dir"),
+            word: req_str("word")?,
+        }),
+        "stress preview" => Ok(Action::StressPreview {
+            dir: dir("dir"),
+            text: req_str("text")?,
         }),
         "narrate chapter" => Ok(Action::NarrateChapter {
             dir: dir("dir"),
@@ -158,12 +179,11 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             ids: args
                 .get("ids")
                 .and_then(Value::as_array)
-                .map(|ids| {
+                .map_or_default(|ids| {
                     ids.iter()
                         .filter_map(|id| id.as_str().map(str::to_string))
                         .collect()
-                })
-                .unwrap_or_default(),
+                }),
             yes: opt_bool("yes").unwrap_or(false),
         }),
         "model remove" => Ok(Action::ModelRemove { id: req_str("id")? }),
@@ -297,12 +317,16 @@ mod tests {
             text,
             out,
             preset,
+            model,
+            language,
         } = action
         else {
             panic!("expected NarrateSample");
         };
+        assert_eq!(language, None);
         assert_eq!(voice, "levi");
         assert_eq!(text, "Привет.");
+        assert_eq!(model, None);
         assert_eq!(out, PathBuf::from("/tmp/sample.wav"));
         assert_eq!(preset, None);
 

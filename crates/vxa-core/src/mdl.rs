@@ -62,14 +62,13 @@ pub fn download(model_ids: &[String], sink: &mut dyn Sink, cancel: &AtomicBool) 
 
     // Manifest: prefer the on-disk app/mdl.json; else materialize the
     // embedded copy into a temp file for the child to read.
-    let (manifest, _tmp_guard) = match paths::mdl_json_path() {
-        Some(path) => (path, None),
-        None => {
-            let tmp =
-                std::env::temp_dir().join(format!("vxa-mdl-manifest-{}.json", std::process::id()));
-            std::fs::write(&tmp, paths::EMBEDDED_MDL_JSON)?;
-            (tmp.clone(), Some(tmp))
-        }
+    let (manifest, _tmp_guard) = if let Some(path) = paths::mdl_json_path() {
+        (path, None)
+    } else {
+        let tmp =
+            std::env::temp_dir().join(format!("vxa-mdl-manifest-{}.json", std::process::id()));
+        std::fs::write(&tmp, paths::EMBEDDED_MDL_JSON)?;
+        (tmp.clone(), Some(tmp))
     };
 
     let mut cmd = Command::new(&mdl);

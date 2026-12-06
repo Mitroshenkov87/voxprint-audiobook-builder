@@ -4,16 +4,19 @@
 #   --prefix DIR    install folder (default /opt/voxprint-ai-suite/audiobook-builder)
 #   --bin-dir DIR   where the two commands are linked (default ~/.local/bin)
 #   --no-models     skip the model download (CI)
+#   --ru-model      also fetch the optional Russian narration model and its stress data (about 4.4 GB; asked
+#                   in a terminal, default no; the app also offers it the first time you open a Russian book)
 #   --lang en|ru    interface language (default English; asked when run in a terminal without --lang)
 #   --qwen3         install the Qwen3-TTS engine into the worker (torch CPU; add --cuda for CUDA)
 set -euo pipefail
 src="$(cd "$(dirname "$0")/.." && pwd)"
-prefix=/opt/voxprint-ai-suite/audiobook-builder; bindir="$HOME/.local/bin"; models=1; engine=(); lang=""
+prefix=/opt/voxprint-ai-suite/audiobook-builder; bindir="$HOME/.local/bin"; models=1; engine=(); lang=""; ru_model=0; ru_asked=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --prefix) prefix="$2"; shift ;;
     --bin-dir) bindir="$2"; shift ;;
     --no-models) models=0 ;;
+    --ru-model) ru_model=1; ru_asked=1 ;;
     --lang) lang="$2"; shift ;;
     --qwen3) engine+=(--qwen3) ;;
     --cuda) engine+=(--cuda) ;;
@@ -26,6 +29,10 @@ if [ -z "$lang" ] && [ -t 0 ]; then
   case "${answer:-}" in [Rr]*) lang=ru ;; esac
 fi
 case "${lang:-en}" in en|ru) ;; *) echo "--lang takes en or ru" >&2; exit 1 ;; esac
+if [ "$models" = 1 ] && [ "$ru_asked" = 0 ] && [ -t 0 ]; then
+  read -r -p "Also download the optional Russian narration model (about 4.4 GB)? [y/N] " answer || true
+  case "${answer:-}" in [Yy]*) ru_model=1 ;; esac
+fi
 cd "$src"
 cargo build --release --locked --workspace
 mkdir -p "$prefix/bin" "$prefix/share/voxprint-audiobook" "$prefix/share/worker" "$bindir"
@@ -44,6 +51,9 @@ version="$(grep -m1 '^version' crates/vxa-cli/Cargo.toml | cut -d'"' -f2)"
 if [ "$models" = 1 ]; then
   "$mdl" ensure --app-manifest "$prefix/mdl.json" --model qwen3-tts-1.7b-base \
     --model voice-levi --model voice-natan --model voice-miriam --model voice-noa
+  if [ "$ru_model" = 1 ]; then
+    "$mdl" ensure --app-manifest "$prefix/mdl.json" --model qwen3-tts-1.7b-ru-stress --model ruaccent-turbo2
+  fi
 fi
 # The language the program starts in; Settings and the View menu change it later. An existing choice is kept.
 config="${VXA_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/voxprint-audiobook}"

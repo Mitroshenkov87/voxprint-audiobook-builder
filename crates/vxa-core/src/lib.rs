@@ -1,4 +1,4 @@
-//! Core library of the VOXPrint Audiobook Builder.
+//! Core library of the `VOXPrint` Audiobook Builder.
 //!
 //! Everything the CLI (`voxprint-audiobook`) and the UI do goes through
 //! [`actions::Action`] and [`actions::run`], so both front-ends share one
@@ -19,8 +19,10 @@ pub mod paths;
 pub mod presets;
 pub mod project;
 pub mod settings;
+pub mod stress;
 pub mod text_import;
 pub mod training;
+pub mod tts_model;
 pub mod voices;
 pub mod worker;
 
