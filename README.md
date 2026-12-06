@@ -39,6 +39,7 @@ From [voxprint-voices-ru](https://huggingface.co/Mitroshenkov87/voxprint-voices-
   and keeps every voice near its own natural pace, so modes that only stretch audio or add pauses would sound wrong.
   They may come with a future model that can control the reading rate.
 - **Finer voice settings.**
+- **Working chapter files saved as FLAC instead of WAV** (lossless, about half the disk space, no ffmpeg needed).
 
 ### В планах (пока не реализовано)
 
@@ -46,6 +47,7 @@ From [voxprint-voices-ru](https://huggingface.co/Mitroshenkov87/voxprint-voices-
   темпом: каждый голос читает в естественном темпе своего чтеца. Растягивать звук или вставлять паузы мы не хотим,
   это звучит неестественно. Режимы появятся с моделью, которая умеет управлять скоростью чтения.
 - **Более тонкие настройки голоса.**
+- **Рабочие файлы глав во FLAC вместо WAV** (без потерь, примерно вдвое меньше места, без ffmpeg).
 
 ## Licence
 
