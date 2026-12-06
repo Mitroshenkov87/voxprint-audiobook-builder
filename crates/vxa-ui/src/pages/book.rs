@@ -201,8 +201,17 @@ impl App {
         ));
         self.queue.push_back((
             Action::TextImport {
-                dir,
+                dir: dir.clone(),
                 file: file.to_path_buf(),
+            },
+            Purpose::AfterProjectChange,
+        ));
+        // Split right away, so the new book opens with its chapters listed.
+        self.queue.push_back((
+            Action::ChaptersSplit {
+                dir,
+                mode: self.split_mode.clone(),
+                max_chars: None,
             },
             Purpose::AfterProjectChange,
         ));
