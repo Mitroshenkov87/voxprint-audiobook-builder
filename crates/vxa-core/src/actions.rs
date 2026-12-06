@@ -618,7 +618,16 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
         Action::TextImport { dir, file } => {
             let mut project = Project::open(dir)?;
             let imported = text_import::import(&mut project, file)?;
+            // The book's language follows its text (the default for a new book
+            // is the interface language, which is wrong for an English book).
+            let sample: String = imported.text.chars().take(5000).collect();
+            let detected = tts_model::text_language(&project.language, &sample);
+            if detected != project.language {
+                project.language = detected;
+                project.save()?;
+            }
             let mut data = Map::new();
+            data.insert("language".to_string(), json!(project.language));
             data.insert("source".to_string(), json!(project.source));
             data.insert("chars".to_string(), json!(imported.text.chars().count()));
             data.insert("hints".to_string(), json!(imported.hints.len()));

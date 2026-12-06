@@ -221,6 +221,64 @@ fn wav_seconds(path: &Path) -> f64 {
 // ---------- worker-independent tests ----------
 
 #[test]
+fn the_book_language_follows_the_imported_text() {
+    let env = TestEnv::new();
+    let dir = env.project_dir("lang");
+    let dir_str = dir.to_string_lossy().into_owned();
+    // A new book gets the default (ru); an English text turns it into en.
+    let created = run_ok(&env, &["--json", "project", "create", &dir_str]);
+    assert_eq!(created["language"], "ru");
+    let source = env.projects.join("english.txt");
+    std::fs::write(
+        &source,
+        "Good news from the world of technology: the bulletin for today. Computers keep getting smaller.",
+    )
+    .unwrap();
+    let source_str = source.to_string_lossy().into_owned();
+    let imported = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "text",
+            "import",
+            &source_str,
+        ],
+    );
+    assert_eq!(imported["language"], "en");
+    let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
+    assert_eq!(shown["language"], "en");
+
+    // Russian text keeps (or sets) ru, even when the book said en.
+    let ru_dir = env.project_dir("lang-ru");
+    let ru_str = ru_dir.to_string_lossy().into_owned();
+    run_ok(
+        &env,
+        &["--json", "project", "create", &ru_str, "--language", "en"],
+    );
+    let ru_source = env.projects.join("russian.txt");
+    std::fs::write(
+        &ru_source,
+        "Хорошие новости из мира технологий: выпуск на сегодня. Компьютеры становятся всё меньше.",
+    )
+    .unwrap();
+    let ru_source_str = ru_source.to_string_lossy().into_owned();
+    let imported = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &ru_str,
+            "text",
+            "import",
+            &ru_source_str,
+        ],
+    );
+    assert_eq!(imported["language"], "ru");
+}
+
+#[test]
 fn project_create_import_split_list() {
     let env = TestEnv::new();
     let dir = make_project(&env, "book");
