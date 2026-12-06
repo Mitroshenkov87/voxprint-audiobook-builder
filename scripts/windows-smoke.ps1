@@ -18,6 +18,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'CLI --version failed' }
     $list = (& $cli --json model list | Select-Object -Last 1) | ConvertFrom-Json
     if (-not $list.ok) { throw "model list not ok: $list" }
+    # The text model's runtime on Windows is the -win llama.cpp build (programs + CUDA runtime files).
+    $needs = (& $cli --json model needs --feature llm:cuda | Select-Object -Last 1) | ConvertFrom-Json
+    if (-not ($needs.parts | Where-Object { $_.id -eq 'llama-cpp-cuda-win' })) { throw "llm:cuda does not ask for llama-cpp-cuda-win: $($needs | ConvertTo-Json -Depth 4)" }
+    if ($list.models | Where-Object { $_.id -eq 'llama-cpp-cuda' }) { throw 'the Linux llama.cpp runtime is listed on Windows' }
     $text = 'Добрый день. Это проверка.'
     $out = (& $cli --engine mock --json narrate sample --voice seremet --text $text --out (Join-Path $tmp 'cli.wav') | Select-Object -Last 1)
     Write-Host $out

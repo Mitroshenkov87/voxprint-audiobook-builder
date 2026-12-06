@@ -1467,6 +1467,77 @@
           ]
         }
       ]
+    },
+    {
+      "id": "llama-cpp-cuda-win",
+      "display_name": "llama.cpp b11476 (CUDA 13, Windows)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "llama.cpp b11476 (CUDA 13, Windows)",
+      "purpose": "GGUF runtime for NVIDIA GPUs on Windows (default), with the CUDA runtime files.",
+      "group": "runtime",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "runtime/llama-b11476-bin-win-cuda-13.4-x64.zip",
+          "size": 153139193,
+          "sha256": "0f947f51ece3b807a7f556dbdf45dc1a7f31aa6ea265657639007a33ef1ce5e0",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-win-cuda-13.4-x64.zip"
+          ]
+        },
+        {
+          "path": "runtime/cudart-llama-bin-win-cuda-13.4-x64.zip",
+          "size": 423535356,
+          "sha256": "738f8c251ac22b70c3ae6f83a10cf222725df0395246a2cf58f32bdb85fbe668",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/cudart-llama-bin-win-cuda-13.4-x64.zip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llama-cpp-vulkan-win",
+      "display_name": "llama.cpp b11476 (Vulkan, Windows)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "llama.cpp b11476 (Vulkan, Windows)",
+      "purpose": "GGUF runtime on Vulkan for Windows (any GPU with a Vulkan driver).",
+      "group": "runtime",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "runtime/llama-b11476-bin-win-vulkan-x64.zip",
+          "size": 33380424,
+          "sha256": "5c71e7b749697da4a8d46e9ee55486845cbba27c9dfbecb4007f31ba6610d523",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-win-vulkan-x64.zip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llama-cpp-cpu-win",
+      "display_name": "llama.cpp b11476 (CPU, Windows)",
+      "version": "1",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "llama.cpp b11476 (CPU, Windows)",
+      "purpose": "GGUF runtime on the CPU for Windows.",
+      "group": "runtime",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "runtime/llama-b11476-bin-win-cpu-x64.zip",
+          "size": 19441535,
+          "sha256": "a23e548c6b3525c38bcfeceaff919786ae06741857043cb670279b70100e5483",
+          "mirrors": [
+            "https://github.com/ggml-org/llama.cpp/releases/download/b11476/llama-b11476-bin-win-cpu-x64.zip"
+          ]
+        }
+      ]
     }
   ]
 }

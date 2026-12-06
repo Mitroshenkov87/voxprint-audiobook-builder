@@ -104,3 +104,33 @@ def test_llm_generate_unknown_backend_is_usage_error(worker, tmp_path):
     )
     _, result = worker.wait_result(rid)
     assert result["code"] == 1
+
+
+def test_runtime_ids_follow_the_platform():
+    assert gguf.runtime_model_id("cuda", "linux") == "llama-cpp-cuda"
+    assert gguf.runtime_model_id("vulkan", "win32") == "llama-cpp-vulkan-win"
+
+
+def _zip(path: Path, files: dict[str, bytes]) -> Path:
+    import zipfile
+
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return path
+
+
+def test_windows_runtime_zips_unpack_into_one_folder(tmp_path):
+    programs = _zip(tmp_path / "llama.zip", {"llama-completion.exe": b"MZ", "ggml-cuda.dll": b"MZ"})
+    cudart = _zip(tmp_path / "cudart.zip", {"cudart64_13.dll": b"MZ", "cublas64_13.dll": b"MZ"})
+    bin_dir = gguf.unpack_runtime([programs, cudart], "a" * 64, root=tmp_path / "cache")
+    assert (bin_dir / "llama-completion.exe").is_file()
+    assert (bin_dir / "cudart64_13.dll").is_file()
+    cmd = gguf.build_command(bin_dir, tmp_path / "m.gguf", "hi", backend="cuda", max_tokens=8, temperature=0.5)
+    assert cmd[0].endswith("llama-completion.exe")
+
+
+def test_runtime_zip_with_unsafe_paths_is_refused(tmp_path):
+    bad = _zip(tmp_path / "bad.zip", {"../evil.exe": b"MZ"})
+    with pytest.raises(gguf.WorkerError):
+        gguf.unpack_runtime(bad, "b" * 64, root=tmp_path / "cache")
