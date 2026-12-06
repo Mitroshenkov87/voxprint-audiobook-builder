@@ -3,8 +3,9 @@
 Offline audiobook narration for TXT, FB2 and EPUB books. Rust app (UI on storytold/craft-libs), a full CLI, and a
 separate Python model worker (Qwen3-TTS). Models come only through VOXPrint MDL into the suite's shared store.
 
-> [!WARNING]
-> **Deep alpha.** This software is experimental, and nothing is guaranteed to work. Use at your own risk.
+> [!NOTE]
+> **First release (0.1.0).** This is the initial release, so some rough edges are to be expected. Feedback and bug
+> reports are very welcome: please [open an issue](https://github.com/Mitroshenkov87/voxprint-audiobook-builder/issues).
 
 - Program guide: [English](docs/guide/PROGRAM-GUIDE.en.md) · [Русский](docs/guide/PROGRAM-GUIDE.ru.md)
 - Train your own voice (recording and training): [English](docs/guide/TRAINING-GUIDE.en.md) · [Русский](docs/guide/TRAINING-GUIDE.ru.md)
