@@ -165,6 +165,16 @@ impl App {
         });
     }
 
+    /// Use these files (or one folder) as the recording: several files are read in name order.
+    pub(crate) fn set_recording(&mut self, mut paths: Vec<PathBuf>) {
+        if paths.len() > 1 {
+            paths.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
+        }
+        self.wiz.files = paths;
+        self.wiz.check = None;
+        self.wiz.error = None;
+    }
+
     fn step_recording(&mut self, ui: &mut Ui) {
         kit::hint(
             ui,
@@ -198,6 +208,23 @@ impl App {
                 .show(ui)
                 .clicked();
         });
+        ui.label(
+            egui::RichText::new(t(
+                "…or drag the sound files or their folder into this window.",
+            ))
+            .weak(),
+        );
+        let dropped: Vec<PathBuf> = ui.ctx().input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .filter(|p| !p.as_os_str().is_empty())
+                .collect()
+        });
+        if !dropped.is_empty() {
+            self.set_recording(dropped);
+        }
         if !self.wiz.files.is_empty() {
             let names: Vec<String> = self
                 .wiz

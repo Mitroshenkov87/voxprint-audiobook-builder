@@ -230,15 +230,7 @@ impl App {
                 if let craft_dialogs::Answer::Paths(paths) = &answer
                     && !paths.is_empty()
                 {
-                    let mut paths = paths.clone();
-                    if paths.len() > 1 {
-                        paths.sort_by_key(|p| {
-                            p.file_name().map(|n| n.to_string_lossy().to_lowercase())
-                        });
-                    }
-                    self.wiz.files = paths;
-                    self.wiz.check = None;
-                    self.wiz.error = None;
+                    self.set_recording(paths.clone());
                     continue;
                 }
                 if let craft_dialogs::Answer::Unavailable(cause) = &answer {

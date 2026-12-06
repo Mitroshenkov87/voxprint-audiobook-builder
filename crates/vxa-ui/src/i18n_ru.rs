@@ -188,6 +188,7 @@ fn ru(en: &str) -> Option<&'static str> {
         "Training" => "Обучение",
         "Models" => "Модели",
         "Downloads" => "Загрузки",
+        "…or drag the sound files or their folder into this window." => "…или перетащите звуковые файлы или их папку в это окно.",
         "The folder of a book you started before." => "Папка книги, которую вы начали раньше.",
         "Download folder" => "Папка загрузок",
         "Settings" => "Параметры",
