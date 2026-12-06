@@ -1,4 +1,6 @@
-//! Export: concatenate chapter WAVs, optionally converting via ffmpeg.
+//! Export: concatenate the chapter audio (FLAC, or WAV in older projects) into
+//! WAV or FLAC natively, or MP3 / M4B through ffmpeg. A successful export
+//! deletes the working chapter files unless asked to keep them.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -6,7 +8,6 @@ use std::process::Command;
 use crate::actions::Sink;
 use crate::audio;
 use crate::error::{Result, VxaError};
-use crate::paths;
 use crate::project::Project;
 
 /// Formats the exporter knows.
@@ -19,14 +20,19 @@ pub struct Exported {
     pub format: String,
     pub chapters: usize,
     pub seconds: f64,
+    /// Working chapter files deleted after the export (0 when kept).
+    pub removed: usize,
 }
 
-/// `export`: concat all chapter WAVs into `out` (`wav` natively, `flac` /
-/// `mp3` / `m4b` through ffmpeg; `m4b` gets chapter markers).
+/// `export`: join all chapters into `out` (`wav` and `flac` natively, `mp3` /
+/// `m4b` through ffmpeg; `m4b` gets chapter markers). When it succeeds the
+/// working chapter files are deleted (`keep_working` keeps them); the
+/// chapters are then marked exported and must be narrated again to export again.
 pub fn export(
     project_dir: &Path,
     format: &str,
     out: &Path,
+    keep_working: bool,
     sink: &mut dyn Sink,
 ) -> Result<Exported> {
     if !FORMATS.contains(&format) {
@@ -35,7 +41,7 @@ pub fn export(
             FORMATS.join(", ")
         )));
     }
-    let project = Project::open(project_dir)?;
+    let mut project = Project::open(project_dir)?;
     if project.chapters.is_empty() {
         return Err(VxaError::usage(
             "the project has no chapters (run: chapters split)".to_string(),
@@ -46,10 +52,17 @@ pub fn export(
     let mut wavs = Vec::new();
     for chapter in &project.chapters {
         let rel = chapter.audio.clone().ok_or_else(|| {
-            VxaError::failed(format!(
-                "chapter {} has no audio yet (run: narrate chapter {})",
-                chapter.index, chapter.index
-            ))
+            if chapter.exported {
+                VxaError::failed(format!(
+                    "chapter {} was exported and its working audio was deleted; narrate it again to export again (run: narrate chapter {})",
+                    chapter.index, chapter.index
+                ))
+            } else {
+                VxaError::failed(format!(
+                    "chapter {} has no audio yet (run: narrate chapter {})",
+                    chapter.index, chapter.index
+                ))
+            }
         })?;
         let path = project.dir.join(&rel);
         if !path.is_file() {
@@ -71,10 +84,18 @@ pub fn export(
 
     if format == "wav" {
         audio::concat(&wavs, out, 0)?;
+    } else if format == "flac" {
+        std::fs::create_dir_all(crate::jobs::worker_tmp())?;
+        let tmp_wav =
+            crate::jobs::worker_tmp().join(format!("vxa-export-{}.wav", std::process::id()));
+        let encoded =
+            audio::concat(&wavs, &tmp_wav, 0).and_then(|()| audio::encode_flac(&tmp_wav, out));
+        let _ = std::fs::remove_file(&tmp_wav);
+        encoded?;
     } else {
-        let ffmpeg = paths::find_on_path("ffmpeg").ok_or_else(|| {
+        let ffmpeg = crate::ffmpeg::find().ok_or_else(|| {
             VxaError::failed(format!(
-                "ffmpeg not found on PATH; it is required for {format} export — install ffmpeg or use --format wav"
+                "ffmpeg is missing; it is needed for {format} export. On Windows get \"Audio converter (ffmpeg)\" on the Downloads page; elsewhere install ffmpeg. Or save as FLAC or WAV."
             ))
         })?;
         std::fs::create_dir_all(crate::jobs::worker_tmp())?;
@@ -86,13 +107,7 @@ pub fn export(
         audio::concat(&wavs, &tmp_wav, 0)?;
 
         let status = match format {
-            "flac" => Command::new(&ffmpeg)
-                .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-                .arg(&tmp_wav)
-                .args(["-c:a", "flac"])
-                .arg(out)
-                .status(),
-            "mp3" => Command::new(&ffmpeg)
+            "mp3" => crate::process::no_window(&mut Command::new(&ffmpeg))
                 .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
                 .arg(&tmp_wav)
                 .args(["-c:a", "libmp3lame", "-q:a", "4"])
@@ -102,7 +117,7 @@ pub fn export(
                 let meta = crate::jobs::worker_tmp()
                     .join(format!("vxa-export-{}.ffmeta", std::process::id()));
                 std::fs::write(&meta, ffmetadata(&titles, &wavs)?)?;
-                let status = Command::new(&ffmpeg)
+                let status = crate::process::no_window(&mut Command::new(&ffmpeg))
                     .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
                     .arg(&tmp_wav)
                     .arg("-i")
@@ -133,13 +148,36 @@ pub fn export(
         }
     }
 
+    let removed = if keep_working {
+        0
+    } else {
+        remove_working_audio(&mut project, &wavs)?
+    };
     sink.progress("export", Some(1.0), "done");
     Ok(Exported {
         out: out.to_path_buf(),
         format: format.to_string(),
         chapters: wavs.len(),
         seconds: seconds_total,
+        removed,
     })
+}
+
+/// Delete the working chapter files after a successful export and mark the
+/// chapters exported. Returns how many files were deleted.
+fn remove_working_audio(project: &mut Project, files: &[PathBuf]) -> Result<usize> {
+    let mut removed = 0;
+    for path in files {
+        if std::fs::remove_file(path).is_ok() {
+            removed += 1;
+        }
+    }
+    for chapter in &mut project.chapters {
+        chapter.audio = None;
+        chapter.exported = true;
+    }
+    project.save()?;
+    Ok(removed)
 }
 
 /// ffmetadata chapter list from per-chapter WAV durations.

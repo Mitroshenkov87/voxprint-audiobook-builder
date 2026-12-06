@@ -22,6 +22,42 @@ use crate::dispatch::Purpose;
 use crate::i18n::{self, t, tf};
 use crate::kit;
 
+/// The button of the next-step card.
+#[derive(Clone, Copy)]
+enum NextCmd {
+    Import,
+    Models,
+    Narrate,
+    Export,
+}
+
+/// `<root>/<name>`, or `<name> (2)`, `(3)`... when taken; the name cleaned for a folder.
+fn unique_dir(root: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let clean: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_.".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let clean = clean.trim().trim_matches('.').to_string();
+    let base = if clean.is_empty() {
+        "book".to_string()
+    } else {
+        clean
+    };
+    let mut dir = root.join(&base);
+    let mut n = 2;
+    while dir.exists() {
+        dir = root.join(format!("{base} ({n})"));
+        n += 1;
+    }
+    dir
+}
+
 /// What a chapter row asked for.
 enum ChapterCmd {
     Select(u32),
@@ -36,16 +72,12 @@ impl App {
             self.book_empty(ui);
             return;
         };
-        let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
-        let subtitle = tf(
-            "{} chapters · {} narrated · language {} · quality «{}»",
-            &[
-                &self.chapters.len(),
-                &done,
-                &project.language,
-                &preset_label(&project.preset),
-            ],
-        );
+        let done = self
+            .chapters
+            .iter()
+            .filter(|c| c.audio.is_some() || c.exported)
+            .count();
+        let subtitle = tf("{} chapters · {} narrated", &[&self.chapters.len(), &done]);
         let title = if project.title.is_empty() {
             t("Book").to_string()
         } else {
@@ -54,26 +86,21 @@ impl App {
         let dir = project.dir.clone();
         kit::page_header(ui, &title, &subtitle);
         kit::row(ui, |ui| {
-            if Button::new(t("Open project…"))
+            if Button::new(t("Open another book…"))
                 .icon(icon("folder_open"))
+                .variant(Variant::GHOST)
                 .show(ui)
                 .clicked()
             {
                 self.open_path_dialog(PathDialog::OpenProject);
             }
-            if Button::new(t("New project…"))
+            if Button::new(t("New audiobook…"))
                 .icon(icon("plus"))
+                .variant(Variant::GHOST)
                 .show(ui)
                 .clicked()
             {
-                self.open_path_dialog(PathDialog::NewProject);
-            }
-            if Button::new(t("Import text…"))
-                .icon(icon("file"))
-                .show(ui)
-                .clicked()
-            {
-                self.open_path_dialog(PathDialog::ImportText);
+                self.ask_quick_book(ui.ctx());
             }
             if Button::new(t("Show in folder"))
                 .icon(icon("folder"))
@@ -84,6 +111,7 @@ impl App {
                 self.show_in_folder(ui.ctx(), std::path::Path::new(&dir));
             }
         });
+        self.next_step_card(ui);
 
         let wide = ui.available_width() > 860.0;
         if wide {
@@ -98,26 +126,204 @@ impl App {
         }
     }
 
+    /// First start (or no book open): a welcome with the three steps and one button.
     fn book_empty(&mut self, ui: &mut Ui) {
-        kit::page_header(ui, t("Book"), t("Open a book project or start a new one."));
+        kit::page_header(
+            ui,
+            t("Welcome"),
+            t(
+                "Turn a book into an audiobook read by a natural voice. Everything runs on this computer.",
+            ),
+        );
+        let mut start = false;
+        let mut open = false;
+        let mut train = false;
         card_stack("book-empty").show(ui, |ui, _| {
-            kit::card_title(ui, t("No book is open"));
-            kit::hint(
-                ui,
-                t("A project is one folder that keeps the text, chapters, narrated audio and export together. New projects go to the projects folder from Settings › Storage."),
-            );
-            Text::new(vxa_core::paths::projects_root().display().to_string())
-                .shade(Shade::Faint)
-                .show(ui);
+            kit::card_title(ui, t("An audiobook in three steps"));
+            for line in [
+                t("1. Choose the book: a text file (TXT, FB2, EPUB or Markdown)."),
+                t("2. Choose who reads it and press Narrate."),
+                t("3. Save the audiobook as MP3 or M4B and listen anywhere."),
+            ] {
+                Text::new(line.to_string()).show(ui);
+            }
             kit::row(ui, |ui| {
-                if Button::new(t("New project…")).icon(icon("plus")).variant(Variant::PRIMARY).show(ui).clicked() {
-                    self.open_path_dialog(PathDialog::NewProject);
-                }
-                if Button::new(t("Open project…")).icon(icon("folder_open")).show(ui).clicked() {
-                    self.open_path_dialog(PathDialog::OpenProject);
-                }
+                start = Button::new(t("Choose the book…"))
+                    .icon(icon("file"))
+                    .variant(Variant::PRIMARY)
+                    .show(ui)
+                    .clicked();
+                open = Button::new(t("Continue a book I started…"))
+                    .icon(icon("folder_open"))
+                    .variant(Variant::GHOST)
+                    .show(ui)
+                    .clicked();
             });
         });
+        card_stack("book-empty-voice").show(ui, |ui, _| {
+            kit::card_title(ui, t("Your own voice"));
+            kit::hint(ui, t("The app can learn your voice (or a relative's) from half an hour of reading aloud, and read books with it."));
+            train = Button::new(t("Train my own voice"))
+                .icon(icon("sparkles"))
+                .variant(Variant::GHOST)
+                .show(ui)
+                .clicked();
+        });
+        if start {
+            self.ask_quick_book(ui.ctx());
+        }
+        if open {
+            self.open_path_dialog(PathDialog::OpenProject);
+        }
+        if train {
+            self.page = super::Page::Training;
+        }
+    }
+
+    /// Ask for a book text; the answer creates the book folder and imports the text in one go.
+    pub(crate) fn ask_quick_book(&mut self, ctx: &egui::Context) {
+        let dialog = craft_dialogs::FileDialog::open()
+            .title(t("Choose the book"))
+            .filter(t("Text files"), &["txt", "md", "fb2", "epub"]);
+        self.ask_pick(ctx, dialog, crate::picker::PickFor::QuickBook);
+    }
+
+    /// A new book from a text file: a folder in the books folder named after the file, the text imported.
+    pub(crate) fn quick_book(&mut self, file: &std::path::Path) {
+        let title = file.file_stem().map_or_else(
+            || t("Book").to_string(),
+            |s| s.to_string_lossy().into_owned(),
+        );
+        let dir = unique_dir(&vxa_core::paths::projects_root(), &title);
+        self.queue.push_back((
+            Action::ProjectCreate {
+                dir: dir.clone(),
+                title: Some(title),
+                language: None,
+            },
+            Purpose::AfterProjectChange,
+        ));
+        self.queue.push_back((
+            Action::TextImport {
+                dir: dir.clone(),
+                file: file.to_path_buf(),
+            },
+            Purpose::AfterProjectChange,
+        ));
+        // Split right away, so the new book opens with its chapters listed.
+        self.queue.push_back((
+            Action::ChaptersSplit {
+                dir,
+                mode: self.split_mode.clone(),
+                max_chars: None,
+            },
+            Purpose::AfterProjectChange,
+        ));
+    }
+
+    /// Import a text into the open book and split it into chapters.
+    pub(crate) fn import_book_text(&mut self, file: &std::path::Path) {
+        let dir = self.project_path();
+        self.queue.push_back((
+            Action::TextImport {
+                dir: dir.clone(),
+                file: file.to_path_buf(),
+            },
+            Purpose::AfterProjectChange,
+        ));
+        self.queue.push_back((
+            Action::ChaptersSplit {
+                dir,
+                mode: self.split_mode.clone(),
+                max_chars: None,
+            },
+            Purpose::AfterProjectChange,
+        ));
+    }
+
+    /// The one next thing to do with this book, with its button.
+    fn next_step_card(&mut self, ui: &mut Ui) {
+        let narrating = self
+            .dispatcher
+            .running()
+            .is_some_and(|(cli, _)| cli.starts_with("narrate"));
+        let has_voice = self.project.as_ref().is_some_and(|p| p.voice.is_some());
+        let any_ready_voice = self.voices.iter().any(|v| v.ready);
+        let total = self.chapters.len();
+        let done = self
+            .chapters
+            .iter()
+            .filter(|c| c.audio.is_some() || c.exported)
+            .count();
+        let (text, button): (&str, Option<(&str, NextCmd)>) = if total == 0 {
+            (
+                t("Next: add the book's text."),
+                Some((t("Choose the book's text…"), NextCmd::Import)),
+            )
+        } else if !any_ready_voice {
+            (
+                t("Next: download a voice to read the book."),
+                Some((t("Get voices"), NextCmd::Models)),
+            )
+        } else if !has_voice {
+            (
+                t(
+                    "Next: choose who reads the book in «Narrator voice» below. Press Listen to hear a voice.",
+                ),
+                None,
+            )
+        } else if narrating {
+            (
+                t("Narrating. You can use the computer meanwhile; leave the app open."),
+                None,
+            )
+        } else if done < total {
+            (
+                t("Next: narrate the book. It takes a while; you can stop and continue later."),
+                Some((t("Narrate the book"), NextCmd::Narrate)),
+            )
+        } else if !self.chapters.iter().any(|c| c.audio.is_some()) {
+            (
+                t(
+                    "The audiobook is saved. The working chapter files were deleted to free disk space; to save it again, narrate the book again.",
+                ),
+                Some((t("Narrate the book again"), NextCmd::Narrate)),
+            )
+        } else {
+            (
+                t("The book is narrated. Save it as an audiobook file."),
+                Some((t("Save the audiobook…"), NextCmd::Export)),
+            )
+        };
+        let mut cmd = None;
+        card_stack("next-step").show(ui, |ui, _| {
+            kit::section(ui, text);
+            if let Some((label, next)) = button.as_ref().map(|(l, n)| (*l, *n))
+                && Button::new(label.to_string())
+                    .variant(Variant::PRIMARY)
+                    .show(ui)
+                    .clicked()
+            {
+                cmd = Some(next);
+            }
+        });
+        match cmd {
+            Some(NextCmd::Import) => {
+                let dialog = craft_dialogs::FileDialog::open()
+                    .title(t("Choose the book's text"))
+                    .filter(t("Text files"), &["txt", "md", "fb2", "epub"]);
+                self.ask_pick(ui.ctx(), dialog, crate::picker::PickFor::BookText);
+            }
+            Some(NextCmd::Models) => self.page = super::Page::Models,
+            Some(NextCmd::Narrate) => self.queue.push_back((
+                Action::NarrateBook {
+                    dir: self.project_path(),
+                },
+                Purpose::Result,
+            )),
+            Some(NextCmd::Export) => self.open_path_dialog(PathDialog::Export),
+            None => {}
+        }
     }
 
     fn chapters_card(&mut self, ui: &mut Ui) {
@@ -161,6 +367,7 @@ impl App {
                                     cmd = Some(ChapterCmd::Play(audio.clone()));
                                 }
                             }
+                            None if chapter.exported => kit::badge(ui, t("Saved"), Tone::Good),
                             None => kit::badge(ui, t("Waiting"), Tone::Neutral),
                         }
                     });
@@ -201,9 +408,13 @@ impl App {
                     Purpose::Result,
                 ));
             }
-            Some(ChapterCmd::Play(path)) => self.open_file(ui.ctx(), std::path::Path::new(&path)),
+            Some(ChapterCmd::Play(path)) => {
+                let full = crate::reveal::in_project(&self.project_path(), &path);
+                self.open_file(ui.ctx(), &full);
+            }
             Some(ChapterCmd::Show(path)) => {
-                self.show_in_folder(ui.ctx(), std::path::Path::new(&path));
+                let full = crate::reveal::in_project(&self.project_path(), &path);
+                self.show_in_folder(ui.ctx(), &full);
             }
             None => {}
         }
@@ -212,13 +423,26 @@ impl App {
     fn side_cards(&mut self, ui: &mut Ui) {
         self.voice_card(ui);
         ui.add_space(12.0);
-        self.model_card(ui);
-        ui.add_space(12.0);
-        self.stress_card(ui);
-        ui.add_space(12.0);
         self.narrate_card(ui);
         ui.add_space(12.0);
         self.export_card(ui);
+        ui.add_space(12.0);
+        craft_ui::sections::Section::new(t("For experienced users"))
+            .initially_open(false)
+            .show(ui, |ui, _| {
+                if let Some(project) = &self.project {
+                    kit::hint(
+                        ui,
+                        &tf(
+                            "Text language: {} · quality: {}",
+                            &[&project.language, &preset_label(&project.preset)],
+                        ),
+                    );
+                }
+                self.model_card(ui);
+                ui.add_space(12.0);
+                self.stress_card(ui);
+            });
     }
 
     fn voice_card(&mut self, ui: &mut Ui) {
@@ -233,10 +457,16 @@ impl App {
             .iter()
             .filter(|voice| voice.ready)
             .map(|voice| {
-                Entry::new(
-                    voice.id.clone(),
-                    format!("{} · {}", voice.name, gender_label(&voice.gender)),
-                )
+                let mut label = format!(
+                    "{} · {} · {}",
+                    voice.name,
+                    gender_label(&voice.gender),
+                    voice.language
+                );
+                if let Some(pace) = super::voices::pace_label(&voice.pace) {
+                    label = format!("{label} · {pace}");
+                }
+                Entry::new(voice.id.clone(), label)
             })
             .collect();
         let mut listen = false;
@@ -245,7 +475,7 @@ impl App {
             if entries.is_empty() {
                 kit::hint(
                     ui,
-                    t("No voice is ready yet. Download the voices on the Models page."),
+                    t("No voice is ready yet. Download the voices on the Downloads page."),
                 );
                 return;
             }
@@ -436,7 +666,11 @@ impl App {
                     .show(ui)
                     .clicked();
             } else {
-                let done = self.chapters.iter().filter(|c| c.audio.is_some()).count();
+                let done = self
+                    .chapters
+                    .iter()
+                    .filter(|c| c.audio.is_some() || c.exported)
+                    .count();
                 if self.chapters.is_empty() {
                     kit::hint(ui, t("Import a text first."));
                 } else {
@@ -449,6 +683,27 @@ impl App {
                         ),
                     );
                 }
+            }
+            // Tempo modes are experimental (VXA_TEMPO_MODES=1): voices read at
+            // their natural pace until the base model has rate control.
+            if vxa_core::settings::tempo_modes_enabled() {
+                let before = self.set_tempo.clone();
+                Segmented::new(
+                    t("Tempo"),
+                    Bind::bound(&mut self.set_tempo),
+                    &super::tempo_entries(),
+                )
+                .show(ui);
+                if self.set_tempo != before {
+                    actions.push((
+                        Action::SettingsSet {
+                            key: "tempo".to_string(),
+                            value: self.set_tempo.clone(),
+                        },
+                        Purpose::AfterSettingsChange,
+                    ));
+                }
+                kit::hint(ui, super::tempo_hint());
             }
             kit::row(ui, |ui| {
                 let idle = narrating.is_none() && !self.chapters.is_empty();
@@ -500,12 +755,17 @@ impl App {
             let formats = [
                 Entry::new("mp3".to_string(), "MP3"),
                 Entry::new("m4b".to_string(), "M4B"),
+                Entry::new("flac".to_string(), "FLAC"),
                 Entry::new("wav".to_string(), "WAV"),
             ];
             Segmented::new(t("Format"), Bind::bound(&mut self.export_format), &formats).show(ui);
             kit::hint(
                 ui,
                 t("Chapters are joined in order; M4B keeps chapter marks."),
+            );
+            kit::hint(
+                ui,
+                t("After saving, the working chapter files are deleted to free disk space. To save the book again (for example in another format), narrate it again."),
             );
             export = Button::new(t("Export…"))
                 .icon(icon("arrow_down"))

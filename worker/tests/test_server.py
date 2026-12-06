@@ -18,7 +18,7 @@ SAMPLE_TEXT = "Добрый день. Это короткая проверка �
 def _synthesize_params(out, text=SAMPLE_TEXT, voice=None):
     return {
         "text": text,
-        "voice": voice or {"id": "levi", "gender": "male", "language": "ru"},
+        "voice": voice or {"id": "seremet", "gender": "male", "language": "ru"},
         "preset": {},
         "out": str(out),
         "language": "ru",

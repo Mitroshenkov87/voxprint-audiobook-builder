@@ -77,6 +77,10 @@ pub enum Commands {
         /// Output file.
         #[arg(long)]
         out: PathBuf,
+        /// Keep the working chapter files. By default they are deleted after
+        /// a successful export (narrate again to export again).
+        #[arg(long)]
+        keep_audio: bool,
     },
     /// Where files are kept.
     Storage {
@@ -259,6 +263,10 @@ pub enum NarrateCmd {
         /// from the voice.
         #[arg(long)]
         language: Option<String>,
+        /// Experimental tempo mode (unhurried, thoughtful or standard); hidden
+        /// and ignored unless VXA_TEMPO_MODES=1. Voices read at their natural pace.
+        #[arg(long, hide = true, value_parser = ["unhurried", "thoughtful", "standard"])]
+        tempo: Option<String>,
     },
     /// Narrate one chapter by number.
     Chapter { n: u32 },
@@ -292,8 +300,12 @@ pub enum SettingsCmd {
     List,
     /// Get one setting.
     Get { key: String },
-    /// Set one setting.
-    Set { key: String, value: String },
+    /// Set one setting (negative numbers such as `tempo_fine -5` are values, not flags).
+    Set {
+        key: String,
+        #[arg(allow_hyphen_values = true)]
+        value: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -339,6 +351,24 @@ pub enum TrainingCmd {
         /// Source URL of the recording.
         #[arg(long)]
         source_url: Option<String>,
+        /// Voice language: ru or en (default: read from the transcripts).
+        #[arg(long)]
+        language: Option<String>,
+    },
+    /// Cut a reading-script recording into training clips and check it.
+    /// Give one long file, several files in reading order, or a folder.
+    Prepare {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        /// Language of the reading script: ru or en.
+        #[arg(long, default_value = "ru")]
+        language: String,
+        /// Folder for the clips (default: the training workspace).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Write the clips even when the check found a serious problem.
+        #[arg(long)]
+        force: bool,
     },
     /// Train the voice (`LoRA`, needs an NVIDIA GPU); --dry-run only validates and plans.
     Start {
@@ -463,6 +493,7 @@ impl Cli {
                     preset,
                     model,
                     language,
+                    tempo,
                 } => Action::NarrateSample {
                     voice,
                     text,
@@ -470,14 +501,20 @@ impl Cli {
                     preset,
                     model,
                     language,
+                    tempo,
                 },
                 NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
                 NarrateCmd::Book => Action::NarrateBook { dir: project },
             },
-            Commands::Export { format, out } => Action::Export {
+            Commands::Export {
+                format,
+                out,
+                keep_audio,
+            } => Action::Export {
                 dir: project,
                 format,
                 out,
+                keep_working: keep_audio,
             },
             Commands::Model { command } => match command {
                 ModelCmd::List => Action::ModelList,
@@ -509,6 +546,7 @@ impl Cli {
                     license,
                     speaker,
                     source_url,
+                    language,
                 } => Action::TrainingConfig {
                     dir: project,
                     dataset,
@@ -524,6 +562,18 @@ impl Cli {
                     license,
                     speaker,
                     source_url,
+                    language,
+                },
+                TrainingCmd::Prepare {
+                    inputs,
+                    language,
+                    out,
+                    force,
+                } => Action::TrainingPrepare {
+                    inputs,
+                    language,
+                    out,
+                    force,
                 },
                 TrainingCmd::Start { dry_run } => Action::TrainingStart {
                     dir: project,

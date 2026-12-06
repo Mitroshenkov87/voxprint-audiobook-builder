@@ -137,6 +137,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             preset: opt_str("preset"),
             model: opt_str("model"),
             language: opt_str("language"),
+            tempo: opt_str("tempo"),
         }),
         "project model" => Ok(Action::ProjectModel {
             dir: dir("dir"),
@@ -170,6 +171,7 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             dir: dir("dir"),
             format: req_str("format")?,
             out: PathBuf::from(req_str("out")?),
+            keep_working: false,
         }),
         "model list" => Ok(Action::ModelList),
         "model needs" => Ok(Action::ModelNeeds {
@@ -214,6 +216,22 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             license: opt_str("license"),
             speaker: opt_str("speaker"),
             source_url: opt_str("source_url"),
+            language: opt_str("language"),
+        }),
+        "training prepare" => Ok(Action::TrainingPrepare {
+            inputs: args
+                .get("inputs")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(PathBuf::from)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            language: opt_str("language").unwrap_or_else(|| "ru".to_string()),
+            out: opt_str("out").map(PathBuf::from),
+            force: opt_bool("force").unwrap_or(false),
         }),
         "training start" => Ok(Action::TrainingStart {
             dir: dir("dir"),
@@ -239,12 +257,12 @@ mod tests {
     fn parses_a_script_file_shape() {
         let steps: Vec<ScriptStep> = serde_json::from_value(json!([
             {"cli": "project create", "args": {"dir": "/tmp/book", "title": "Book"}},
-            {"cli": "voice pick", "args": {"id": "levi"}},
+            {"cli": "voice pick", "args": {"id": "seremet"}},
         ]))
         .unwrap();
         assert_eq!(steps.len(), 2);
         assert_eq!(steps[0].cli, "project create");
-        assert_eq!(steps[1].args["id"], "levi");
+        assert_eq!(steps[1].args["id"], "seremet");
     }
 
     #[test]
@@ -278,12 +296,12 @@ mod tests {
 
     #[test]
     fn project_scoped_steps_default_to_the_current_project() {
-        let action = action_from_cli("voice pick", &json!({"id": "levi"}), &project()).unwrap();
+        let action = action_from_cli("voice pick", &json!({"id": "seremet"}), &project()).unwrap();
         let Action::VoicePick { dir, id } = action else {
             panic!("expected VoicePick");
         };
         assert_eq!(dir, project());
-        assert_eq!(id, "levi");
+        assert_eq!(id, "seremet");
 
         let action = action_from_cli(
             "chapters split",
@@ -308,7 +326,7 @@ mod tests {
     fn narrate_sample_requires_voice_text_and_out() {
         let action = action_from_cli(
             "narrate sample",
-            &json!({"voice": "levi", "text": "Привет.", "out": "/tmp/sample.wav"}),
+            &json!({"voice": "seremet", "text": "Привет.", "out": "/tmp/sample.wav"}),
             &project(),
         )
         .unwrap();
@@ -319,18 +337,22 @@ mod tests {
             preset,
             model,
             language,
+            tempo,
         } = action
         else {
             panic!("expected NarrateSample");
         };
         assert_eq!(language, None);
-        assert_eq!(voice, "levi");
+        assert_eq!(tempo, None);
+        assert_eq!(voice, "seremet");
         assert_eq!(text, "Привет.");
         assert_eq!(model, None);
         assert_eq!(out, PathBuf::from("/tmp/sample.wav"));
         assert_eq!(preset, None);
 
-        assert!(action_from_cli("narrate sample", &json!({"voice": "levi"}), &project()).is_err());
+        assert!(
+            action_from_cli("narrate sample", &json!({"voice": "seremet"}), &project()).is_err()
+        );
     }
 
     #[test]

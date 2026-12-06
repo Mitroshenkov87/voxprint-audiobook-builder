@@ -6,12 +6,21 @@ gradient accumulation 8, 2 epochs, teacher forcing; loss = CE(first codec
 group, with an end-of-speech step) + 0.3 x the sub-talker loss. The speaker
 embedding is the centroid of the cleanest clips.
 
+Tempo tags (tempo.py): every clip is tagged slow / normal / fast (the
+recording script's tempo blocks via tempo.csv, else its own speaking rate
+against the reader's median). When the dataset has enough slow and fast
+clips, two offset vectors are learned with the LoRA and added to the speaker
+embedding of slow and fast clips, so the narration mode can ask for the
+reader's own slower or faster reading. Saved as tempo_offsets.safetensors
+with one reference clip per tag (ref_slow.wav, ref_fast.wav).
+
 Ported from this repo's own earlier Python app (core/lora_trainer.py and
 core/teacher_forcing.py at commit fab69d0, Apache-2.0).
 
 Output folder (`output_dir`): adapter_model.safetensors, adapter_config.json,
 ref_sample.wav, training_meta.json, speaker_centroid.safetensors, voice.json
-and `<voice_id>.zip` with the same files (the package the qwen3 engine loads).
+and `<voice_id>.zip` with the same files (the package the qwen3 engine loads);
+plus tempo_offsets.safetensors, ref_slow.wav and ref_fast.wav for a multi-tempo voice.
 """
 
 from __future__ import annotations
@@ -29,16 +38,20 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 
+from . import tempo
 from .engines import ProgressFn
 from .errors import CancelledError, WorkerError
 from .mdl_bridge import build_file_tree, load_descriptor, resolve_home, resolve_mdl_json
-from .training import _read_metadata, _validate
+from .training import _validate, dataset_rows, tempo_analysis, use_tempo_tags
 
 TRAIN_SR = 24000
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj"]
 SUB_TALKER_WEIGHT = 0.3
 MAX_CLIP_SECONDS = 20.0
 CENTROID_MAX_CLIPS = 64
+TEMPO_OFFSETS_FILE = "tempo_offsets.safetensors"
+# Learning rate of the two tempo offset vectors (the LoRA itself learns at `lr`, ~2e-6).
+TEMPO_LR = 1e-3
 PACKAGE_FILES = (
     "adapter_model.safetensors",
     "adapter_config.json",
@@ -57,6 +70,10 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
     output_dir = Path(str(out_raw)).expanduser()
     voice_id = _voice_id(values["voice_name"])
     rows = _rows(values["dataset_dir"])
+    tags_on = use_tempo_tags(params)
+    tempo_info = tempo_analysis(values["dataset_dir"], rows, script_tags=tags_on)
+    use_tempo = bool(tempo_info["enabled"]) and tags_on
+    tempo_lr = float(params.get("tempo_lr") or TEMPO_LR)
     try:
         import torch
     except ImportError:
@@ -66,7 +83,7 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
     if not torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu":
         raise WorkerError(2, "train: CUDA is not available (training needs an NVIDIA GPU; device=cpu forces CPU)")
     device = "cuda" if torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu" else "cpu"
-    language = str(params.get("language") or "") or detect_language(rows)
+    language = qwen_language(params.get("language")) or detect_language(rows)
     started = time.time()
 
     progress("load_model", 0.0, "loading base model")
@@ -87,8 +104,11 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
         centroid, centroid_clips = _centroid(hf, rows, device, dtype)
         spk = torch.from_numpy(centroid).to(device=device, dtype=dtype).unsqueeze(0)
         samples = _prepare(q, hf, rows, spk, device, cancel, progress)
-        ref = _pick_ref(rows)
-        result = _train(hf, samples, values, language, device, output_dir, cancel, progress)
+        # the main reference clip sets the voice's own (normal) tempo: a typical normal-tag clip when tagged
+        ref = (_pick_tag_ref(rows, "normal") if use_tempo else None) or _pick_ref(rows)
+        result = _train(
+            hf, samples, values, language, device, output_dir, cancel, progress, tempo_lr if use_tempo else None
+        )
         meta = {
             "model_name": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
             "epochs": values["epochs"],
@@ -108,8 +128,27 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
             "ref_sample_text": ref["text"],
             "speaker_embedding": {"source": "centroid", "clips": centroid_clips},
             "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device == "cuda" else None,
+            "tempo": _tempo_meta(tempo_info, use_tempo, result.get("tempo_offsets"), centroid, tempo_lr),
         }
         shutil.copy2(ref["audio"], output_dir / "ref_sample.wav")
+        files = list(PACKAGE_FILES)
+        if use_tempo and result.get("tempo_offsets"):
+            from safetensors.numpy import save_file as save_np
+
+            save_np(
+                {tag: vec.astype(np.float32) for tag, vec in result["tempo_offsets"].items()},
+                str(output_dir / TEMPO_OFFSETS_FILE),
+            )
+            files.append(TEMPO_OFFSETS_FILE)
+            refs = {}
+            for tag in ("slow", "fast"):
+                tag_ref = _pick_tag_ref(rows, tag)
+                if tag_ref is not None:
+                    name = f"ref_{tag}.wav"
+                    shutil.copy2(tag_ref["audio"], output_dir / name)
+                    files.append(name)
+                    refs[tag] = {"audio": name, "text": tag_ref["text"]}
+            meta["tempo"]["refs"] = refs
         (output_dir / "training_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), "utf-8")
         from safetensors.numpy import save_file
 
@@ -118,7 +157,7 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
         (output_dir / "voice.json").write_text(json.dumps(voice, indent=2, ensure_ascii=False), "utf-8")
         package = output_dir / f"{voice_id}.zip"
         with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name in PACKAGE_FILES:
+            for name in files:
                 archive.write(output_dir / name, f"{voice_id}/{name}")
         progress("save", 1.0, f"saved voice package {package.name}")
         return {
@@ -145,16 +184,25 @@ def _voice_id(name: str) -> str:
 
 
 def _rows(dataset_dir: Path) -> list[dict[str, Any]]:
-    metadata = _read_metadata(dataset_dir / "metadata.csv")
-    rows = []
-    for clip in sorted(p for p in dataset_dir.iterdir() if p.suffix.lower() in (".wav", ".flac")):
-        txt = clip.with_suffix(".txt")
-        text = txt.read_text("utf-8").strip() if txt.is_file() else metadata.get(clip.name) or metadata.get(clip.stem)
-        if text:
-            rows.append({"audio": str(clip), "text": text})
+    rows = dataset_rows(dataset_dir)
     if not rows:
         raise WorkerError(2, f"train: no clips with transcripts in {dataset_dir}")
     return rows
+
+
+_QWEN_LANG = {"ru": "russian", "en": "english"}
+
+
+def qwen_language(value: Any) -> str:
+    """`ru` / `en` / `russian` / `english` -> the Qwen3 language id; empty when unknown."""
+    v = str(value or "").strip().lower()
+    return _QWEN_LANG.get(v, v if v in _QWEN_LANG.values() else "")
+
+
+def language_code(value: Any) -> str:
+    """The voice language as the app stores it: `ru` or `en` (Russian when unknown)."""
+    v = qwen_language(value)
+    return next((code for code, name in _QWEN_LANG.items() if name == v), "ru")
 
 
 def detect_language(rows: list[dict[str, Any]]) -> str:
@@ -236,7 +284,14 @@ def _prepare(q: Any, hf: Any, rows, spk, device, cancel, progress) -> list[dict[
         ids = q.processor(text=text, return_tensors="pt", padding=True)["input_ids"]
         if ids.dim() == 1:
             ids = ids.unsqueeze(0)
-        samples.append({"codec_ids": codes.to(device), "spk_embedding": spk, "text_ids": ids.to(device)})
+        samples.append(
+            {
+                "codec_ids": codes.to(device),
+                "spk_embedding": spk,
+                "text_ids": ids.to(device),
+                "tempo": row.get("tempo", "normal"),
+            }
+        )
         if i % 10 == 0:
             progress("prepare", 0.05 * (i + 1) / len(rows), f"encoding clips {i + 1}/{len(rows)}")
     if not samples:
@@ -251,6 +306,41 @@ def _pick_ref(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if 6.0 <= secs <= 12.0:
             return row
     return rows[0]
+
+
+def _pick_tag_ref(rows: list[dict[str, Any]], tag: str) -> dict[str, Any] | None:
+    """Reference clip of a tempo tag: the 6-12 s clip of that tag whose rate is nearest the tag's median."""
+    picked = [
+        r for r in rows if r.get("tempo") == tag and r.get("rate") and 6.0 <= sf.info(r["audio"]).duration <= 12.0
+    ]
+    if not picked:
+        return None
+    mid = float(np.median([r["rate"] for r in picked]))
+    return min(picked, key=lambda r: abs(r["rate"] - mid))
+
+
+def _tempo_meta(info, enabled, offsets, centroid, tempo_lr) -> dict[str, Any]:
+    meta: dict[str, Any] = {
+        "enabled": bool(enabled and offsets),
+        "tags": info["tags"],
+        "warnings": info["warnings"],
+        "centroid_norm": round(float(np.linalg.norm(centroid)), 3),
+    }
+    if enabled and offsets:
+        meta["offsets_file"] = TEMPO_OFFSETS_FILE
+        meta["offset_norms"] = {tag: round(float(np.linalg.norm(vec)), 4) for tag, vec in offsets.items()}
+        meta["tempo_lr"] = tempo_lr
+    return meta
+
+
+def _spk_for(sample, tempo_delta):
+    """The clip's speaker embedding plus the learned offset of its tempo tag (normal = no offset)."""
+    spk = sample["spk_embedding"]
+    tag = sample.get("tempo", "normal")
+    if tempo_delta is None or tag == "normal":
+        return spk
+    row = tempo_delta[0] if tag == "slow" else tempo_delta[1]
+    return (spk.float() + row.view_as(spk)).to(spk.dtype)
 
 
 def _teacher_forcing(sample, hf, talker, device, language):
@@ -299,9 +389,11 @@ def _teacher_forcing(sample, hf, talker, device, language):
     return full, labels, codec, plen
 
 
-def _loss(sample, hf, talker, device, language):
+def _loss(sample, hf, talker, device, language, tempo_delta=None):
     import torch.nn.functional as F
 
+    if tempo_delta is not None:
+        sample = {**sample, "spk_embedding": _spk_for(sample, tempo_delta)}
     full, labels, codec, plen = _teacher_forcing(sample, hf, talker, device, language)
     T = codec.shape[0]
     hidden = talker.model(inputs_embeds=full, use_cache=False).last_hidden_state
@@ -313,7 +405,7 @@ def _loss(sample, hf, talker, device, language):
     return talker_loss + SUB_TALKER_WEIGHT * sub_loss
 
 
-def _train(hf, samples, values, language, device, output_dir: Path, cancel, progress) -> dict[str, Any]:
+def _train(hf, samples, values, language, device, output_dir: Path, cancel, progress, tempo_lr=None) -> dict[str, Any]:
     import torch
     from peft import LoraConfig, get_peft_model
 
@@ -328,7 +420,13 @@ def _train(hf, samples, values, language, device, output_dir: Path, cancel, prog
     params = [p for p in peft_talker.parameters() if p.requires_grad]
     for p in params:
         p.data = p.data.float()
-    opt = torch.optim.AdamW(params, lr=values["lr"], weight_decay=0.01)
+    groups = [{"params": params, "lr": values["lr"], "weight_decay": 0.01}]
+    tempo_delta = None
+    if tempo_lr is not None:
+        dim = samples[0]["spk_embedding"].numel()
+        tempo_delta = torch.nn.Parameter(torch.zeros(2, dim, device=device, dtype=torch.float32))
+        groups.append({"params": [tempo_delta], "lr": tempo_lr, "weight_decay": 0.0})
+    opt = torch.optim.AdamW(groups)
     accum = values["grad_accum"] * values["batch_size"]
     n = len(samples)
     total_opt = values["epochs"] * math.ceil(n / accum)
@@ -355,7 +453,7 @@ def _train(hf, samples, values, language, device, output_dir: Path, cancel, prog
             if cancel.is_set():
                 raise CancelledError
             with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=device == "cuda"):
-                loss = _loss(sample, hf, talker, device, language)
+                loss = _loss(sample, hf, talker, device, language, tempo_delta)
             (loss / accum).backward()
             acc += float(loss.detach())
             done += 1
@@ -376,7 +474,11 @@ def _train(hf, samples, values, language, device, output_dir: Path, cancel, prog
     output_dir.mkdir(parents=True, exist_ok=True)
     peft_talker.save_pretrained(str(output_dir), safe_serialization=True)
     (output_dir / "README.md").unlink(missing_ok=True)  # PEFT's empty model-card template
-    return {"epoch_losses": epoch_losses, "optimizer_steps": steps}
+    result: dict[str, Any] = {"epoch_losses": epoch_losses, "optimizer_steps": steps}
+    if tempo_delta is not None:
+        offsets = tempo_delta.detach().float().cpu().numpy()
+        result["tempo_offsets"] = {"slow": offsets[0], "fast": offsets[1]}
+    return result
 
 
 def _voice_json(voice_id: str, values, params, meta) -> dict[str, Any]:
@@ -384,7 +486,7 @@ def _voice_json(voice_id: str, values, params, meta) -> dict[str, Any]:
         "schema": 3,
         "id": voice_id,
         "name": values["voice_name"],
-        "language": str(params.get("voice_language") or "ru"),
+        "language": language_code(params.get("voice_language") or params.get("language") or meta.get("language")),
         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "epochs": values["epochs"],
         "base_model": meta["model_name"],
@@ -393,5 +495,6 @@ def _voice_json(voice_id: str, values, params, meta) -> dict[str, Any]:
         "project_url": str(params.get("source_url") or ""),
         "gender": str(params.get("gender") or ""),
         "adapter_scale": values["adapter_scale"],
+        "tempo_modes": list(tempo.MODES) if meta.get("tempo", {}).get("enabled") else [],
         "prepared_by": "Voxprint",
     }

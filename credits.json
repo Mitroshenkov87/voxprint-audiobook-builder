@@ -70,73 +70,143 @@
     },
     {
       "id": "llama.cpp",
-      "name": "llama.cpp (build b11476, CUDA / Vulkan / CPU)",
+      "name": "llama.cpp (build b13028, CUDA / Vulkan / CPU; Linux and Windows)",
       "group": "runtimes",
-      "purpose": "Runs the optional GGUF text model. The matching runtime tarball is downloaded through MDL and unpacked into the app cache.",
+      "purpose": "Runs the optional GGUF text model. The matching runtime (Linux tarball or Windows zip) is downloaded through MDL and unpacked into the app cache.",
       "license": "MIT",
       "url": "https://github.com/ggml-org/llama.cpp",
-      "note": "Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified.",
+      "note": "Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified. The Windows zips also carry the LLVM OpenMP runtime (Apache-2.0 WITH LLVM-exception, licence file inside the zip); the Windows CUDA runtime adds NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-13.5-x64.zip from the same llama.cpp release), redistributable under the NVIDIA CUDA Toolkit EULA, downloaded only on request.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-levi",
-      "name": "Levi",
+      "id": "ffmpeg",
+      "name": "FFmpeg 8.1 (win64 LGPL build)",
+      "group": "runtimes",
+      "purpose": "Saves audiobooks as MP3, FLAC and M4B on Windows and reads MP3/M4A recordings. Downloaded through MDL (id ffmpeg-win) and run as a separate program.",
+      "license": "LGPL-3.0-or-later",
+      "url": "https://ffmpeg.org",
+      "note": "Pinned unmodified build n8.1.4-4-g49be4137df from https://github.com/BtbN/FFmpeg-Builds (autobuild-2026-12-06-12-40), the lgpl variant: no GPL or non-free parts, with libmp3lame, libopus and libvorbis. Mirrored at https://huggingface.co/Mitroshenkov87/voxprint-mirror-ffmpeg. Source: https://ffmpeg.org/download.html (tag n8.1.4) and the BtbN build scripts. Licence text: licenses/ffmpeg-LGPL-3.0.txt. The program does not link to FFmpeg. FFmpeg is a trademark of Fabrice Bellard.",
+      "used": "downloaded"
+    },
+    {
+      "id": "voice-seremet",
+      "name": "Seremet",
       "group": "voices",
       "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Виталий (LibriVox).",
+      "note": "Reader: Victor Seremet (LibriVox), public-domain recording https://librivox.org/childhood-2-by-leo-tolstoy/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-natan",
-      "name": "Natan",
+      "id": "voice-chulsky",
+      "name": "Chulsky",
       "group": "voices",
       "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Victor Seremet (LibriVox).",
+      "note": "Reader: Mark Chulsky (LibriVox), public-domain recording https://librivox.org/yuletide-stories-by-nikolai-leskov/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-miriam",
-      "name": "Miriam",
+      "id": "voice-tovarisch",
+      "name": "Tovarisch",
+      "group": "voices",
+      "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: tovarisch (LibriVox), public-domain recording https://librivox.org/zapiski-ohotnika-by-ivan-turgenev/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-ponomarenko",
+      "name": "Ponomarenko",
       "group": "voices",
       "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Maya S (LibriVox).",
+      "note": "Reader: Hanna Ponomarenko (LibriVox), public-domain recording https://librivox.org/russian-fairy-tales-3-by-alexander-nikolayevich-afanasyev/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-noa",
-      "name": "Noa",
+      "id": "voice-solokha",
+      "name": "Solokha",
       "group": "voices",
       "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Hanna Ponomarenko (LibriVox).",
+      "note": "Reader: Anastasiia Solokha (LibriVox), public-domain recording https://librivox.org/stepnyia-skazki-by-grigory-danilevsky/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-shimon",
-      "name": "Shimon",
+      "id": "voice-xenium5",
+      "name": "Xenium",
       "group": "voices",
-      "purpose": "Russian male voice in the catalog (not marked ready).",
+      "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Create (LibriVox). Listed in app/voices.json; not a ready voice yet.",
-      "used": "catalog"
+      "note": "Reader: Xenium5 (LibriVox), public-domain recording https://librivox.org/belkin-tales-by-alexander-pushkin/.",
+      "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-rivka",
-      "name": "Rivka",
+      "id": "voice-chenevert",
+      "name": "Chenevert",
       "group": "voices",
-      "purpose": "Russian female voice in the catalog (not marked ready).",
+      "purpose": "Ready English male voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
-      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Irina Grinberg (LibriVox). Listed in app/voices.json; not a ready voice yet.",
-      "used": "catalog"
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Phil Chenevert (LibriVox), public-domain recording https://librivox.org/the-scarecrow-of-oz-by-l-frank-baum/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-gurzynski",
+      "name": "Gurzynski",
+      "group": "voices",
+      "purpose": "Ready English male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Dan Gurzynski (LibriVox), public-domain recording https://librivox.org/the-book-of-dreams-and-ghosts-by-andrew-lang/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-tucker",
+      "name": "Tucker",
+      "group": "voices",
+      "purpose": "Ready English male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Ben Tucker (LibriVox), public-domain recording https://librivox.org/incredible-adventures-by-algernon-blackwood/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-neilson",
+      "name": "Neilson",
+      "group": "voices",
+      "purpose": "Ready English female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Lynda Marie Neilson (LibriVox), public-domain recording https://librivox.org/the-history-of-lady-barton-by-elizabeth-griffith/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-carlyle",
+      "name": "Carlyle",
+      "group": "voices",
+      "purpose": "Ready English female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Rosslyn Carlyle (LibriVox), public-domain recording https://librivox.org/a-little-candy-book-for-a-little-girl-by-amy-lane-waterman/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-smallheer",
+      "name": "Smallheer",
+      "group": "voices",
+      "purpose": "Ready English female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: J. M. Smallheer (LibriVox), public-domain recording https://librivox.org/lady-molly-of-scotland-yard-by-baroness-orczy/.",
+      "used": "downloaded-on-demand"
     },
     {
       "id": "qwen-tts-hf",
@@ -328,6 +398,26 @@
       "note": "Weak copyleft. Used unmodified as a Rust crate; source remains in the Cargo cache / crates.io. See licenses/MPL-2.0.txt and the crate appendix.",
       "used": "bundled",
       "flag": "copyleft"
+    },
+    {
+      "id": "flacenc",
+      "name": "flacenc (Rust crate)",
+      "group": "rust",
+      "purpose": "Lossless FLAC encoder (pure Rust): working chapter audio and FLAC export, no ffmpeg needed.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/yotarok/flacenc-rs",
+      "note": "Used unmodified as a Rust crate.",
+      "used": "bundled"
+    },
+    {
+      "id": "claxon",
+      "name": "claxon (Rust crate)",
+      "group": "rust",
+      "purpose": "FLAC decoder (pure Rust): reading the working chapter audio back for playback checks, joining and export.",
+      "license": "Apache-2.0",
+      "url": "https://github.com/ruuda/claxon",
+      "note": "Used unmodified as a Rust crate.",
+      "used": "bundled"
     },
     {
       "id": "uv",
