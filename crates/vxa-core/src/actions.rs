@@ -1162,7 +1162,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 return run_training(&project.dir, &config, &settings, sink);
             }
             let worker = WorkerClient::spawn(&settings, None).map_err(to_vxa)?;
-            let params = serde_json::to_value(&config)?;
+            let params = train_params(&config, crate::settings::tempo_modes_enabled())?;
             let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
                 sink.progress(stage, fraction, message);
             };
@@ -1611,6 +1611,14 @@ fn prepare_recording(
     }
 }
 
+/// The worker's training params: the config plus `tempo_tags`. While the tempo modes are off the
+/// worker neither reads `tempo.csv` nor learns tempo offsets (the voice then reads at one speed).
+fn train_params(config: &TrainingConfig, tempo: bool) -> Result<Value> {
+    let mut params = serde_json::to_value(config)?;
+    params["tempo_tags"] = json!(tempo);
+    Ok(params)
+}
+
 fn run_training(
     project_dir: &std::path::Path,
     config: &TrainingConfig,
@@ -1619,7 +1627,7 @@ fn run_training(
 ) -> Result<Outcome> {
     let output_dir = training::output_dir(project_dir, &config.voice_name);
     let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
-    let mut params = serde_json::to_value(config)?;
+    let mut params = train_params(config, crate::settings::tempo_modes_enabled())?;
     params["output_dir"] = json!(output_dir);
     training::write_status(
         project_dir,
@@ -1730,6 +1738,18 @@ mod tests {
     struct NullSink;
     impl Sink for NullSink {
         fn progress(&mut self, _stage: &str, _fraction: Option<f64>, _message: &str) {}
+    }
+
+    #[test]
+    fn training_params_carry_the_tempo_switch() {
+        let config = TrainingConfig::default();
+        let off = train_params(&config, false).unwrap();
+        assert_eq!(off["tempo_tags"], json!(false));
+        assert_eq!(off["epochs"], json!(config.epochs));
+        assert_eq!(
+            train_params(&config, true).unwrap()["tempo_tags"],
+            json!(true)
+        );
     }
 
     #[test]

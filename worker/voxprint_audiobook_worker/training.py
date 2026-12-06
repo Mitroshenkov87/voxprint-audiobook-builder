@@ -34,7 +34,9 @@ def train_dry_run(config: dict[str, Any]) -> dict[str, Any]:
     minutes = _total_minutes(clips)
     per_epoch = math.ceil(len(clips) / (values["batch_size"] * values["grad_accum"]))
     steps = per_epoch * values["epochs"]
-    tempo_info = tempo_analysis(values["dataset_dir"], dataset_rows(values["dataset_dir"]))
+    tempo_info = tempo_analysis(
+        values["dataset_dir"], dataset_rows(values["dataset_dir"]), script_tags=use_tempo_tags(config)
+    )
     return {
         "ok": True,
         "code": 0,
@@ -65,9 +67,15 @@ def dataset_rows(dataset_dir: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def tempo_analysis(dataset_dir: Path, rows: list[dict[str, Any]]) -> dict[str, Any]:
+def use_tempo_tags(params: dict[str, Any]) -> bool:
+    """Tempo tags are learned unless the caller says `tempo_tags: false` (the app does while tempo modes are off)."""
+    return params.get("tempo_tags", True) is not False
+
+
+def tempo_analysis(dataset_dir: Path, rows: list[dict[str, Any]], script_tags: bool = True) -> dict[str, Any]:
     """Measure every clip's speaking rate, tag it (tempo.csv from the script's tempo blocks first) and report.
 
+    With `script_tags` false tempo.csv is not read at all (the clips are tagged by their own rate only).
     Sets row["rate"], row["wps"], row["tempo"] and row["tempo_source"] in place.
     """
     for row in rows:
@@ -76,7 +84,7 @@ def tempo_analysis(dataset_dir: Path, rows: list[dict[str, Any]]) -> dict[str, A
         except Exception as exc:
             raise WorkerError(2, f"training config: cannot read {Path(row['audio']).name}: {exc}") from exc
         row.update(tempo.measure(row["text"], tempo.speech_seconds(wav, sr)))
-    tempo.tag_rows(rows, tempo.read_tags(dataset_dir))
+    tempo.tag_rows(rows, tempo.read_tags(dataset_dir) if script_tags else {})
     return tempo.report(rows)
 
 
