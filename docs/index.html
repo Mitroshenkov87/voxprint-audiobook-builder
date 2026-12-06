@@ -25,6 +25,7 @@
   code { background: #101316; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .88em; }
   pre { background: #0f1214; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto;
         font-size: .86rem; line-height: 1.55; margin: 12px 0; }
+  .dlcard pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   pre code { background: none; border: 0; padding: 0; font-size: inherit; }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
   .muted { color: var(--muted); }
@@ -342,7 +343,8 @@
           (libxkbcommon, Wayland, X11, OpenGL/EGL, and ffmpeg for export). The same script is tested in CI on Ubuntu 24.04.</p>
 <pre><code>git clone https://github.com/Mitroshenkov87/voxprint-audiobook-builder.git
 cd voxprint-audiobook-builder
-scripts/install-linux.sh --qwen3 --cuda   # drop --cuda without an NVIDIA card
+# no NVIDIA card? drop --cuda
+scripts/install-linux.sh --qwen3 --cuda
 voxprint-audiobook-ui</code></pre>
         <p class="meta" style="margin:0">The script builds the app, sets up the Python worker, registers it with MDL and downloads
           the narrator and the twelve voices. Add <code>--ru-model</code> for the optional Russian narration model
