@@ -165,13 +165,13 @@ into `licenses/rust-crates.md`.
 
 ## Runtimes (downloaded through MDL)
 
-### llama.cpp (build b11476, CUDA / Vulkan / CPU)
+### llama.cpp (build b11476, CUDA / Vulkan / CPU; Linux and Windows)
 
-* Purpose: Runs the optional GGUF text model. The matching runtime tarball is downloaded through MDL and unpacked into the app cache.
+* Purpose: Runs the optional GGUF text model. The matching runtime (Linux tarball or Windows zip) is downloaded through MDL and unpacked into the app cache.
 * Licence: MIT
 * Project: <https://github.com/ggml-org/llama.cpp>
 * Status: downloaded on request
-* Note: Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified.
+* Note: Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified. The Windows zips also carry the LLVM OpenMP runtime (Apache-2.0 WITH LLVM-exception, licence file inside the zip); the Windows CUDA runtime adds NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-13.4-x64.zip from the same llama.cpp release), redistributable under the NVIDIA CUDA Toolkit EULA, downloaded only on request.
 
 ## Python worker
 

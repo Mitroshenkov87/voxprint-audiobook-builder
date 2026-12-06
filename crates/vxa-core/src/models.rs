@@ -141,7 +141,29 @@ pub fn catalog() -> Result<Vec<Model>> {
     }
     let parsed: Manifest = serde_json::from_str(&paths::mdl_json_text())
         .map_err(|e| VxaError::failed(format!("invalid mdl.json: {e}")))?;
-    Ok(parsed.models)
+    Ok(parsed
+        .models
+        .into_iter()
+        .filter(|m| for_this_platform(&m.id, cfg!(windows)))
+        .collect())
+}
+
+/// The llama.cpp runtimes come per platform: `llama-cpp-<backend>` for Linux,
+/// `llama-cpp-<backend>-win` for Windows. Each platform lists only its own.
+fn for_this_platform(id: &str, windows: bool) -> bool {
+    if !id.starts_with("llama-cpp-") {
+        return true;
+    }
+    id.ends_with("-win") == windows
+}
+
+/// MDL id of the llama.cpp runtime for `backend` on this platform.
+pub fn runtime_id(backend: &str) -> String {
+    if cfg!(windows) {
+        format!("llama-cpp-{backend}-win")
+    } else {
+        format!("llama-cpp-{backend}")
+    }
 }
 
 /// One model by id; unknown ids are a usage error.
@@ -230,7 +252,7 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
             let backend = &feature["llm:".len()..];
             Ok(vec![
                 "gemma-4-12b-it-abliterated-q4".to_string(),
-                format!("llama-cpp-{backend}"),
+                runtime_id(backend),
             ])
         }
         crate::tts_model::RU_FEATURE => Ok(vec![
@@ -257,6 +279,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn runtimes_are_listed_per_platform() {
+        assert!(for_this_platform("llama-cpp-cuda", false));
+        assert!(!for_this_platform("llama-cpp-cuda-win", false));
+        assert!(for_this_platform("llama-cpp-cuda-win", true));
+        assert!(!for_this_platform("llama-cpp-cpu", true));
+        assert!(for_this_platform("voice-solokha", true));
+    }
+
+    #[test]
     fn catalog_loads() {
         let models = catalog().unwrap();
         assert_eq!(models.len(), 19);
@@ -266,7 +297,8 @@ mod tests {
         assert_eq!(base.files.len(), 12);
         let gemma = get("gemma-4-12b-it-abliterated-q4").unwrap();
         assert_eq!(gemma.licence_tag(), None);
-        assert_eq!(get("llama-cpp-vulkan").unwrap().license, "MIT");
+        assert_eq!(get(&runtime_id("vulkan")).unwrap().license, "MIT");
+        assert!(get(&runtime_id("cuda")).unwrap().size() > 100_000_000);
     }
 
     #[test]
@@ -320,7 +352,7 @@ mod tests {
         assert_eq!(llm.parts.len(), 2);
         assert_eq!(llm.parts[0].id, "gemma-4-12b-it-abliterated-q4");
         assert_eq!(llm.parts[0].licence_tag, None);
-        assert_eq!(llm.parts[1].id, "llama-cpp-vulkan");
+        assert_eq!(llm.parts[1].id, runtime_id("vulkan"));
 
         let all = needs_in("all-ready-voices", tmp.path()).unwrap();
         // base + 12 ready voices
