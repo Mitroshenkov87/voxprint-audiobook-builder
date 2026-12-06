@@ -3,55 +3,492 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VOXPrint AI Audiobook Builder</title>
+<title>VOXPrint AI Audiobook Builder: turn any book into an audiobook, offline</title>
+<meta name="description" content="Offline audiobook narration for TXT, FB2, EPUB and Markdown books. Twelve ready voices, train your own voice, export to MP3, M4B, FLAC or WAV. No account, no cloud, no tracking.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2321a8e8'/%3E%3Cpath d='M20 24v16M28 18v28M36 24v16M44 28v8' stroke='%23101820' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; background: #1b1b1b; color: #e6e6e6; font: 16px/1.55 system-ui, "Segoe UI", sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 2rem; margin: 0 0 8px; }
-  h2 { margin-top: 40px; font-size: 1.3rem; }
-  a { color: #4fc3f7; }
-  video, img { max-width: 100%; height: auto; border-radius: 8px; background: #000; }
-  figure { margin: 20px 0; }
-  figcaption { color: #a8a8a8; font-size: .9rem; margin-top: 6px; }
-  .warn { border-left: 4px solid #e0a030; background: #262626; padding: 10px 14px; border-radius: 4px; }
+  :root {
+    color-scheme: dark;
+    --bg: #14171a; --bg2: #1b1f23; --card: #21262b; --card2: #292f35; --line: #343b42;
+    --text: #e9edf0; --muted: #a3adb5; --accent: #4fc3f7; --accent2: #2196d3; --good: #6fd08c; --warn: #e6b04a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  img, video { max-width: 100%; height: auto; display: block; }
+  code, pre, kbd { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  code { background: #101316; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .88em; }
+  pre { background: #0f1214; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto;
+        font-size: .86rem; line-height: 1.55; margin: 12px 0; }
+  .dlcard pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  .muted { color: var(--muted); }
+  .two > *, .dl > *, .hero .grid > *, .cards > *, .gallery > * { min-width: 0; }
+
+  /* top bar */
+  .nav { position: sticky; top: 0; z-index: 10; background: rgba(20,23,26,.92); backdrop-filter: blur(8px);
+         border-bottom: 1px solid var(--line); }
+  .nav .wrap { display: flex; align-items: center; gap: 18px; height: 56px; overflow-x: auto; white-space: nowrap; }
+  .brand { font-weight: 700; color: var(--text); margin-right: auto; }
+  .nav a.l { color: var(--muted); font-size: .93rem; }
+  .nav a.l:hover { color: var(--text); text-decoration: none; }
+
+  /* hero */
+  .hero { padding: 72px 0 56px; background:
+            radial-gradient(900px 380px at 80% -10%, rgba(79,195,247,.16), transparent 60%),
+            radial-gradient(700px 320px at 0% 0%, rgba(111,208,140,.08), transparent 60%); border-bottom: 1px solid var(--line); }
+  .hero .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+  .eyebrow { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; }
+  h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.12; margin: 10px 0 16px; letter-spacing: -.02em; }
+  .lead { font-size: 1.15rem; color: #cfd6db; max-width: 36em; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 10px; }
+  .btn { display: inline-flex; flex-direction: column; justify-content: center; padding: 12px 22px; border-radius: 12px;
+         border: 1px solid var(--line); background: var(--card); color: var(--text); font-weight: 600; line-height: 1.25; }
+  .btn small { font-weight: 400; color: var(--muted); font-size: .8rem; }
+  .btn:hover { text-decoration: none; border-color: var(--accent); }
+  .btn.primary { background: linear-gradient(180deg, var(--accent), var(--accent2)); color: #08202e; border-color: transparent; }
+  .btn.primary small { color: #0d3a52; }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .badge { font-size: .8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; background: var(--bg2); }
+  .shot { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #000;
+          box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+
+  /* sections */
+  section { padding: 64px 0; border-bottom: 1px solid var(--line); }
+  section.alt { background: var(--bg2); }
+  h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 8px; letter-spacing: -.01em; }
+  h2 + .sub { color: var(--muted); margin: 0 0 30px; max-width: 46em; }
+  h3 { font-size: 1.12rem; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; }
+  .card p { color: #c4ccd2; margin: 0; font-size: .96rem; }
+  .card .ico { font-size: 1.5rem; margin-bottom: 6px; }
+  .steps { counter-reset: s; display: grid; gap: 14px; }
+  .step { display: grid; grid-template-columns: 44px 1fr; gap: 16px; background: var(--card); border: 1px solid var(--line);
+          border-radius: var(--radius); padding: 18px 20px; }
+  .step::before { counter-increment: s; content: counter(s); width: 38px; height: 38px; border-radius: 50%;
+                  display: grid; place-items: center; background: var(--accent); color: #08202e; font-weight: 800; }
+  .step p { margin: 0; color: #c4ccd2; font-size: .96rem; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .vid h3 { margin-bottom: 10px; }
+  video { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: #000; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .gallery figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .gallery img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #0b0d0f; background: #000; }
+  .gallery figcaption { padding: 10px 14px 12px; font-size: .9rem; color: var(--muted); }
+  .gallery figcaption strong { color: var(--text); display: block; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; min-width: 640px; }
+  th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; background: var(--card2); }
+  tr:last-child td { border-bottom: 0; }
+  .pill { font-size: .78rem; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); }
+  .pace-calm { color: #8fd3f4; } .pace-medium { color: #cbd5dc; } .pace-brisk { color: var(--warn); }
+
+  /* downloads */
+  .dl { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .dlcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: flex; flex-direction: column; }
+  .dlcard.win { border-color: rgba(79,195,247,.55); }
+  .dlcard h3 { font-size: 1.3rem; }
+  .dlcard .btn { margin: 14px 0; align-self: flex-start; }
+  .meta { font-size: .86rem; color: var(--muted); }
+  .hash { word-break: break-all; font-size: .78rem; }
+  .tag { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+         padding: 2px 9px; border-radius: 6px; margin-bottom: 8px; }
+  .tag.ok { background: rgba(111,208,140,.15); color: var(--good); }
+  .tag.src { background: rgba(230,176,74,.15); color: var(--warn); }
+  .note { border-left: 4px solid var(--warn); background: var(--card); border-radius: 0 10px 10px 0; padding: 12px 18px; margin: 22px 0 0; }
+  ul.tick { list-style: none; padding: 0; margin: 0; }
+  ul.tick li { padding-left: 28px; position: relative; margin: 8px 0; color: #cdd4da; }
+  ul.tick li::before { content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 700; }
+  ul.plain { padding-left: 22px; } ul.plain li { margin: 8px 0; color: #cdd4da; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 20px; margin: 10px 0; }
+  summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
+  details[open] summary { color: var(--accent); }
+  details p { color: #c4ccd2; font-size: .97rem; }
+
+  footer { padding: 44px 0 60px; background: #101316; }
+  footer .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 26px; }
+  footer h4 { margin: 0 0 8px; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  footer a { display: block; padding: 3px 0; font-size: .95rem; }
+  footer .fine { margin-top: 30px; font-size: .84rem; color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .hero { padding: 44px 0 36px; }
+    .hero .grid, .two, .dl { grid-template-columns: 1fr; }
+    section { padding: 44px 0; }
+    .nav .l.hide { display: none; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>VOXPrint AI Audiobook Builder</h1>
-  <p>Offline audiobook narration for TXT, FB2 and EPUB books. Everything runs on your computer: no account, no cloud,
-     no tracking. Twelve ready voices (Russian and English), and you can train your own.</p>
-  <p class="warn"><strong>Deep alpha.</strong> This software is experimental, and nothing is guaranteed to work. Use at your own risk.</p>
 
-  <h2>Narrate a book</h2>
-  <video controls preload="metadata" poster="media/demo-poster.jpg">
-    <source src="media/demo.mp4" type="video/mp4">
-    <source src="media/demo.webm" type="video/webm">
-    <a href="media/demo.mp4">Watch the demo (MP4)</a>
-  </video>
-  <p>The long wait while the voice reads is sped up. Dark theme, English interface.</p>
+<nav class="nav" aria-label="Page sections">
+  <div class="wrap">
+    <a class="brand" href="#top">VOXPrint AI Audiobook Builder</a>
+    <a class="l" href="#features">Features</a>
+    <a class="l" href="#how">How it works</a>
+    <a class="l" href="#videos">Videos</a>
+    <a class="l hide" href="#screens">Screenshots</a>
+    <a class="l" href="#voices">Voices</a>
+    <a class="l" href="#download">Download</a>
+    <a class="l hide" href="#faq">FAQ</a>
+  </div>
+</nav>
 
-  <h2>Train your own voice</h2>
-  <video controls preload="metadata" poster="media/train-poster.jpg">
-    <source src="media/train.mp4" type="video/mp4">
-    <source src="media/train.webm" type="video/webm">
-    <a href="media/train.mp4">Watch the demo (MP4)</a>
-  </video>
-  <p>Read the script aloud, give the recording to the app, and it learns your voice. At the end the new voice reads Russian.</p>
+<header class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow">Offline · private · open source</div>
+      <h1>Turn any book into an audiobook, on your own computer.</h1>
+      <p class="lead">Drop in a TXT, FB2, EPUB or Markdown book, pick one of twelve natural voices (or teach the app your
+         own), and get an MP3, M4B, FLAC or WAV audiobook. No account, no cloud, no tracking: after a one-time download
+         of the voice models, everything runs offline.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases/download/v0.1.0/VOXPrint-Audiobook-Builder-Setup-0.1.0.exe">
+          Download for Windows <small>Installer 0.1.0 · 22.0 MB · Windows 10/11, 64-bit</small></a>
+        <a class="btn" href="#linux">Install on Linux <small>build from source · one script</small></a>
+        <a class="btn" href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases">All releases <small>checksums and notes</small></a>
+      </div>
+      <div class="badges">
+        <span class="badge">Apache-2.0</span><span class="badge">12 ready voices, CC0</span>
+        <span class="badge">Russian &amp; English</span><span class="badge">First release</span>
+      </div>
+    </div>
+    <div class="shot"><img src="media/book-narrated.jpg" width="854" height="566" alt="The Book page of the app after a chapter was narrated"></div>
+  </div>
+</header>
 
-  <h2>Screenshots</h2>
-  <figure><img src="media/book-voice-choice.jpg" alt="Choosing a narrator voice"><figcaption>Choose who reads the book.</figcaption></figure>
-  <figure><img src="media/voices.jpg" alt="The twelve ready voices"><figcaption>Twelve ready voices, CC0-1.0.</figcaption></figure>
-  <figure><img src="media/wizard-3-check.jpg" alt="Training step 3: check"><figcaption>Voice training, step 3: the app checks your recording.</figcaption></figure>
-  <figure><img src="media/settings-light.jpg" alt="Settings, light theme"><figcaption>The light theme is an option in Settings.</figcaption></figure>
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="sub">VOXPrint AI Audiobook Builder reads a whole book aloud with a natural voice and packs the result as a
+      normal audiobook file. You do not need to know anything technical: the app always shows one card with the next
+      step, and explains every problem in plain words.</p>
+    <div class="cards">
+      <div class="card"><div class="ico">📖</div><h3>From book to chapters</h3>
+        <p>Open a TXT, FB2, EPUB or Markdown file. The app splits the book into chapters by itself. The text language is
+           detected on import.</p></div>
+      <div class="card"><div class="ico">🎙️</div><h3>Twelve ready voices</h3>
+        <p>Six Russian and six English voices, free for any use (CC0-1.0). Each one reads at the natural pace of its
+           LibriVox reader. Press Listen to hear a voice before you commit a whole book to it.</p></div>
+      <div class="card"><div class="ico">🧬</div><h3>Train your own voice</h3>
+        <p>Read a printed script for about half an hour, hand the recording to the app, and a five-step wizard teaches
+           it your voice. Then read any book with it. Use your own voice, or a relative's with their permission.</p></div>
+      <div class="card"><div class="ico">📦</div><h3>MP3, M4B, FLAC or WAV</h3>
+        <p>MP3 plays everywhere. M4B is for audiobook players and keeps chapter marks. FLAC is lossless, WAV is
+           uncompressed. Chapters are joined in order when you save.</p></div>
+      <div class="card"><div class="ico">🗜️</div><h3>Light on your disk</h3>
+        <p>While narrating, each chapter is kept as lossless FLAC, about half the size of WAV. As soon as the audiobook is
+           saved, these working files are deleted to free the space. A stopped run continues where it stopped.</p></div>
+      <div class="card"><div class="ico">🇷🇺</div><h3>Russian books, with stress</h3>
+        <p>An optional Russian narration model follows stress marks. Fix tricky words such as замок / за́мок in the
+           built-in stress dictionary: your words always win, the automatic marks fill in the rest, and Show marks
+           previews how a passage will be read.</p></div>
+      <div class="card"><div class="ico">🎚️</div><h3>Quality and pauses</h3>
+        <p>Choose Fast to check a chapter quickly, Balanced, or Best (about three times slower). Set the pause between
+           sentences and paragraphs, and fix the random seed to repeat the same take.</p></div>
+      <div class="card"><div class="ico">⌨️</div><h3>Full command line</h3>
+        <p>Every button in the app has a command. Script a whole book, run it on a server, or get machine-readable output
+           with <code>--json</code>.</p></div>
+      <div class="card"><div class="ico">🌗</div><h3>Dark by default</h3>
+        <p>The app opens in a dark theme and in English. A light theme and a Russian interface are one click away in
+           Settings.</p></div>
+    </div>
+  </div>
+</section>
 
-  <h2>Guides</h2>
-  <ul>
-    <li>Program guide: <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.en.md">English</a> · <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.ru.md">Русский</a></li>
-    <li>Train your own voice: <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.en.md">English</a> · <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.ru.md">Русский</a></li>
-    <li><a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder">Source code</a> (Apache-2.0)</li>
-  </ul>
-</main>
+<section id="how" class="alt">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">The program is a Rust app with a window, a full command line, and a separate Python model worker that
+      runs the speech models. Nothing is sent anywhere: the models live on your disk and run on your own hardware.</p>
+    <div class="two">
+      <div>
+        <h3>The narration engine</h3>
+        <p>Narration uses <strong>Qwen3-TTS</strong> (the 12Hz 1.7B base model, Apache-2.0, by the Qwen team). A ready voice
+           is a small LoRA adapter applied on top of that one base model, so twelve voices cost about 650 MB, not twelve
+           full models. It runs on an NVIDIA graphics card when you have one, which makes narration fast. Without one it
+           still works on the processor, only slower.</p>
+        <h3>Models arrive once, through MDL</h3>
+        <p>The narrator (about 4.5 GB) and the voices are fetched a single time by <strong>VOXPrint MDL</strong>, the shared
+           model downloader of the VOXPrint suite. Downloads resume if you stop them, the files go to a shared store,
+           and the app shows each model's size and licence before it downloads anything. After that you can unplug the
+           network cable.</p>
+      </div>
+      <div>
+        <h3>Teaching it your voice</h3>
+        <p>Training is a five-step wizard: <strong>1. Your recording</strong>, <strong>2. About the voice</strong>,
+           <strong>3. Check</strong>, <strong>4. Train</strong>, <strong>5. Listen</strong>. The app cuts your reading into
+           sentences, compares it with the script and tells you in plain words if the room was noisy or the recording was
+           too quiet. Training itself learns a LoRA adapter for the same base model and usually takes 5 to 20 minutes on
+           an NVIDIA card (GeForce RTX 3060 or newer is suggested). The finished voice appears next to the ready ones
+           and can be shared as a single file.</p>
+        <h3>Everything stays yours</h3>
+        <p>Books, recordings, voices and audio never leave the computer. The only network use is the one-time model
+           download.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:34px">Three steps to an audiobook</h3>
+    <div class="steps">
+      <div class="step"><div><h3>Choose the book</h3><p>Press <em>Choose the book…</em> and pick a TXT, FB2, EPUB or Markdown file. The book is split into chapters.</p></div></div>
+      <div class="step"><div><h3>Choose who reads it</h3><p>Pick a narrator voice, press <em>Listen</em> for a short sample, then <em>Narrate the book</em>. You can keep using the computer meanwhile.</p></div></div>
+      <div class="step"><div><h3>Save the audiobook</h3><p>Press <em>Save the audiobook…</em> and choose MP3, M4B, FLAC or WAV. The working chapter files are then deleted to free disk space.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="videos">
+  <div class="wrap">
+    <h2>See it work</h2>
+    <p class="sub">Two short screen recordings of the real app (dark theme, English interface). The long waits are sped up and
+      captioned; the voice you hear is the real narration.</p>
+    <div class="two">
+      <div class="vid"><h3>Narrate a book</h3>
+        <video controls preload="metadata" poster="media/demo-poster.jpg">
+          <source src="media/demo.mp4" type="video/mp4"><source src="media/demo.webm" type="video/webm">
+          <a href="media/demo.mp4">Watch the demo (MP4)</a></video>
+        <p class="meta" style="margin-top:8px">1 minute: open a book, pick the voice Tucker, narrate, done.</p></div>
+      <div class="vid"><h3>Train your own voice</h3>
+        <video controls preload="metadata" poster="media/train-poster.jpg">
+          <source src="media/train.mp4" type="video/mp4"><source src="media/train.webm" type="video/webm">
+          <a href="media/train.mp4">Watch the demo (MP4)</a></video>
+        <p class="meta" style="margin-top:8px">The five-step wizard; at the end the new voice reads Russian.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screens" class="alt">
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <p class="sub">Click any picture to open it full size.</p>
+    <div class="gallery">
+      <figure><a href="media/welcome.jpg"><img loading="lazy" src="media/welcome.jpg" alt="Welcome page"></a><figcaption><strong>Welcome</strong>A book in three steps, and a shortcut to train your own voice.</figcaption></figure>
+      <figure><a href="media/downloads.jpg"><img loading="lazy" src="media/downloads.jpg" alt="Downloads page"></a><figcaption><strong>Downloads</strong>The narrator and the voices, with sizes and licences.</figcaption></figure>
+      <figure><a href="media/book-voice-choice.jpg"><img loading="lazy" src="media/book-voice-choice.jpg" alt="Choosing a narrator voice"></a><figcaption><strong>Choose a voice</strong>Twelve ready voices; each shows language, gender and pace.</figcaption></figure>
+      <figure><a href="media/book.jpg"><img loading="lazy" src="media/book.jpg" alt="Book page ready to narrate"></a><figcaption><strong>Ready to narrate</strong>The Next card always shows the one button you need.</figcaption></figure>
+      <figure><a href="media/export.jpg"><img loading="lazy" src="media/export.jpg" alt="Saving the audiobook"></a><figcaption><strong>Save the audiobook</strong>MP3, M4B, FLAC or WAV.</figcaption></figure>
+      <figure><a href="media/voices.jpg"><img loading="lazy" src="media/voices.jpg" alt="The ready voices"></a><figcaption><strong>Voices</strong>Cards with language, gender, pace and licence.</figcaption></figure>
+      <figure><a href="media/wizard-1-recording.jpg"><img loading="lazy" src="media/wizard-1-recording.jpg" alt="Training step 1"></a><figcaption><strong>Training, step 1</strong>Choose your recording, or drag the files in.</figcaption></figure>
+      <figure><a href="media/wizard-3-check.jpg"><img loading="lazy" src="media/wizard-3-check.jpg" alt="Training step 3"></a><figcaption><strong>Training, step 3</strong>The app checks the recording against the script.</figcaption></figure>
+      <figure><a href="media/train-progress.jpg"><img loading="lazy" src="media/train-progress.jpg" alt="Training in progress"></a><figcaption><strong>Training</strong>Progress, time spent and about how much is left.</figcaption></figure>
+      <figure><a href="media/voices-new.jpg"><img loading="lazy" src="media/voices-new.jpg" alt="The new voice in the list"></a><figcaption><strong>Your voice</strong>The finished voice joins the ready ones.</figcaption></figure>
+      <figure><a href="media/settings.jpg"><img loading="lazy" src="media/settings.jpg" alt="Settings"></a><figcaption><strong>Settings</strong>Quality, pauses, theme and language.</figcaption></figure>
+      <figure><a href="media/settings-light.jpg"><img loading="lazy" src="media/settings-light.jpg" alt="Settings in the light theme"></a><figcaption><strong>Light theme</strong>An option in Settings; dark is the default.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="voices">
+  <div class="wrap">
+    <h2>The twelve built-in voices</h2>
+    <p class="sub">Trained on public-domain LibriVox readings and released as CC0-1.0: free for any use. Each voice reads at
+      the natural pace of its reader, measured on a narrated news text. The pace label describes the reader, not a
+      selectable speed.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Voice</th><th>Language</th><th>Gender</th><th>Natural pace</th><th>Reader (LibriVox)</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Seremet</strong></td><td>Russian</td><td>male</td><td><span class="pill pace-medium">medium</span> <span class="muted">~738 chars/min</span></td><td>Victor Seremet</td></tr>
+          <tr><td><strong>Chulsky</strong></td><td>Russian</td><td>male</td><td><span class="pill pace-medium">medium</span> <span class="muted">~741 chars/min</span></td><td>Mark Chulsky</td></tr>
+          <tr><td><strong>Tovarisch</strong></td><td>Russian</td><td>male</td><td><span class="pill pace-brisk">brisk</span> <span class="muted">~852 chars/min</span></td><td>tovarisch</td></tr>
+          <tr><td><strong>Ponomarenko</strong></td><td>Russian</td><td>female</td><td><span class="pill pace-medium">medium</span> <span class="muted">~754 chars/min</span></td><td>Hanna Ponomarenko</td></tr>
+          <tr><td><strong>Solokha</strong></td><td>Russian</td><td>female</td><td><span class="pill pace-medium">medium</span> <span class="muted">~758 chars/min</span></td><td>Anastasiia Solokha</td></tr>
+          <tr><td><strong>Xenium</strong></td><td>Russian</td><td>female</td><td><span class="pill pace-brisk">brisk</span> <span class="muted">~856 chars/min</span></td><td>Xenium5</td></tr>
+          <tr><td><strong>Chenevert</strong></td><td>English</td><td>male</td><td><span class="pill pace-medium">medium</span> <span class="muted">~138 words/min</span></td><td>Phil Chenevert</td></tr>
+          <tr><td><strong>Gurzynski</strong></td><td>English</td><td>male</td><td><span class="pill pace-brisk">brisk</span> <span class="muted">~164 words/min</span></td><td>Dan Gurzynski</td></tr>
+          <tr><td><strong>Tucker</strong></td><td>English</td><td>male</td><td><span class="pill pace-brisk">brisk</span> <span class="muted">~187 words/min</span></td><td>Ben Tucker</td></tr>
+          <tr><td><strong>Neilson</strong></td><td>English</td><td>female</td><td><span class="pill pace-calm">calm</span> <span class="muted">~131 words/min</span></td><td>Lynda Marie Neilson</td></tr>
+          <tr><td><strong>Carlyle</strong></td><td>English</td><td>female</td><td><span class="pill pace-medium">medium</span> <span class="muted">~145 words/min</span></td><td>Rosslyn Carlyle</td></tr>
+          <tr><td><strong>Smallheer</strong></td><td>English</td><td>female</td><td><span class="pill pace-brisk">brisk</span> <span class="muted">~181 words/min</span></td><td>J. M. Smallheer</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="meta" style="margin-top:12px">Published on Hugging Face:
+      <a href="https://huggingface.co/Mitroshenkov87/voxprint-voices-ru">voxprint-voices-ru</a> and
+      <a href="https://huggingface.co/Mitroshenkov87/voxprint-voices-en">voxprint-voices-en</a>.
+      Thank you to the LibriVox volunteers who read these books for the public domain.</p>
+  </div>
+</section>
+
+<section id="download" class="alt">
+  <div class="wrap">
+    <h2>Download and install</h2>
+    <p class="sub">Version 0.1.0, the first release. The Windows installer is built by GitHub Actions from the release commit.
+      There is no Linux binary yet: on Linux the app is built from source with one script.</p>
+    <div class="dl">
+      <div class="dlcard win">
+        <span class="tag ok">Windows</span>
+        <h3>VOXPrint Audiobook Builder for Windows</h3>
+        <p class="meta">Windows 10/11, 64-bit. The installer also sets up the audio converter (ffmpeg) used for MP3 and M4B.</p>
+        <a class="btn primary" href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases/download/v0.1.0/VOXPrint-Audiobook-Builder-Setup-0.1.0.exe">
+          Download the installer <small>VOXPrint-Audiobook-Builder-Setup-0.1.0.exe · 22.0 MB (23,089,165 bytes)</small></a>
+        <p class="meta" style="margin:0 0 4px">SHA-256 (also in <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases/download/v0.1.0/SHA256SUMS.txt">SHA256SUMS.txt</a>):</p>
+        <code class="hash">6fc53c6e6cc00be052bf0d43a3bb3ea933c774f50fda4dec38d87a4ad0f3c859</code>
+        <p class="meta" style="margin-top:12px">Run the installer, press Next until it finishes, start the app from the Start
+          menu and press Download needed on the first page.</p>
+      </div>
+      <div class="dlcard" id="linux">
+        <span class="tag src">Linux · from source</span>
+        <h3>Build and install on Linux</h3>
+        <p class="meta">64-bit Linux with the Rust toolchain, <code>uv</code>, <code>git</code> and the usual UI libraries
+          (libxkbcommon, Wayland, X11, OpenGL/EGL, and ffmpeg for export). The same script is tested in CI on Ubuntu 24.04.</p>
+<pre><code>git clone https://github.com/Mitroshenkov87/voxprint-audiobook-builder.git
+cd voxprint-audiobook-builder
+# no NVIDIA card? drop --cuda
+scripts/install-linux.sh --qwen3 --cuda
+voxprint-audiobook-ui</code></pre>
+        <p class="meta" style="margin:0">The script builds the app, sets up the Python worker, registers it with MDL and downloads
+          the narrator and the twelve voices. Add <code>--ru-model</code> for the optional Russian narration model
+          (about 4.4 GB) and <code>--lang ru</code> for a Russian interface. Details:
+          <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/rust/USAGE.md">build and run guide</a>.</p>
+      </div>
+    </div>
+    <p style="margin-top:22px"><a class="btn" href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases">Browse all releases <small>release notes, checksums, older versions</small></a></p>
+    <div class="note"><strong>First release, feedback welcome.</strong> This is the initial release, so some rough edges are to be expected. If something does not work for you, please <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/issues">open an issue</a> and tell us your system, graphics card and what you did.</div>
+  </div>
+</section>
+
+<section id="requirements">
+  <div class="wrap">
+    <h2>System requirements</h2>
+    <div class="two" style="margin-top:22px">
+      <div class="card"><h3>To narrate books</h3>
+        <ul class="tick" style="margin-top:10px">
+          <li>Windows 10/11 or Linux, 64-bit</li>
+          <li>About 8 GB of free disk space (the narrator and the voices download once, 5.2 GB)</li>
+          <li>An internet connection for the first download only</li>
+          <li>An NVIDIA graphics card makes narration fast; without one it still works, only slower</li>
+        </ul></div>
+      <div class="card"><h3>To train your own voice</h3>
+        <ul class="tick" style="margin-top:10px">
+          <li>A computer with an NVIDIA graphics card (GeForce RTX 3060 or newer)</li>
+          <li>A microphone and a quiet room, about 40 minutes with breaks</li>
+          <li>Training usually takes 5 to 20 minutes</li>
+          <li>You may record on any computer or phone and train on another one</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" class="alt">
+  <div class="wrap">
+    <h2>Privacy</h2>
+    <p class="sub">No accounts, no cloud, no tracking.</p>
+    <p style="max-width:46em">There is nothing to sign up for and nothing to log in to. The app does not track you or collect usage data. Your books, your recordings, your trained voices and the finished audio stay on your computer.
+      The only time the app uses the network is the one-time download of the narrator and the voices, and you can see what
+      will be fetched, with its size and licence, before you press the button.</p>
+  </div>
+</section>
+
+<section id="cli">
+  <div class="wrap">
+    <h2>Command line</h2>
+    <p class="sub">Everything in the window can also be done from a terminal with <code>voxprint-audiobook</code>
+      (<code>voxprint-audiobook.exe</code> on Windows). Add <code>--help</code> to any command, or <code>--json</code> for
+      machine-readable output.</p>
+    <div class="two">
+      <div><h3>Make an audiobook</h3>
+<pre><code>voxprint-audiobook model download qwen3-tts-1.7b-base voice-tucker --yes
+voxprint-audiobook project create ~/Audiobooks/my-book --title "My book" --language en
+voxprint-audiobook --project ~/Audiobooks/my-book text import ~/Books/my-book.epub
+voxprint-audiobook --project ~/Audiobooks/my-book chapters split --mode auto
+voxprint-audiobook --project ~/Audiobooks/my-book voice pick tucker
+voxprint-audiobook --project ~/Audiobooks/my-book narrate book
+voxprint-audiobook --project ~/Audiobooks/my-book export --format mp3 --out my-book.mp3</code></pre>
+        <p class="meta">A successful export deletes the working FLAC chapters; add <code>--keep-audio</code> to keep them, for
+          example to export a second format.</p></div>
+      <div><h3>Train a voice</h3>
+<pre><code>voxprint-audiobook --project ~/Voices/work training prepare my-reading.flac --language en --out ~/Voices/clips
+voxprint-audiobook --project ~/Voices/work training config --dataset ~/Voices/clips --voice-name "My voice" --gender female --language en
+voxprint-audiobook --project ~/Voices/work training start
+voxprint-audiobook voice preview my-voice --text "Hello, this is my new voice." --out sample.wav</code></pre>
+        <p class="meta">Full command reference at the end of the
+          <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.en.md#command-line">program guide</a> and the
+          <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.en.md#command-line">training guide</a>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="planned" class="alt">
+  <div class="wrap">
+    <h2>Planned, not implemented yet</h2>
+    <p class="sub">Honest list of what this release does not do.</p>
+    <ul class="plain" style="max-width:48em">
+      <li><strong>Voice speed modes</strong> (for example unhurried / calm / brisk). The narration model (Qwen3-TTS) has no
+        rate control and keeps every voice near its own natural pace, so modes that only stretch the audio or add pauses
+        would sound wrong. They may come with a future model that can control the reading rate.</li>
+      <li><strong>Finer voice settings.</strong></li>
+    </ul>
+  </div>
+</section>
+
+<section id="licence">
+  <div class="wrap">
+    <h2>Licence and credits</h2>
+    <p style="max-width:48em">The program's own code is licensed under the <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/LICENSE">Apache License 2.0</a>.
+      Copyright 2026 Aleksandr Mitroshenkov. Third-party software, models and voices have their own licences, and they
+      are not all Apache-2.0; please read them in
+      <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/NOTICE">NOTICE</a> and
+      <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>, or in the app under Help &gt; Licences.</p>
+    <div class="cards" style="margin-top:20px">
+      <div class="card"><h3>Qwen3-TTS</h3><p>The narration model, Apache-2.0, by Alibaba Cloud / the Qwen team.</p></div>
+      <div class="card"><h3>LibriVox readers</h3><p>The twelve ready voices are trained on public-domain LibriVox readings, released as CC0-1.0.</p></div>
+      <div class="card"><h3>craft-libs and egui</h3><p>The window is built on storytold/craft-libs and egui (MIT or Apache-2.0).</p></div>
+      <div class="card"><h3>RUAccent</h3><p>Optional Russian stress data from ruaccent/accentuator (MIT).</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap">
+    <h2>Frequently asked questions</h2>
+    <div style="margin-top:22px">
+      <details><summary>Is it really offline?</summary><p>Yes. The narrator and the voices are downloaded once. After that narration, training and export need no internet.</p></details>
+      <details><summary>Do I need a graphics card?</summary><p>For narration, no: without an NVIDIA card the app still works, only slower, and the Fast quality setting helps to check chapters quickly. For training your own voice, yes, an NVIDIA card is needed. You can train on one computer and copy the voice to another.</p></details>
+      <details><summary>Which book formats work?</summary><p>TXT, FB2, EPUB and Markdown. The app splits the book into chapters by itself.</p></details>
+      <details><summary>Which audiobook formats can I save?</summary><p>MP3, M4B (keeps chapter marks), FLAC and WAV. FLAC and WAV are written by the app itself; MP3 and M4B use the free audio converter ffmpeg, which the Windows installer sets up.</p></details>
+      <details><summary>Where are my files?</summary><p>On Windows, books are in <code>Documents\VOXPrint Audiobooks</code>. The Show in folder button on the Book page opens the folder of the open book.</p></details>
+      <details><summary>Why did the working chapter files disappear after saving?</summary><p>On purpose: while narrating, each chapter is kept as lossless FLAC, and once the audiobook is saved those files are deleted to free disk space. To save the book again in another format, narrate it again, or use <code>--keep-audio</code> on the command line when you export.</p></details>
+      <details><summary>Can I make a faster or slower voice?</summary><p>Not yet. The narration model has no rate control, so every voice reads at the natural pace of its reader. The pace words on the voice cards (calm, medium, brisk) describe that reader. Speed modes are on the planned list.</p></details>
+      <details><summary>Can I use my own voice, or someone else's?</summary><p>Yes, your own, or a relative's with their permission. Share a voice only when its owner agrees. A voice is one zip file that another user imports with Add voice.</p></details>
+      <details><summary>Is there a Linux or macOS download?</summary><p>There is no prebuilt Linux binary yet; on Linux you build from source with <code>scripts/install-linux.sh</code> (see Download above). Only Windows and Linux are supported.</p></details>
+      <details><summary>Something went wrong. What now?</summary><p>The app explains the problem in plain words and says what to do. If it does not help, open an issue with your system, graphics card and driver, what you did, and the log lines.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><h4>Project</h4>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder">Source code on GitHub</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/releases">Releases</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/issues">Issues</a></div>
+      <div><h4>Guides</h4>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.en.md">Program guide (English)</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/PROGRAM-GUIDE.ru.md">Руководство (Русский)</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.en.md">Train your voice (English)</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/guide/TRAINING-GUIDE.ru.md">Обучение голоса (Русский)</a></div>
+      <div><h4>Legal</h4>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/LICENSE">Licence (Apache-2.0)</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/legal/EULA-audiobook-builder.md">End user agreement</a></div>
+      <div><h4>Voices and models</h4>
+        <a href="https://huggingface.co/Mitroshenkov87/voxprint-voices-en">English voices</a>
+        <a href="https://huggingface.co/Mitroshenkov87/voxprint-voices-ru">Russian voices</a>
+        <a href="https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/recording-scripts/README.md">Reading scripts</a></div>
+    </div>
+    <p class="fine">VOXPrint AI Audiobook Builder 0.1.0, first release. Copyright 2026 Aleksandr Mitroshenkov. Own code under Apache-2.0.</p>
+  </div>
+</footer>
 </body>
 </html>
