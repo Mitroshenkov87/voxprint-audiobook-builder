@@ -258,6 +258,35 @@ pub fn venv_program(worker_dir: &std::path::Path, name: &str) -> Option<PathBuf>
     candidate.is_file().then_some(candidate)
 }
 
+/// certifi's CA bundle in the venv a program runs from (`.venv/Scripts/x.exe` or `.venv/bin/x`).
+pub fn venv_ca_bundle(program: &std::path::Path) -> Option<PathBuf> {
+    let venv = program.parent()?.parent()?;
+    let windows = venv.join("Lib").join("site-packages");
+    let candidates = std::iter::once(windows).chain(
+        std::fs::read_dir(venv.join("lib"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path().join("site-packages")),
+    );
+    candidates
+        .map(|sp| sp.join("certifi").join("cacert.pem"))
+        .find(|p| p.is_file())
+}
+
+/// On Windows, point Python's OpenSSL at certifi's bundle unless the user set `SSL_CERT_FILE`.
+/// A fresh Windows install keeps only a few roots in its store (the rest are fetched lazily by
+/// CryptoAPI, which OpenSSL never triggers), so model downloads failed with
+/// CERTIFICATE_VERIFY_FAILED on a new Windows Server (GPU VM test 2026-12-06).
+pub fn apply_ca_bundle(cmd: &mut std::process::Command, program: &std::path::Path) {
+    if !cfg!(windows) || std::env::var_os("SSL_CERT_FILE").is_some() {
+        return;
+    }
+    if let Some(bundle) = venv_ca_bundle(program) {
+        cmd.env("SSL_CERT_FILE", bundle);
+    }
+}
+
 /// Find an executable on `PATH` (Unix executable bit checked on Unix; on Windows the
 /// `PATHEXT` extensions are tried, so `ffmpeg` finds `ffmpeg.exe`).
 pub fn find_on_path(name: &str) -> Option<PathBuf> {
@@ -300,6 +329,34 @@ fn is_executable(path: &std::path::Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn venv_ca_bundle_finds_certifi_in_both_layouts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let win = tmp.path().join("w").join(".venv");
+        std::fs::create_dir_all(win.join("Scripts")).unwrap();
+        std::fs::create_dir_all(win.join("Lib/site-packages/certifi")).unwrap();
+        std::fs::write(win.join("Lib/site-packages/certifi/cacert.pem"), "x").unwrap();
+        let exe = win.join("Scripts").join("python.exe");
+        assert_eq!(
+            venv_ca_bundle(&exe),
+            Some(win.join("Lib/site-packages/certifi/cacert.pem"))
+        );
+        let unix = tmp.path().join("u").join(".venv");
+        std::fs::create_dir_all(unix.join("bin")).unwrap();
+        std::fs::create_dir_all(unix.join("lib/python3.14/site-packages/certifi")).unwrap();
+        std::fs::write(
+            unix.join("lib/python3.14/site-packages/certifi/cacert.pem"),
+            "x",
+        )
+        .unwrap();
+        assert!(venv_ca_bundle(&unix.join("bin/python")).is_some());
+        assert_eq!(venv_ca_bundle(std::path::Path::new("python")), None);
+        assert_eq!(
+            venv_ca_bundle(&tmp.path().join("none/.venv/bin/python")),
+            None
+        );
+    }
 
     #[test]
     fn embedded_catalogs_parse() {
