@@ -33,6 +33,8 @@ pub struct TrainingConfig {
     pub license: String,
     pub speaker: String,
     pub source_url: String,
+    /// Voice language, `ru` or `en`; empty: the worker reads it from the transcripts.
+    pub language: String,
 }
 
 impl Default for TrainingConfig {
@@ -52,6 +54,7 @@ impl Default for TrainingConfig {
             license: String::new(),
             speaker: String::new(),
             source_url: String::new(),
+            language: String::new(),
         }
     }
 }

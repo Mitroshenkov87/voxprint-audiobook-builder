@@ -82,7 +82,7 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
     if not torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu":
         raise WorkerError(2, "train: CUDA is not available (training needs an NVIDIA GPU; device=cpu forces CPU)")
     device = "cuda" if torch.cuda.is_available() and str(params.get("device") or "cuda") != "cpu" else "cpu"
-    language = str(params.get("language") or "") or detect_language(rows)
+    language = qwen_language(params.get("language")) or detect_language(rows)
     started = time.time()
 
     progress("load_model", 0.0, "loading base model")
@@ -187,6 +187,21 @@ def _rows(dataset_dir: Path) -> list[dict[str, Any]]:
     if not rows:
         raise WorkerError(2, f"train: no clips with transcripts in {dataset_dir}")
     return rows
+
+
+_QWEN_LANG = {"ru": "russian", "en": "english"}
+
+
+def qwen_language(value: Any) -> str:
+    """`ru` / `en` / `russian` / `english` -> the Qwen3 language id; empty when unknown."""
+    v = str(value or "").strip().lower()
+    return _QWEN_LANG.get(v, v if v in _QWEN_LANG.values() else "")
+
+
+def language_code(value: Any) -> str:
+    """The voice language as the app stores it: `ru` or `en` (Russian when unknown)."""
+    v = qwen_language(value)
+    return next((code for code, name in _QWEN_LANG.items() if name == v), "ru")
 
 
 def detect_language(rows: list[dict[str, Any]]) -> str:
@@ -470,7 +485,7 @@ def _voice_json(voice_id: str, values, params, meta) -> dict[str, Any]:
         "schema": 3,
         "id": voice_id,
         "name": values["voice_name"],
-        "language": str(params.get("voice_language") or meta.get("language") or "ru"),
+        "language": language_code(params.get("voice_language") or params.get("language") or meta.get("language")),
         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "epochs": values["epochs"],
         "base_model": meta["model_name"],

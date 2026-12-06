@@ -347,6 +347,24 @@ pub enum TrainingCmd {
         /// Source URL of the recording.
         #[arg(long)]
         source_url: Option<String>,
+        /// Voice language: ru or en (default: read from the transcripts).
+        #[arg(long)]
+        language: Option<String>,
+    },
+    /// Cut a reading-script recording into training clips and check it.
+    /// Give one long file, several files in reading order, or a folder.
+    Prepare {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        /// Language of the reading script: ru or en.
+        #[arg(long, default_value = "ru")]
+        language: String,
+        /// Folder for the clips (default: the training workspace).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Write the clips even when the check found a serious problem.
+        #[arg(long)]
+        force: bool,
     },
     /// Train the voice (`LoRA`, needs an NVIDIA GPU); --dry-run only validates and plans.
     Start {
@@ -519,6 +537,7 @@ impl Cli {
                     license,
                     speaker,
                     source_url,
+                    language,
                 } => Action::TrainingConfig {
                     dir: project,
                     dataset,
@@ -534,6 +553,18 @@ impl Cli {
                     license,
                     speaker,
                     source_url,
+                    language,
+                },
+                TrainingCmd::Prepare {
+                    inputs,
+                    language,
+                    out,
+                    force,
+                } => Action::TrainingPrepare {
+                    inputs,
+                    language,
+                    out,
+                    force,
                 },
                 TrainingCmd::Start { dry_run } => Action::TrainingStart {
                     dir: project,

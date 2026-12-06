@@ -215,6 +215,22 @@ pub fn action_from_cli(cli: &str, args: &Value, project: &Path) -> Result<Action
             license: opt_str("license"),
             speaker: opt_str("speaker"),
             source_url: opt_str("source_url"),
+            language: opt_str("language"),
+        }),
+        "training prepare" => Ok(Action::TrainingPrepare {
+            inputs: args
+                .get("inputs")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(PathBuf::from)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            language: opt_str("language").unwrap_or_else(|| "ru".to_string()),
+            out: opt_str("out").map(PathBuf::from),
+            force: opt_bool("force").unwrap_or(false),
         }),
         "training start" => Ok(Action::TrainingStart {
             dir: dir("dir"),

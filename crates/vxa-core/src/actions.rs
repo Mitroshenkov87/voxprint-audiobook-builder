@@ -19,6 +19,7 @@ use crate::narration;
 use crate::paths;
 use crate::presets;
 use crate::project::Project;
+use crate::recording;
 use crate::settings::Settings;
 use crate::stress::{self, StressDict};
 use crate::text_import;
@@ -175,6 +176,17 @@ pub enum Action {
         license: Option<String>,
         speaker: Option<String>,
         source_url: Option<String>,
+        /// Voice language (`ru` / `en`); empty: taken from the recording.
+        language: Option<String>,
+    },
+    /// Cut a reading-script recording (one file, several, or a folder) into
+    /// training clips and check it.
+    TrainingPrepare {
+        inputs: Vec<PathBuf>,
+        language: String,
+        out: Option<PathBuf>,
+        /// Write the clips even when the check found a serious problem.
+        force: bool,
     },
     TrainingStart {
         dir: PathBuf,
@@ -369,6 +381,11 @@ pub static REGISTRY: &[ActionInfo] = &[
         cli: "preset show",
         ui_label: "Preset details",
         ui_panel: "Settings",
+    },
+    ActionInfo {
+        cli: "training prepare",
+        ui_label: "Check recording",
+        ui_panel: "Training",
     },
     ActionInfo {
         cli: "training config",
@@ -1028,8 +1045,9 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             license,
             speaker,
             source_url,
+            language,
         } => {
-            let project = Project::open(dir)?;
+            let project = training_project(dir)?;
             let dataset_abs = dataset.canonicalize().map_err(|_| {
                 VxaError::usage(format!("dataset dir not found: {}", dataset.display()))
             })?;
@@ -1081,6 +1099,9 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             if let Some(v) = source_url {
                 config.source_url = v.clone();
             }
+            if let Some(v) = language {
+                config.language = v.trim().to_lowercase();
+            }
             training::write_config(&project.dir, &config)?;
             let mut data = serde_json::to_value(&config)?
                 .as_object()
@@ -1098,8 +1119,14 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
+        Action::TrainingPrepare {
+            inputs,
+            language,
+            out,
+            force,
+        } => prepare_recording(inputs, language, out.as_deref(), *force, &settings, sink),
         Action::TrainingStart { dir, dry_run } => {
-            let project = Project::open(dir)?;
+            let project = training_project(dir)?;
             let config = training::read_config(&project.dir)?;
             if !dry_run {
                 return run_training(&project.dir, &config, &settings, sink);
@@ -1140,7 +1167,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
             }
         }
         Action::TrainingStatus { dir } => {
-            let project = Project::open(dir)?;
+            let project = training_project(dir)?;
             let status = training::read_status(&project.dir);
             let mut data = serde_json::to_value(&status)?
                 .as_object()
@@ -1456,6 +1483,104 @@ pub fn cancelled(cancel: &AtomicBool) -> bool {
 
 /// Real `LoRA` training through the worker (`train` op, CUDA). The voice
 /// package lands in `<project>/trained/<voice id>/`.
+/// The project training writes into: `dir` when it is a project, else (an
+/// empty path, or `.` without a project) a hidden workspace in the config dir,
+/// so training a voice needs no book project.
+pub fn training_project(dir: &std::path::Path) -> Result<Project> {
+    if dir.join("project.json").is_file() {
+        return Project::open(dir);
+    }
+    if !(dir.as_os_str().is_empty() || dir == std::path::Path::new(".")) {
+        return Project::open(dir);
+    }
+    let ws = training_workspace();
+    if ws.join("project.json").is_file() {
+        Project::open(&ws)
+    } else {
+        Project::create(&ws, "Voice training", "ru")
+    }
+}
+
+/// `ru` / `russian` -> `ru`, `en` / `english` -> `en`; anything else is Russian.
+pub fn language_code(value: &str) -> String {
+    match value.trim().to_lowercase().as_str() {
+        "en" | "english" => "en".to_string(),
+        _ => "ru".to_string(),
+    }
+}
+
+/// The hidden training workspace: `<config dir>/training`.
+pub fn training_workspace() -> PathBuf {
+    paths::config_dir().join("training")
+}
+
+fn prepare_recording(
+    inputs: &[PathBuf],
+    language: &str,
+    out: Option<&std::path::Path>,
+    force: bool,
+    settings: &Settings,
+    sink: &mut dyn Sink,
+) -> Result<Outcome> {
+    let language = if language.trim().eq_ignore_ascii_case("ru") {
+        "ru"
+    } else {
+        "en"
+    };
+    match recording::resolve(inputs)? {
+        recording::Picked::Clips(dir) => {
+            let clips = std::fs::read_dir(&dir)
+                .map(|rd| {
+                    rd.flatten()
+                        .filter(|e| {
+                            let p = e.path();
+                            p.extension().is_some_and(|x| x.eq_ignore_ascii_case("wav"))
+                                && p.with_extension("txt").is_file()
+                        })
+                        .count()
+                })
+                .unwrap_or(0);
+            let mut data = Map::new();
+            data.insert("dataset".to_string(), json!(dir));
+            data.insert("clips".to_string(), json!(clips));
+            data.insert("ready_clips".to_string(), json!(true));
+            data.insert("report".to_string(), json!({"quality": {"issues": []}}));
+            Ok(Outcome::ok(format!("{clips} ready clips"), data))
+        }
+        recording::Picked::Recordings(files) => {
+            let out = out.map_or_else(
+                || training_workspace().join("recording"),
+                std::path::Path::to_path_buf,
+            );
+            let worker = WorkerClient::spawn(settings, None).map_err(to_vxa)?;
+            let params = json!({
+                "inputs": files,
+                "script_text": recording::script_text(language),
+                "out": out,
+                "language": language,
+                "force": force,
+            });
+            let mut forward = |stage: &str, fraction: Option<f64>, message: &str| {
+                sink.progress(stage, fraction, message);
+            };
+            let v = worker
+                .request("prepare_recording", params, Some(&mut forward))
+                .map_err(to_vxa)?;
+            let mut data = v.as_object().cloned().unwrap_or_default();
+            for k in ["ok", "code", "message"] {
+                data.remove(k);
+            }
+            data.insert("files".to_string(), json!(files));
+            let message = v
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("checked")
+                .to_string();
+            Ok(Outcome::ok(message, data))
+        }
+    }
+}
+
 fn run_training(
     project_dir: &std::path::Path,
     config: &TrainingConfig,
@@ -1498,12 +1623,15 @@ fn run_training(
                 let id = training::voice_id(&config.voice_name);
                 // The worker detects the recording's language (or takes it from the params); an English
                 // voice must not be registered as Russian.
-                let language = v
+                let detected = v
                     .pointer("/meta/language")
                     .and_then(Value::as_str)
-                    .filter(|l| !l.trim().is_empty())
-                    .unwrap_or("ru")
-                    .to_string();
+                    .unwrap_or("");
+                let language = language_code(if config.language.trim().is_empty() {
+                    detected
+                } else {
+                    &config.language
+                });
                 let preview_text = if language == "ru" {
                     "Добрый день. Это короткая проверка голоса."
                 } else {
@@ -1579,7 +1707,7 @@ mod tests {
             assert!(!info.ui_label.is_empty());
             assert!(!info.ui_panel.is_empty());
         }
-        assert_eq!(REGISTRY.len(), 37);
+        assert_eq!(REGISTRY.len(), 38);
     }
 
     #[test]
@@ -1609,7 +1737,7 @@ mod tests {
         assert_eq!(outcome.code, 1);
         let outcome = run(&Action::Actions, &mut NullSink, &cancel);
         assert!(outcome.ok);
-        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 37);
+        assert_eq!(outcome.data["actions"].as_array().unwrap().len(), 38);
     }
 
     #[test]

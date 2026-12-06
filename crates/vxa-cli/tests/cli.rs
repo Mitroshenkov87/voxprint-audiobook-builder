@@ -616,7 +616,7 @@ fn actions_cover_every_subcommand() {
         cli_paths, registry_paths,
         "REGISTRY and clap subcommands diverge"
     );
-    assert_eq!(registry_paths.len(), 37);
+    assert_eq!(registry_paths.len(), 38);
 }
 
 #[test]

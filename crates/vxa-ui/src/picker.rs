@@ -22,8 +22,8 @@ pub enum PickFor {
     FormPath,
     /// The voice file of the Voices page's "Add voice" button.
     VoiceFile,
-    /// The dataset folder on the Training page.
-    Dataset,
+    /// The recording (files or a folder) of the training guide.
+    Recording,
     /// The MDL path in Settings.
     MdlPath,
     /// The Python path in Settings.
@@ -77,7 +77,13 @@ impl Picker {
                     Request::File(FileDialog {
                         kind: Kind::Save, ..
                     }) => Answer::Saved { path, filter: None },
-                    _ => Answer::Paths(vec![path]),
+                    _ => Answer::Paths(
+                        // Several files for one pick: separated by `;` inside one answer.
+                        path.to_string_lossy()
+                            .split(';')
+                            .map(PathBuf::from)
+                            .collect(),
+                    ),
                 }
             })));
         }

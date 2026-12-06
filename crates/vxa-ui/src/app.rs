@@ -253,9 +253,8 @@ pub struct App {
     pub(crate) storage: Vec<StorageRow>,
 
     // Training.
-    pub(crate) tr_dataset: String,
-    pub(crate) tr_voice_name: String,
-    pub(crate) tr_gender: String,
+    /// The training guide.
+    pub(crate) wiz: crate::pages::training::Wizard,
     pub(crate) tr_license: String,
     pub(crate) tr_rank: Option<f64>,
     pub(crate) tr_alpha: Option<f64>,
@@ -265,8 +264,6 @@ pub struct App {
     pub(crate) tr_grad_accum: Option<f64>,
     pub(crate) tr_adapter_scale: Option<f64>,
     pub(crate) training_state: Option<String>,
-    /// Tempo check of the last training check or run (localized lines).
-    pub(crate) training_tempo: Vec<String>,
 
     // Dialogs and notices.
     pub(crate) path_dialog: Option<PathDialog>,
@@ -361,9 +358,7 @@ impl App {
             preset_values: None,
             worker_info: None,
             storage: Vec::new(),
-            tr_dataset: String::new(),
-            tr_voice_name: String::new(),
-            tr_gender: "female".to_string(),
+            wiz: crate::pages::training::Wizard::default(),
             tr_license: "CC0-1.0".to_string(),
             tr_rank: Some(32.0),
             tr_alpha: Some(128.0),
@@ -373,7 +368,6 @@ impl App {
             tr_grad_accum: Some(8.0),
             tr_adapter_scale: Some(0.5),
             training_state: None,
-            training_tempo: Vec::new(),
             path_dialog: None,
             path_form: PathForm::default(),
             picker: None,
@@ -424,16 +418,14 @@ impl App {
         );
         self.queue_once(Action::ModelList, Purpose::Probe);
         self.queue_once(Action::StorageShow, Purpose::Probe);
-        self.queue_once(
-            Action::TrainingStatus {
-                dir: self.project_path(),
-            },
-            Purpose::Probe,
-        );
     }
 
     /// Read the project and its chapters again.
     pub(crate) fn queue_project_reads(&mut self) {
+        // No book open yet (first start): nothing to read, and nothing to complain about.
+        if !self.project_path().join("project.json").is_file() {
+            return;
+        }
         self.queue_once(
             Action::ProjectShow {
                 dir: self.project_path(),
@@ -651,7 +643,7 @@ impl App {
                 ))
                 .tone(Tone::Info),
             );
-        } else if !outcome.ok && !matches!(purpose, Purpose::Probe) {
+        } else if !outcome.ok && !matches!(purpose, Purpose::Probe) && !purpose.is_wizard() {
             toast::post(
                 ctx,
                 &WindowKey::main(),
@@ -770,6 +762,48 @@ impl App {
                     {
                         runner.current_project = PathBuf::from(dir);
                     }
+                }
+            }
+            Purpose::WizardCheck => {
+                self.wiz.checking = false;
+                if outcome.ok {
+                    self.wiz.check = Some(Value::Object(outcome.data.clone()));
+                } else if outcome.code != 3 {
+                    self.wiz.error = Some(crate::pages::training::friendly_error(&outcome.message));
+                }
+            }
+            Purpose::WizardTrain => {
+                if cli == "training start" || !outcome.ok {
+                    self.wiz.training_since = None;
+                }
+                if !outcome.ok {
+                    // A failed config skips the start queued after it.
+                    self.queue
+                        .retain(|(_, p)| !matches!(p, Purpose::WizardTrain));
+                    if outcome.code != 3 {
+                        self.wiz.error =
+                            Some(crate::pages::training::friendly_error(&outcome.message));
+                    }
+                } else if cli == "training start" {
+                    let name = self.wiz.name.trim().to_string();
+                    let id = vxa_core::training::voice_id(&name);
+                    self.wiz.voice_id = Some(id.clone());
+                    self.wiz.step = 5;
+                    self.queue_samples(&id);
+                    self.queue_once(
+                        Action::VoiceList {
+                            gender: None,
+                            ready_only: false,
+                        },
+                        Purpose::Probe,
+                    );
+                }
+            }
+            Purpose::WizardSample { mode } => {
+                if outcome.ok
+                    && let Some(out) = outcome.data.get("out").and_then(Value::as_str)
+                {
+                    self.wiz.samples.push((mode, PathBuf::from(out)));
                 }
             }
             Purpose::Probe | Purpose::Refresh => {}
@@ -1049,11 +1083,6 @@ impl App {
                 } else {
                     format!("{state}: {message}")
                 });
-                self.training_tempo = data
-                    .get("plan")
-                    .and_then(|plan| plan.get("tempo").or_else(|| plan.pointer("/meta/tempo")))
-                    .map(crate::pages::training::tempo_lines)
-                    .unwrap_or_default();
             }
             "worker status" => {
                 let engines = data
