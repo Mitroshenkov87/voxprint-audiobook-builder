@@ -1267,7 +1267,7 @@ impl App {
     }
 
     /// Open the delete confirmation for one voice. A built-in voice says it
-    /// can be downloaded again on the Models page.
+    /// can be downloaded again on the Downloads page.
     pub(crate) fn open_remove_voice_dialog(&mut self, ctx: &egui::Context, id: String) {
         let Some(voice) = self.voices.iter().find(|voice| voice.id == id) else {
             return;
@@ -1279,7 +1279,7 @@ impl App {
             )
         } else {
             t(
-                "The voice files are removed from the model store. You can download the voice again on the Models page.",
+                "The voice files are removed from the model store. You can download the voice again on the Downloads page.",
             )
         };
         let prompt = StandardPrompt::custom(tf("Delete the voice «{}»?", &[&voice.name]))

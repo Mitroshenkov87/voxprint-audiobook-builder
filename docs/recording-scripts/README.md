@@ -74,8 +74,10 @@ and nothing breaks: record and cut only the blocks you want (`--blocks 1-18`).
 
 ## From one recording to a training folder
 
-The app trains on a folder of short clips, each with a same-name `.txt` (or a `metadata.csv`). It does not cut a long
-recording itself, and clips over 20 s are skipped. So:
+The app's Training page cuts one long recording (or several files) into sentences by itself; this is the easy way, see
+[the recording and training guide](../guide/TRAINING-GUIDE.en.md). For experienced users the splitter below does the same
+from the command line and writes a folder of short clips, each with a same-name `.txt`, that Training also accepts
+(clips over 20 s are skipped):
 
     python scripts/split_recording.py --script docs/recording-scripts/Voxprint-RecordingScript-ru.txt \
         --audio my-recording.wav --blocks 1-18 --out my-voice-dataset

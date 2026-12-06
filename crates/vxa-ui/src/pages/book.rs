@@ -455,7 +455,7 @@ impl App {
             if entries.is_empty() {
                 kit::hint(
                     ui,
-                    t("No voice is ready yet. Download the voices on the Models page."),
+                    t("No voice is ready yet. Download the voices on the Downloads page."),
                 );
                 return;
             }

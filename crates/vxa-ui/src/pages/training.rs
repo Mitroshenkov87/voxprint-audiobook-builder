@@ -845,9 +845,9 @@ pub(crate) fn friendly_error(message: &str) -> String {
         t("The app could not read the recording. Save it as WAV or FLAC and choose it again.")
             .to_string()
     } else if m.contains("worker") || m.contains("python") || m.contains("no module") {
-        t("The voice engine is not installed completely. Open Models and install what is missing, then try again.").to_string()
+        t("The voice engine is not installed completely. Open Downloads and install what is missing, then try again.").to_string()
     } else if m.contains("not found") && m.contains("model") {
-        t("A required model is not downloaded yet. Open Models and download it, then try again.")
+        t("A required model is not downloaded yet. Open Downloads and download it, then try again.")
             .to_string()
     } else {
         tf(

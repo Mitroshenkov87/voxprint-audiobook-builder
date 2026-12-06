@@ -84,7 +84,7 @@ impl App {
             ));
         }
         if !self.dismissed.contains("voices-tip") {
-            let out = Notice::new(Tone::Info, t("Your own voices come from Training or from a voice package (Add voice…). Built-in voices you delete can be downloaded again on the Models page."))
+            let out = Notice::new(Tone::Info, t("Your own voices come from Training or from a voice package (Add voice…). Built-in voices you delete can be downloaded again on the Downloads page."))
                 .layout(NoticeLayout::Bar)
             .dismiss()
                 .show(ui);
