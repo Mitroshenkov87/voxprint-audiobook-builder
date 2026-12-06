@@ -75,9 +75,137 @@ pub fn read_wav(path: &Path) -> Result<Wav> {
     Ok(Wav { spec, samples })
 }
 
-/// Duration of a WAV file in seconds.
+/// Whether `path` names a FLAC file (by extension).
+pub fn is_flac(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("flac"))
+}
+
+/// Read a WAV or FLAC file (chosen by extension), keeping the sample format.
+pub fn read_audio(path: &Path) -> Result<Wav> {
+    if !is_flac(path) {
+        return read_wav(path);
+    }
+    let fail = |e: claxon::Error| VxaError::failed(format!("cannot read {}: {e}", path.display()));
+    let mut reader = claxon::FlacReader::open(path).map_err(fail)?;
+    let info = reader.streaminfo();
+    let bits = info.bits_per_sample.clamp(8, 32) as u16;
+    let spec = hound::WavSpec {
+        channels: info.channels as u16,
+        sample_rate: info.sample_rate,
+        bits_per_sample: if bits <= 16 { 16 } else { bits },
+        sample_format: hound::SampleFormat::Int,
+    };
+    let all = reader
+        .samples()
+        .collect::<std::result::Result<Vec<i32>, _>>()
+        .map_err(fail)?;
+    // FLAC samples are right-aligned: 8-bit ones are widened to 16 bit.
+    let samples = if bits <= 16 {
+        let shift = 16 - u32::from(bits);
+        Samples::I16(all.into_iter().map(|v| (v << shift) as i16).collect())
+    } else {
+        Samples::I32(all)
+    };
+    Ok(Wav { spec, samples })
+}
+
+/// Duration of a WAV or FLAC file in seconds (FLAC: from its header).
 pub fn wav_seconds(path: &Path) -> Result<f64> {
-    Ok(read_wav(path)?.seconds())
+    if is_flac(path) {
+        let reader = claxon::FlacReader::open(path)
+            .map_err(|e| VxaError::failed(format!("cannot read {}: {e}", path.display())))?;
+        let info = reader.streaminfo();
+        if let Some(total) = info.samples {
+            return Ok(total as f64 / f64::from(info.sample_rate.max(1)));
+        }
+    }
+    Ok(read_audio(path)?.seconds())
+}
+
+/// A WAV file read lazily as FLAC encoder input.
+struct WavSource {
+    reader: hound::WavReader<std::io::BufReader<std::fs::File>>,
+    channels: usize,
+    bits: usize,
+    rate: usize,
+    frames: usize,
+}
+
+impl flacenc::source::Source for WavSource {
+    fn channels(&self) -> usize {
+        self.channels
+    }
+    fn bits_per_sample(&self) -> usize {
+        self.bits
+    }
+    fn sample_rate(&self) -> usize {
+        self.rate
+    }
+    fn read_samples<F: flacenc::source::Fill>(
+        &mut self,
+        block_size: usize,
+        dest: &mut F,
+    ) -> std::result::Result<usize, flacenc::error::SourceError> {
+        let mut buf = Vec::with_capacity(block_size * self.channels);
+        for sample in self
+            .reader
+            .samples::<i32>()
+            .take(block_size * self.channels)
+        {
+            buf.push(sample.map_err(|_| {
+                flacenc::error::SourceError::by_reason(flacenc::error::SourceErrorReason::IO(None))
+            })?);
+        }
+        dest.fill_interleaved(&buf)?;
+        Ok(buf.len() / self.channels)
+    }
+    fn len_hint(&self) -> Option<usize> {
+        Some(self.frames)
+    }
+}
+
+/// Encode a PCM WAV (8 to 24 bit; the model's 16-bit chapters) as lossless
+/// FLAC, natively (pure Rust, no ffmpeg). The file appears whole or not at all.
+pub fn encode_flac(wav: &Path, out: &Path) -> Result<()> {
+    use flacenc::error::Verify;
+    let reader = hound::WavReader::open(wav)
+        .map_err(|e| VxaError::failed(format!("cannot read {}: {e}", wav.display())))?;
+    let spec = reader.spec();
+    if spec.sample_format != hound::SampleFormat::Int || spec.bits_per_sample > 24 {
+        return Err(VxaError::failed(format!(
+            "{} is not PCM audio of 24 bits or less; it cannot be stored as FLAC",
+            wav.display()
+        )));
+    }
+    let channels = usize::from(spec.channels.max(1));
+    let source = WavSource {
+        frames: reader.len() as usize / channels,
+        reader,
+        channels,
+        bits: usize::from(spec.bits_per_sample),
+        rate: spec.sample_rate as usize,
+    };
+    let fail = |what: &str, e: &dyn std::fmt::Display| {
+        VxaError::failed(format!(
+            "cannot encode {} as FLAC ({what}): {e}",
+            wav.display()
+        ))
+    };
+    let config = flacenc::config::Encoder::default()
+        .into_verified()
+        .map_err(|(_, e)| fail("settings", &e))?;
+    let stream = flacenc::encode_with_fixed_block_size(&config, source, config.block_size)
+        .map_err(|e| fail("encoder", &e))?;
+    let mut sink = flacenc::bitsink::ByteSink::new();
+    flacenc::component::BitRepr::write(&stream, &mut sink).map_err(|e| fail("writer", &e))?;
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = out.with_extension("tmp.flac");
+    std::fs::write(&tmp, sink.as_slice())?;
+    std::fs::rename(&tmp, out)?;
+    Ok(())
 }
 
 /// Write samples as a WAV with the given spec.
@@ -102,34 +230,37 @@ pub fn write_wav(
                 .unwrap_or(0);
             write_silence(&mut writer, spec, gap)?;
         }
-        match samples {
-            Samples::I16(v) => {
-                for s in v.iter().copied() {
-                    writer
-                        .write_sample(s)
-                        .map_err(|e| VxaError::failed(format!("cannot encode WAV: {e}")))?;
-                }
-            }
-            Samples::I32(v) => {
-                for s in v.iter().copied() {
-                    writer
-                        .write_sample(s)
-                        .map_err(|e| VxaError::failed(format!("cannot encode WAV: {e}")))?;
-                }
-            }
-            Samples::F32(v) => {
-                for s in v.iter().copied() {
-                    writer
-                        .write_sample(s)
-                        .map_err(|e| VxaError::failed(format!("cannot encode WAV: {e}")))?;
-                }
-            }
-        }
+        write_all(&mut writer, samples)?;
     }
     writer
         .finalize()
         .map_err(|e| VxaError::failed(format!("cannot finish {}: {e}", tmp.display())))?;
     std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+fn write_all(
+    writer: &mut hound::WavWriter<std::io::BufWriter<std::fs::File>>,
+    samples: &Samples,
+) -> Result<()> {
+    let fail = |e: hound::Error| VxaError::failed(format!("cannot encode WAV: {e}"));
+    match samples {
+        Samples::I16(v) => {
+            for s in v.iter().copied() {
+                writer.write_sample(s).map_err(fail)?;
+            }
+        }
+        Samples::I32(v) => {
+            for s in v.iter().copied() {
+                writer.write_sample(s).map_err(fail)?;
+            }
+        }
+        Samples::F32(v) => {
+            for s in v.iter().copied() {
+                writer.write_sample(s).map_err(fail)?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -189,23 +320,41 @@ fn concat_gaps(paths: &[std::path::PathBuf], out: &Path, gaps_ms: &[u32]) -> Res
     if paths.is_empty() {
         return Err(VxaError::failed("nothing to concatenate".to_string()));
     }
-    let first = read_wav(&paths[0])?;
-    let spec = first.spec;
-    let mut decoded = vec![first];
-    for path in &paths[1..] {
-        let wav = read_wav(path)?;
-        ensure_same_format(path, &wav.spec, &spec)?;
-        decoded.push(wav);
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)?;
     }
-    let gap_samples: Vec<usize> = gaps_ms
-        .iter()
-        .map(|gap_ms| {
-            (u64::from(spec.sample_rate) * u64::from(*gap_ms) / 1000) as usize
-                * usize::from(spec.channels)
-        })
-        .collect();
-    let refs: Vec<&Samples> = decoded.iter().map(|w| &w.samples).collect();
-    write_wav(out, spec, &refs, &gap_samples)
+    let first = read_audio(&paths[0])?;
+    let spec = first.spec;
+    let tmp = out.with_extension("tmp.wav");
+    let mut writer = hound::WavWriter::create(&tmp, spec)
+        .map_err(|e| VxaError::failed(format!("cannot write {}: {e}", tmp.display())))?;
+    let mut pending = Some(first);
+    // One input is decoded at a time, so a long book never sits in memory whole.
+    for (i, path) in paths.iter().enumerate() {
+        let wav = if let Some(wav) = pending.take() {
+            wav
+        } else {
+            let wav = read_audio(path)?;
+            ensure_same_format(path, &wav.spec, &spec)?;
+            wav
+        };
+        if i > 0 {
+            let gap_ms = gaps_ms
+                .get(i - 1)
+                .or_else(|| gaps_ms.last())
+                .copied()
+                .unwrap_or(0);
+            let gap = (u64::from(spec.sample_rate) * u64::from(gap_ms) / 1000) as usize
+                * usize::from(spec.channels);
+            write_silence(&mut writer, spec, gap)?;
+        }
+        write_all(&mut writer, &wav.samples)?;
+    }
+    writer
+        .finalize()
+        .map_err(|e| VxaError::failed(format!("cannot finish {}: {e}", tmp.display())))?;
+    std::fs::rename(&tmp, out)?;
+    Ok(())
 }
 
 /// RMS (per 10 ms frame) below which a frame counts as silence: about -48 dBFS.
@@ -391,6 +540,41 @@ mod tests {
             writer.write_sample((v * 32767.0) as i16).unwrap();
         }
         writer.finalize().unwrap();
+    }
+
+    #[test]
+    fn flac_round_trip_is_lossless_and_smaller() {
+        let tmp = tempfile::tempdir().unwrap();
+        let wav = tmp.path().join("a.wav");
+        let flac = tmp.path().join("a.flac");
+        write_tone(&wav, 24000, 48000, 330.0); // 2 s
+        encode_flac(&wav, &flac).unwrap();
+        assert_eq!(&std::fs::read(&flac).unwrap()[..4], b"fLaC");
+        assert!(std::fs::metadata(&flac).unwrap().len() < std::fs::metadata(&wav).unwrap().len());
+        let (a, b) = (read_audio(&wav).unwrap(), read_audio(&flac).unwrap());
+        assert_eq!(a.spec.sample_rate, b.spec.sample_rate);
+        assert_eq!(a.spec.channels, b.spec.channels);
+        let (Samples::I16(x), Samples::I16(y)) = (&a.samples, &b.samples) else {
+            panic!("expected 16-bit samples");
+        };
+        assert_eq!(x, y, "FLAC must decode to the same samples");
+        assert!((wav_seconds(&flac).unwrap() - 2.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn concat_joins_flac_and_wav_inputs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b, f) = (
+            tmp.path().join("a.wav"),
+            tmp.path().join("b.wav"),
+            tmp.path().join("b.flac"),
+        );
+        write_tone(&a, 8000, 8000, 220.0);
+        write_tone(&b, 8000, 4000, 220.0);
+        encode_flac(&b, &f).unwrap();
+        let out = tmp.path().join("o.wav");
+        concat(&[a, f], &out, 0).unwrap();
+        assert!((wav_seconds(&out).unwrap() - 1.5).abs() < 0.01);
     }
 
     #[test]

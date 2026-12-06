@@ -384,11 +384,27 @@ fn narrate_chapter_with(
         paths.push(path);
     }
 
-    let out = project.audio_dir().join(format!("chapter-{n:03}.wav"));
-    audio::join_chunks(&paths, &out, &pauses)?;
-    let seconds = audio::wav_seconds(&out)?;
+    // The chapter is joined into a scratch WAV in the job cache, then stored
+    // in the project as lossless FLAC (native encoder; about half the size).
+    // Should the encoder refuse the audio, the WAV is kept instead.
+    let joined = chunks_dir.join(format!("chapter-{n:03}-joined.wav"));
+    audio::join_chunks(&paths, &joined, &pauses)?;
+    let seconds = audio::wav_seconds(&joined)?;
+    std::fs::create_dir_all(project.audio_dir())?;
+    let flac = project.audio_dir().join(format!("chapter-{n:03}.flac"));
+    let wav = project.audio_dir().join(format!("chapter-{n:03}.wav"));
+    let (out, rel) = if audio::encode_flac(&joined, &flac).is_ok() {
+        let _ = std::fs::remove_file(&wav);
+        (flac, format!("audio/chapter-{n:03}.flac"))
+    } else {
+        let _ = std::fs::remove_file(&flac);
+        std::fs::copy(&joined, &wav)?;
+        (wav, format!("audio/chapter-{n:03}.wav"))
+    };
 
-    project.chapters[n as usize - 1].audio = Some(format!("audio/chapter-{n:03}.wav"));
+    let chapter = &mut project.chapters[n as usize - 1];
+    chapter.audio = Some(rel);
+    chapter.exported = false;
     project.save()?;
     // The chapter is done: its chunks are no longer needed (also those an
     // older build kept in the project's audio/chunks folder).

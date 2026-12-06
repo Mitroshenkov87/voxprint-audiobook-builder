@@ -137,6 +137,9 @@ pub enum Action {
         dir: PathBuf,
         format: String,
         out: PathBuf,
+        /// Keep the working chapter files (they are deleted after a
+        /// successful export by default).
+        keep_working: bool,
     },
     ModelList,
     ModelNeeds {
@@ -670,6 +673,7 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                         "title": c.title,
                         "text_file": c.text_file,
                         "audio": c.audio,
+                        "exported": c.exported,
                     })
                 })
                 .collect();
@@ -820,23 +824,38 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                 data,
             ))
         }
-        Action::Export { dir, format, out } => {
-            let exported = export::export(dir, format, out, sink)?;
+        Action::Export {
+            dir,
+            format,
+            out,
+            keep_working,
+        } => {
+            let exported = export::export(dir, format, out, *keep_working, sink)?;
             let mut data = Map::new();
             data.insert("out".to_string(), json!(exported.out));
             data.insert("format".to_string(), json!(exported.format));
             data.insert("chapters".to_string(), json!(exported.chapters));
+            data.insert("working_removed".to_string(), json!(exported.removed));
             data.insert(
                 "seconds".to_string(),
                 json!(narration::round2(exported.seconds)),
             );
             Ok(Outcome::ok(
-                format!(
-                    "exported {} chapters to {} ({})",
-                    exported.chapters,
-                    out.display(),
-                    format
-                ),
+                if exported.removed > 0 {
+                    format!(
+                        "exported {} chapters to {} ({}); the working chapter files were deleted, narrate again to export again",
+                        exported.chapters,
+                        out.display(),
+                        format
+                    )
+                } else {
+                    format!(
+                        "exported {} chapters to {} ({})",
+                        exported.chapters,
+                        out.display(),
+                        format
+                    )
+                },
                 data,
             ))
         }

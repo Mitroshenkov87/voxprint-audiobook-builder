@@ -41,7 +41,13 @@ pub fn render(action: &Action, outcome: &Outcome) -> Vec<String> {
                 "{:>3}  {:<30} audio={}",
                 c["index"].as_u64().unwrap_or(0),
                 s(&c["title"]),
-                c["audio"].as_str().unwrap_or("-"),
+                c["audio"]
+                    .as_str()
+                    .unwrap_or(if c["exported"].as_bool().unwrap_or(false) {
+                        "exported (working audio deleted)"
+                    } else {
+                        "-"
+                    }),
             )
         }),
         Action::StorageShow => rows(data, "locations", |l| {

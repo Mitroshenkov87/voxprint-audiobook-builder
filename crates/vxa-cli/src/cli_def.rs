@@ -77,6 +77,10 @@ pub enum Commands {
         /// Output file.
         #[arg(long)]
         out: PathBuf,
+        /// Keep the working chapter files. By default they are deleted after
+        /// a successful export (narrate again to export again).
+        #[arg(long)]
+        keep_audio: bool,
     },
     /// Where files are kept.
     Storage {
@@ -502,10 +506,15 @@ impl Cli {
                 NarrateCmd::Chapter { n } => Action::NarrateChapter { dir: project, n },
                 NarrateCmd::Book => Action::NarrateBook { dir: project },
             },
-            Commands::Export { format, out } => Action::Export {
+            Commands::Export {
+                format,
+                out,
+                keep_audio,
+            } => Action::Export {
                 dir: project,
                 format,
                 out,
+                keep_working: keep_audio,
             },
             Commands::Model { command } => match command {
                 ModelCmd::List => Action::ModelList,

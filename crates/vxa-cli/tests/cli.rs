@@ -213,11 +213,9 @@ fn make_project(env: &TestEnv, name: &str) -> PathBuf {
     dir
 }
 
+/// Duration of a WAV or FLAC file.
 fn wav_seconds(path: &Path) -> f64 {
-    let mut reader = hound::WavReader::open(path).expect("valid wav");
-    let spec = reader.spec();
-    let samples = reader.samples::<i16>().count() as f64;
-    samples / f64::from(spec.channels) / f64::from(spec.sample_rate)
+    vxa_core::audio::wav_seconds(path).expect("valid wav or flac")
 }
 
 // ---------- worker-independent tests ----------
@@ -946,10 +944,37 @@ fn narrate_chapter_book_and_export() {
     let book = run_ok(&env, &["--json", "--project", &dir_str, "narrate", "book"]);
     assert_eq!(book["chapters"], Value::from(3));
     for n in 1..=3 {
-        assert!(dir.join(format!("audio/chapter-{n:03}.wav")).is_file());
+        // Working chapters are lossless FLAC, never WAV.
+        assert!(dir.join(format!("audio/chapter-{n:03}.flac")).is_file());
+        assert!(!dir.join(format!("audio/chapter-{n:03}.wav")).exists());
     }
+    assert!(ch1_out.extension().is_some_and(|e| e == "flac"));
 
-    // export wav -> valid, longer than chapter 1.
+    // export flac with --keep-audio: encoded natively, the working files stay.
+    let flac_out = env.projects.join("audiobook.flac");
+    let flac_str = flac_out.to_string_lossy().into_owned();
+    let flac = run_ok(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "export",
+            "--format",
+            "flac",
+            "--out",
+            &flac_str,
+            "--keep-audio",
+        ],
+    );
+    assert_eq!(flac["working_removed"], Value::from(0));
+    assert_eq!(&std::fs::read(&flac_out).unwrap()[..4], b"fLaC");
+    assert!(dir.join("audio/chapter-001.flac").is_file());
+    let flac_total = wav_seconds(&flac_out);
+    assert!(flac_total > ch1_seconds);
+
+    // export wav -> valid, longer than chapter 1; the working audio is then
+    // deleted and the chapters show as exported.
     let out = env.projects.join("audiobook.wav");
     let out_str = out.to_string_lossy().into_owned();
     let exported = run_ok(
@@ -972,6 +997,38 @@ fn narrate_chapter_book_and_export() {
         "export {total} not longer than chapter 1 {ch1_seconds}"
     );
     assert!(total > 1.0);
+    assert!(
+        (total - flac_total).abs() < 0.01,
+        "wav {total} and flac {flac_total} differ"
+    );
+    assert_eq!(exported["working_removed"], Value::from(3));
+    for n in 1..=3 {
+        assert!(!dir.join(format!("audio/chapter-{n:03}.flac")).exists());
+    }
+    let listed = run_ok(&env, &["--json", "--project", &dir_str, "chapters", "list"]);
+    for chapter in listed["chapters"].as_array().unwrap() {
+        assert!(chapter["audio"].is_null());
+        assert_eq!(chapter["exported"], Value::from(true));
+    }
+    // Exporting again needs the chapters narrated again, and says so.
+    let again = run_fail(
+        &env,
+        &[
+            "--json",
+            "--project",
+            &dir_str,
+            "export",
+            "--format",
+            "wav",
+            "--out",
+            &out_str,
+        ],
+        2,
+    );
+    assert!(
+        again.to_string().contains("narrate it again"),
+        "unclear message: {again}"
+    );
 }
 
 #[test]
@@ -1080,7 +1137,7 @@ fn relative_project_and_output_paths_reach_the_worker() {
     run_in(&["--json", "--project", "rel", "voice", "pick", "ponomarenko"]);
     let narrated = run_in(&["--json", "--project", "rel", "narrate", "chapter", "1"]);
     assert_eq!(narrated["ok"], true);
-    assert!(cwd.join("rel/audio/chapter-001.wav").is_file());
+    assert!(cwd.join("rel/audio/chapter-001.flac").is_file());
     let sample = run_in(&[
         "--json",
         "narrate",
