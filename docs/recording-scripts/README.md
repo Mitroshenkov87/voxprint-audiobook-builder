@@ -34,24 +34,22 @@ nothing is about human relationships, love, family or personal feelings: the sty
 casual talk of specialists. `tools/check_script_coverage.py` fails on relationship words (mother, friend, love,
 отец, друг, любовь and so on) outside the swearing block, whose set expressions are interjections, not about people.
 
-### Tempo blocks 16-18: one voice, three tempos
+### Tempo blocks 16-18: the same sentences at three speeds
 
-The app narrates in three tempo modes: **Unhurried**, **Thoughtful** (default) and **Standard** (the brisk Audible
-pace). Nothing is time-stretched: the voice learns how its reader really reads slower and faster. Blocks 16-18 are the
-same sentences read three times:
+Blocks 16-18 are the same sentences read three times: unhurried, at the calm pace of the main blocks, and brisk. They
+give the voice more varied reading to learn from. Speed modes in narration are **not available yet**: the narration
+model (Qwen3-TTS) has no rate control, so every voice reads at its reader's natural pace. The blocks are kept so that
+your recording is ready if a future model brings speed modes. They are harmless to skip.
 
-| Block | Read it | Guide per line | Narration mode it teaches |
-|---|---|---|---|
-| 16 Unhurried / Неспешно | slowly and calmly, like a bedtime story; do not drag words, hold the comma pauses longer | RU 10 chars/s, EN 134 words/min of speech | Unhurried |
-| 17 Thoughtful / Вдумчиво | the calm audiobook pace of the main blocks | RU 12.5 chars/s, EN 156 words/min | Thoughtful |
-| 18 Brisk / Бодро | livelier, like a news presenter; every word still clear | RU 16 chars/s, EN 194 words/min | Standard |
+| Block | Read it | Guide per line |
+|---|---|---|
+| 16 Unhurried / Неспешно | slowly and calmly, like a bedtime story; do not drag words, hold the comma pauses longer | RU 10 chars/s, EN 134 words/min of speech |
+| 17 Thoughtful / Вдумчиво | the calm audiobook pace of the main blocks | RU 12.5 chars/s, EN 156 words/min |
+| 18 Brisk / Бодро | livelier, like a news presenter; every word still clear | RU 16 chars/s, EN 194 words/min |
 
-Each line ends with a time guide such as `[≈ 9 s]` (not read aloud, removed from the transcripts). It is the line's
-length at the block's tempo, pauses between lines excluded. No stopwatch is needed: what matters is that the three
-blocks clearly differ. The splitter writes the tags of these clips to `tempo.csv`, measures the median speaking rate of
-each block and prints `RE-READ: ...` when the unhurried or brisk block is less than 8 % away from the thoughtful one.
-The app's training check (Training › Check) says the same. All other clips are tagged by their own rate against the
-reader's median, so even a recording without blocks 16-18 gives the voice some tempo range.
+Each line ends with a time guide such as `[≈ 9 s]` (not read aloud, removed from the transcripts). No stopwatch is
+needed. The splitter writes the tags of these clips to `tempo.csv` and may print `RE-READ: ...` when the blocks sound
+alike; for today's narration you can ignore it, and the app's training check does not ask for it.
 
 ### Swearing block 20 (optional)
 

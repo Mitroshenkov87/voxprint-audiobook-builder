@@ -173,6 +173,16 @@ fn initials(name: &str) -> String {
     letters.to_uppercase()
 }
 
+/// The voice's natural pace in plain words (measured, not a setting).
+pub(crate) fn pace_label(pace: &str) -> Option<&'static str> {
+    match pace {
+        "calm" => Some(t("calm reading")),
+        "medium" => Some(t("medium pace")),
+        "brisk" => Some(t("brisk reading")),
+        _ => None,
+    }
+}
+
 fn voice_card(
     ui: &mut Ui,
     index: usize,
@@ -195,6 +205,9 @@ fn voice_card(
                 .show(ui);
         });
         let mut line = format!("{} · {}", gender_label(&voice.gender), voice.language);
+        if let Some(pace) = pace_label(&voice.pace) {
+            line = format!("{line} · {pace}");
+        }
         if !voice.reader.is_empty() {
             line = format!("{line} · {}", voice.reader);
         }

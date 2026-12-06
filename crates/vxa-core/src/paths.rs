@@ -377,7 +377,7 @@ mod tests {
         let mdl: serde_json::Value = serde_json::from_str(EMBEDDED_MDL_JSON).unwrap();
         assert_eq!(mdl["app"], "audiobook-builder");
         let voices: serde_json::Value = serde_json::from_str(EMBEDDED_VOICES_JSON).unwrap();
-        assert_eq!(voices["voices"].as_array().unwrap().len(), 6);
+        assert_eq!(voices["voices"].as_array().unwrap().len(), 12);
     }
 
     #[test]

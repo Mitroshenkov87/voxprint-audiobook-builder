@@ -79,64 +79,124 @@
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-levi",
-      "name": "Levi",
+      "id": "voice-seremet",
+      "name": "Seremet",
       "group": "voices",
       "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Виталий (LibriVox).",
+      "note": "Reader: Victor Seremet (LibriVox), public-domain recording https://librivox.org/childhood-2-by-leo-tolstoy/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-natan",
-      "name": "Natan",
+      "id": "voice-chulsky",
+      "name": "Chulsky",
       "group": "voices",
       "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Victor Seremet (LibriVox).",
+      "note": "Reader: Mark Chulsky (LibriVox), public-domain recording https://librivox.org/yuletide-stories-by-nikolai-leskov/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-miriam",
-      "name": "Miriam",
+      "id": "voice-tovarisch",
+      "name": "Tovarisch",
+      "group": "voices",
+      "purpose": "Ready Russian male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
+      "note": "Reader: tovarisch (LibriVox), public-domain recording https://librivox.org/zapiski-ohotnika-by-ivan-turgenev/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-ponomarenko",
+      "name": "Ponomarenko",
       "group": "voices",
       "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Maya S (LibriVox).",
+      "note": "Reader: Hanna Ponomarenko (LibriVox), public-domain recording https://librivox.org/russian-fairy-tales-3-by-alexander-nikolayevich-afanasyev/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-noa",
-      "name": "Noa",
+      "id": "voice-solokha",
+      "name": "Solokha",
       "group": "voices",
       "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Hanna Ponomarenko (LibriVox).",
+      "note": "Reader: Anastasiia Solokha (LibriVox), public-domain recording https://librivox.org/stepnyia-skazki-by-grigory-danilevsky/.",
       "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-shimon",
-      "name": "Shimon",
+      "id": "voice-xenium5",
+      "name": "Xenium",
       "group": "voices",
-      "purpose": "Russian male voice in the catalog (not marked ready).",
+      "purpose": "Ready Russian female voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
       "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Create (LibriVox). Listed in app/voices.json; not a ready voice yet.",
-      "used": "catalog"
+      "note": "Reader: Xenium5 (LibriVox), public-domain recording https://librivox.org/belkin-tales-by-alexander-pushkin/.",
+      "used": "downloaded-on-demand"
     },
     {
-      "id": "voice-rivka",
-      "name": "Rivka",
+      "id": "voice-chenevert",
+      "name": "Chenevert",
       "group": "voices",
-      "purpose": "Russian female voice in the catalog (not marked ready).",
+      "purpose": "Ready English male voice (LoRA on Qwen3-TTS).",
       "license": "CC0-1.0",
-      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-ru",
-      "note": "Reader: Irina Grinberg (LibriVox). Listed in app/voices.json; not a ready voice yet.",
-      "used": "catalog"
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Phil Chenevert (LibriVox), public-domain recording https://librivox.org/the-scarecrow-of-oz-by-l-frank-baum/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-gurzynski",
+      "name": "Gurzynski",
+      "group": "voices",
+      "purpose": "Ready English male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Dan Gurzynski (LibriVox), public-domain recording https://librivox.org/the-book-of-dreams-and-ghosts-by-andrew-lang/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-tucker",
+      "name": "Tucker",
+      "group": "voices",
+      "purpose": "Ready English male voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Ben Tucker (LibriVox), public-domain recording https://librivox.org/incredible-adventures-by-algernon-blackwood/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-neilson",
+      "name": "Neilson",
+      "group": "voices",
+      "purpose": "Ready English female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Lynda Marie Neilson (LibriVox), public-domain recording https://librivox.org/the-history-of-lady-barton-by-elizabeth-griffith/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-carlyle",
+      "name": "Carlyle",
+      "group": "voices",
+      "purpose": "Ready English female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: Rosslyn Carlyle (LibriVox), public-domain recording https://librivox.org/a-little-candy-book-for-a-little-girl-by-amy-lane-waterman/.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "voice-smallheer",
+      "name": "Smallheer",
+      "group": "voices",
+      "purpose": "Ready English female voice (LoRA on Qwen3-TTS).",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/Mitroshenkov87/voxprint-voices-en",
+      "note": "Reader: J. M. Smallheer (LibriVox), public-domain recording https://librivox.org/lady-molly-of-scotland-yard-by-baroness-orczy/.",
+      "used": "downloaded-on-demand"
     },
     {
       "id": "qwen-tts-hf",

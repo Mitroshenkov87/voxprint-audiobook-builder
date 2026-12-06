@@ -274,7 +274,7 @@ def _resolve_device(requested: str) -> str:
 
 
 def _voice_blob(descriptor: dict[str, Any], home: Path, voice_key: str) -> Path:
-    """Blob path of the voice zip, accepting a model id (`voice-levi`) or short id (`levi`)."""
+    """Blob path of the voice zip, accepting a model id (`voice-seremet`) or short id (`seremet`)."""
     models = {model["id"]: model for model in descriptor.get("models", [])}
     model = models.get(voice_key) or models.get(f"voice-{voice_key}")
     if model is None or not model.get("files"):

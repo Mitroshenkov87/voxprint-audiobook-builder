@@ -73,6 +73,8 @@ struct TestEnv {
     home: PathBuf,
     config: PathBuf,
     projects: PathBuf,
+    /// Turn the experimental tempo modes on (`VXA_TEMPO_MODES=1`).
+    tempo_modes: bool,
 }
 
 impl TestEnv {
@@ -84,6 +86,7 @@ impl TestEnv {
             home: home.path().to_path_buf(),
             config: config.path().to_path_buf(),
             projects: projects.path().to_path_buf(),
+            tempo_modes: false,
             _home: home,
             _config: config,
             _projects: projects,
@@ -105,6 +108,11 @@ impl TestEnv {
             .env_remove("VXA_MDL_JSON")
             .env_remove("VXA_APP_DIR")
             .env_remove("VXA_DEVICE");
+        if self.tempo_modes {
+            cmd.env("VXA_TEMPO_MODES", "1");
+        } else {
+            cmd.env_remove("VXA_TEMPO_MODES");
+        }
         cmd
     }
 
@@ -241,7 +249,7 @@ fn voice_list_catalog() {
     let env = TestEnv::new();
     let result = run_ok(&env, &["--json", "voice", "list"]);
     let voices = result["voices"].as_array().unwrap();
-    assert_eq!(voices.len(), 6);
+    assert_eq!(voices.len(), 12);
     for voice in voices {
         assert_eq!(voice["license"], "CC0-1.0");
         assert!(voice["licence_tag"].is_null());
@@ -249,13 +257,18 @@ fn voice_list_catalog() {
 
     let ready = run_ok(&env, &["--json", "voice", "list", "--ready"]);
     let ready = ready["voices"].as_array().unwrap();
-    assert_eq!(ready.len(), 4);
+    assert_eq!(ready.len(), 12);
+    assert!(
+        ready
+            .iter()
+            .all(|v| ["calm", "medium", "brisk"].contains(&v["pace"].as_str().unwrap_or("")))
+    );
     let male = ready.iter().filter(|v| v["gender"] == "male").count();
     let female = ready.iter().filter(|v| v["gender"] == "female").count();
-    assert_eq!((male, female), (2, 2));
+    assert_eq!((male, female), (6, 6));
 
     let men = run_ok(&env, &["--json", "voice", "list", "--gender", "male"]);
-    assert_eq!(men["voices"].as_array().unwrap().len(), 3);
+    assert_eq!(men["voices"].as_array().unwrap().len(), 6);
 }
 
 #[test]
@@ -320,7 +333,7 @@ fn models_list_needs_and_download_plan() {
     let env = TestEnv::new();
     let list = run_ok(&env, &["--json", "model", "list"]);
     let models = list["models"].as_array().unwrap();
-    assert_eq!(models.len(), 13);
+    assert_eq!(models.len(), 19);
     let base = models
         .iter()
         .find(|m| m["id"] == "qwen3-tts-1.7b-base")
@@ -335,16 +348,16 @@ fn models_list_needs_and_download_plan() {
 
     let needs = run_ok(
         &env,
-        &["--json", "model", "needs", "--feature", "narrate:levi"],
+        &["--json", "model", "needs", "--feature", "narrate:seremet"],
     );
     let parts = needs["parts"].as_array().unwrap();
     assert_eq!(parts.len(), 2);
     assert_eq!(parts[0]["id"], "qwen3-tts-1.7b-base");
-    assert_eq!(parts[1]["id"], "voice-levi");
+    assert_eq!(parts[1]["id"], "voice-seremet");
     assert!(needs["total_bytes"].as_u64().unwrap() > 0);
 
     // Without --yes: plan only, confirmed false, nothing is spawned.
-    let plan = run_ok(&env, &["--json", "model", "download", "voice-levi"]);
+    let plan = run_ok(&env, &["--json", "model", "download", "voice-seremet"]);
     assert_eq!(plan["confirmed"], Value::Bool(false));
     assert_eq!(plan["plan"].as_array().unwrap().len(), 1);
     assert_eq!(plan["plan"][0]["license"], "CC0-1.0");
@@ -664,7 +677,7 @@ fn russian_model_is_an_optional_download() {
         ],
     );
     assert!(both["parts"].to_string().contains("ru-stress"));
-    assert!(both["parts"].to_string().contains("voice-levi"));
+    assert!(both["parts"].to_string().contains("voice-seremet"));
 
     // The installer fetches it only when asked.
     let script = std::fs::read_to_string(
@@ -753,7 +766,7 @@ fn stress_dictionary_and_book_model_choice() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Привет.",
             "--out",
@@ -804,11 +817,11 @@ fn narrate_chapter_book_and_export() {
 
     let picked = run_ok(
         &env,
-        &["--json", "--project", &dir_str, "voice", "pick", "levi"],
+        &["--json", "--project", &dir_str, "voice", "pick", "seremet"],
     );
-    assert_eq!(picked["voice"], "levi");
+    assert_eq!(picked["voice"], "seremet");
     let shown = run_ok(&env, &["--json", "--project", &dir_str, "project", "show"]);
-    assert_eq!(shown["voice"], "levi");
+    assert_eq!(shown["voice"], "seremet");
 
     // narrate sample: one synthesize call.
     let sample = env.projects.join("sample.wav");
@@ -820,7 +833,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Короткая проверка голоса.",
             "--out",
@@ -841,7 +854,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Good news from the world of technology: the bulletin for today.",
             "--out",
@@ -850,7 +863,7 @@ fn narrate_chapter_book_and_export() {
     );
     assert_eq!(
         english_result["language"], "en",
-        "levi is a ru voice, the text is English"
+        "seremet is a ru voice, the text is English"
     );
     // An explicit --language wins over detection.
     let forced = env.projects.join("forced.wav");
@@ -861,7 +874,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Good news from the world of technology: the bulletin for today.",
             "--language",
@@ -890,7 +903,7 @@ fn narrate_chapter_book_and_export() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Короткая проверка голоса. Ещё одна короткая фраза здесь.",
             "--out",
@@ -1063,12 +1076,20 @@ fn relative_project_and_output_paths_reach_the_worker() {
     std::fs::write(cwd.join("rel.txt"), "Глава 1\nКороткий текст.\n").unwrap();
     run_in(&["--json", "--project", "rel", "text", "import", "rel.txt"]);
     run_in(&["--json", "--project", "rel", "chapters", "split"]);
-    run_in(&["--json", "--project", "rel", "voice", "pick", "noa"]);
+    run_in(&["--json", "--project", "rel", "voice", "pick", "ponomarenko"]);
     let narrated = run_in(&["--json", "--project", "rel", "narrate", "chapter", "1"]);
     assert_eq!(narrated["ok"], true);
     assert!(cwd.join("rel/audio/chapter-001.wav").is_file());
     let sample = run_in(&[
-        "--json", "narrate", "sample", "--voice", "noa", "--text", "Да.", "--out", "s.wav",
+        "--json",
+        "narrate",
+        "sample",
+        "--voice",
+        "ponomarenko",
+        "--text",
+        "Да.",
+        "--out",
+        "s.wav",
     ]);
     assert_eq!(sample["ok"], true);
     assert!(cwd.join("s.wav").is_file());
@@ -1284,7 +1305,10 @@ fn russian_book_uses_the_russian_model_and_stress_when_installed() {
     let env = TestEnv::new();
     let dir = make_project(&env, "ru-book");
     let d = dir.to_string_lossy().into_owned();
-    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "seremet"],
+    );
 
     // Not installed: the base model reads it and says so; nothing is blocked.
     let before = run_ok(
@@ -1356,7 +1380,10 @@ fn pace_and_pauses_change_the_chapter_length() {
     let env = TestEnv::new();
     let dir = make_project(&env, "pace");
     let d = dir.to_string_lossy().into_owned();
-    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "seremet"],
+    );
     let seconds = |args: &[&str]| {
         let mut full = vec!["--json", "--project", d.as_str()];
         full.extend_from_slice(args);
@@ -1389,14 +1416,49 @@ fn pace_and_pauses_change_the_chapter_length() {
 }
 
 #[test]
-fn tempo_modes_change_the_chapter_length_without_stretching() {
+fn tempo_modes_are_off_by_default_and_voices_keep_their_pace() {
     if !worker_available() {
         return;
     }
     let env = TestEnv::new();
+    let dir = make_project(&env, "natural");
+    let d = dir.to_string_lossy().into_owned();
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "solokha"],
+    );
+    let narrate = || {
+        run_ok(
+            &env,
+            &["--json", "--project", &d, "narrate", "chapter", "1"],
+        )
+    };
+    let natural = narrate();
+    assert_eq!(natural["tempo"], "thoughtful");
+    let natural = natural["seconds"].as_f64().unwrap();
+    // A stored mode from an experiment changes nothing while the modes are off.
+    run_ok(&env, &["--json", "settings", "set", "tempo", "unhurried"]);
+    let after = narrate();
+    assert_eq!(after["tempo"], "thoughtful");
+    let after = after["seconds"].as_f64().unwrap();
+    assert!((after - natural).abs() < 0.05, "{after} vs {natural}");
+    let listed = run_ok(&env, &["--json", "settings", "list"]);
+    assert!(!listed.to_string().contains("tempo_fine"), "{listed}");
+}
+
+#[test]
+fn tempo_modes_change_the_chapter_length_without_stretching() {
+    if !worker_available() {
+        return;
+    }
+    let mut env = TestEnv::new();
+    env.tempo_modes = true;
     let dir = make_project(&env, "tempo");
     let d = dir.to_string_lossy().into_owned();
-    run_ok(&env, &["--json", "--project", &d, "voice", "pick", "levi"]);
+    run_ok(
+        &env,
+        &["--json", "--project", &d, "voice", "pick", "seremet"],
+    );
     run_ok(
         &env,
         &["--json", "settings", "set", "advanced.chunk_chars", "40"],
@@ -1436,7 +1498,7 @@ fn tempo_modes_change_the_chapter_length_without_stretching() {
             "narrate",
             "sample",
             "--voice",
-            "levi",
+            "seremet",
             "--text",
             "Сервер перезапустился, и журнал снова чист.",
             "--out",

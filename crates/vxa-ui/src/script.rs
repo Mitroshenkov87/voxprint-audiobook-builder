@@ -256,12 +256,12 @@ mod tests {
     fn parses_a_script_file_shape() {
         let steps: Vec<ScriptStep> = serde_json::from_value(json!([
             {"cli": "project create", "args": {"dir": "/tmp/book", "title": "Book"}},
-            {"cli": "voice pick", "args": {"id": "levi"}},
+            {"cli": "voice pick", "args": {"id": "seremet"}},
         ]))
         .unwrap();
         assert_eq!(steps.len(), 2);
         assert_eq!(steps[0].cli, "project create");
-        assert_eq!(steps[1].args["id"], "levi");
+        assert_eq!(steps[1].args["id"], "seremet");
     }
 
     #[test]
@@ -295,12 +295,12 @@ mod tests {
 
     #[test]
     fn project_scoped_steps_default_to_the_current_project() {
-        let action = action_from_cli("voice pick", &json!({"id": "levi"}), &project()).unwrap();
+        let action = action_from_cli("voice pick", &json!({"id": "seremet"}), &project()).unwrap();
         let Action::VoicePick { dir, id } = action else {
             panic!("expected VoicePick");
         };
         assert_eq!(dir, project());
-        assert_eq!(id, "levi");
+        assert_eq!(id, "seremet");
 
         let action = action_from_cli(
             "chapters split",
@@ -325,7 +325,7 @@ mod tests {
     fn narrate_sample_requires_voice_text_and_out() {
         let action = action_from_cli(
             "narrate sample",
-            &json!({"voice": "levi", "text": "Привет.", "out": "/tmp/sample.wav"}),
+            &json!({"voice": "seremet", "text": "Привет.", "out": "/tmp/sample.wav"}),
             &project(),
         )
         .unwrap();
@@ -343,13 +343,15 @@ mod tests {
         };
         assert_eq!(language, None);
         assert_eq!(tempo, None);
-        assert_eq!(voice, "levi");
+        assert_eq!(voice, "seremet");
         assert_eq!(text, "Привет.");
         assert_eq!(model, None);
         assert_eq!(out, PathBuf::from("/tmp/sample.wav"));
         assert_eq!(preset, None);
 
-        assert!(action_from_cli("narrate sample", &json!({"voice": "levi"}), &project()).is_err());
+        assert!(
+            action_from_cli("narrate sample", &json!({"voice": "seremet"}), &project()).is_err()
+        );
     }
 
     #[test]
