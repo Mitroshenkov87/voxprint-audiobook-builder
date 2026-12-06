@@ -258,6 +258,7 @@ impl App {
                 PickFor::VoiceFile => self.add_voice_from(ctx, &path),
                 PickFor::Recording => {}
                 PickFor::QuickBook => self.quick_book(&path),
+                PickFor::BookText => self.import_book_text(&path),
                 PickFor::MdlPath => self.set_mdl = path.to_string_lossy().into_owned(),
                 PickFor::PythonPath => self.set_python = path.to_string_lossy().into_owned(),
                 PickFor::ModelsFolder => self.confirm_models_move(ctx, path),
