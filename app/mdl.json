@@ -1087,7 +1087,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
               "filename": "seremet.zip",
-              "revision": "main"
+              "revision": "2fb92975409681a26877c72670421db4f619f802"
             }
           ]
         }
@@ -1113,7 +1113,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
               "filename": "chulsky.zip",
-              "revision": "main"
+              "revision": "2fb92975409681a26877c72670421db4f619f802"
             }
           ]
         }
@@ -1139,7 +1139,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
               "filename": "tovarisch.zip",
-              "revision": "main"
+              "revision": "2fb92975409681a26877c72670421db4f619f802"
             }
           ]
         }
@@ -1165,7 +1165,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
               "filename": "ponomarenko.zip",
-              "revision": "main"
+              "revision": "2fb92975409681a26877c72670421db4f619f802"
             }
           ]
         }
@@ -1191,7 +1191,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
               "filename": "solokha.zip",
-              "revision": "main"
+              "revision": "2fb92975409681a26877c72670421db4f619f802"
             }
           ]
         }
@@ -1217,7 +1217,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
               "filename": "xenium5.zip",
-              "revision": "main"
+              "revision": "2fb92975409681a26877c72670421db4f619f802"
             }
           ]
         }
@@ -1243,7 +1243,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-en",
               "filename": "chenevert.zip",
-              "revision": "main"
+              "revision": "e94b4bf768a865defbe4bd6d199939cd9a6bcdc2"
             }
           ]
         }
@@ -1269,7 +1269,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-en",
               "filename": "gurzynski.zip",
-              "revision": "main"
+              "revision": "e94b4bf768a865defbe4bd6d199939cd9a6bcdc2"
             }
           ]
         }
@@ -1295,7 +1295,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-en",
               "filename": "tucker.zip",
-              "revision": "main"
+              "revision": "e94b4bf768a865defbe4bd6d199939cd9a6bcdc2"
             }
           ]
         }
@@ -1321,7 +1321,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-en",
               "filename": "neilson.zip",
-              "revision": "main"
+              "revision": "e94b4bf768a865defbe4bd6d199939cd9a6bcdc2"
             }
           ]
         }
@@ -1347,7 +1347,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-en",
               "filename": "carlyle.zip",
-              "revision": "main"
+              "revision": "e94b4bf768a865defbe4bd6d199939cd9a6bcdc2"
             }
           ]
         }
@@ -1373,7 +1373,7 @@
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-en",
               "filename": "smallheer.zip",
-              "revision": "main"
+              "revision": "e94b4bf768a865defbe4bd6d199939cd9a6bcdc2"
             }
           ]
         }
