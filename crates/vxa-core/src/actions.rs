@@ -1496,11 +1496,25 @@ fn run_training(
             data.insert("state".to_string(), json!("trained"));
             if let Some(package) = v.get("package").and_then(Value::as_str) {
                 let id = training::voice_id(&config.voice_name);
+                // The worker detects the recording's language (or takes it from the params); an English
+                // voice must not be registered as Russian.
+                let language = v
+                    .pointer("/meta/language")
+                    .and_then(Value::as_str)
+                    .filter(|l| !l.trim().is_empty())
+                    .unwrap_or("ru")
+                    .to_string();
+                let preview_text = if language == "ru" {
+                    "Добрый день. Это короткая проверка голоса."
+                } else {
+                    "Good afternoon. This is a short voice check."
+                }
+                .to_string();
                 let voice = crate::voices::Voice {
                     id: id.clone(),
                     name: config.voice_name.clone(),
                     gender: config.gender.clone(),
-                    language: "ru".to_string(),
+                    language,
                     kind: "lora".to_string(),
                     model_id: format!("user-{id}"),
                     base_model_id: config.base_model_id.clone(),
@@ -1514,7 +1528,7 @@ fn run_training(
                         .pointer("/meta/final_loss")
                         .and_then(Value::as_f64)
                         .unwrap_or(0.0),
-                    preview_text: "Добрый день. Это короткая проверка голоса.".to_string(),
+                    preview_text,
                     package: package.to_string(),
                 };
                 let entry = crate::voices::register_user_voice(&voice)?;

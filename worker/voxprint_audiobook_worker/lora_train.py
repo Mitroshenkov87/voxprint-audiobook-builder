@@ -103,7 +103,8 @@ def train_lora(params: dict[str, Any], cancel: threading.Event, progress: Progre
         centroid, centroid_clips = _centroid(hf, rows, device, dtype)
         spk = torch.from_numpy(centroid).to(device=device, dtype=dtype).unsqueeze(0)
         samples = _prepare(q, hf, rows, spk, device, cancel, progress)
-        ref = _pick_ref(rows)
+        # the main reference clip sets the voice's own (normal) tempo: a typical normal-tag clip when tagged
+        ref = (_pick_tag_ref(rows, "normal") if use_tempo else None) or _pick_ref(rows)
         result = _train(
             hf, samples, values, language, device, output_dir, cancel, progress, tempo_lr if use_tempo else None
         )
@@ -469,7 +470,7 @@ def _voice_json(voice_id: str, values, params, meta) -> dict[str, Any]:
         "schema": 3,
         "id": voice_id,
         "name": values["voice_name"],
-        "language": str(params.get("voice_language") or "ru"),
+        "language": str(params.get("voice_language") or meta.get("language") or "ru"),
         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "epochs": values["epochs"],
         "base_model": meta["model_name"],
