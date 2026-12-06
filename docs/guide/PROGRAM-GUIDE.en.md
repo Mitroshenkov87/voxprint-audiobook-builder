@@ -97,6 +97,7 @@ The app explains every problem in plain words and says what to do. The most comm
 - **Voice speed modes** (for example unhurried / calm / brisk). The narration model has no rate control, so each voice
   reads at its reader's natural pace. Speed modes may come with a future model that can control the reading rate.
 - **Finer voice settings.**
+- **Working chapter files saved as FLAC instead of WAV** (lossless, about half the disk space, no ffmpeg needed).
 
 ## Command line
 

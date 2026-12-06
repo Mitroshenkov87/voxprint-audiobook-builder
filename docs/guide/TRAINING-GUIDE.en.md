@@ -94,6 +94,7 @@ Share only voices whose owner agrees.
   Today the voice reads at its natural pace: the narration model has no rate control. The blocks are kept so your
   recording is ready if a future model brings speed modes.
 - **Finer voice settings.**
+- **Working chapter files saved as FLAC instead of WAV** (lossless, about half the disk space, no ffmpeg needed).
 
 ## Command line
 
