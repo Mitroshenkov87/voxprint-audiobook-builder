@@ -131,18 +131,15 @@ impl WorkerClient {
             }
         }
 
-        let mdl_tmp = match paths::mdl_json_path() {
-            Some(path) => {
-                cmd.env("VXA_MDL_JSON", path);
-                None
-            }
-            None => {
-                let tmp = std::env::temp_dir().join(format!("vxa-mdl-{}.json", std::process::id()));
-                std::fs::write(&tmp, paths::EMBEDDED_MDL_JSON)
-                    .map_err(|e| WorkerError::failed(format!("cannot write temp manifest: {e}")))?;
-                cmd.env("VXA_MDL_JSON", &tmp);
-                Some(tmp)
-            }
+        let mdl_tmp = if let Some(path) = paths::mdl_json_path() {
+            cmd.env("VXA_MDL_JSON", path);
+            None
+        } else {
+            let tmp = std::env::temp_dir().join(format!("vxa-mdl-{}.json", std::process::id()));
+            std::fs::write(&tmp, paths::EMBEDDED_MDL_JSON)
+                .map_err(|e| WorkerError::failed(format!("cannot write temp manifest: {e}")))?;
+            cmd.env("VXA_MDL_JSON", &tmp);
+            Some(tmp)
         };
 
         let mut child = cmd
@@ -258,8 +255,7 @@ impl WorkerClient {
                 code: result
                     .get("code")
                     .and_then(Value::as_i64)
-                    .map(|c| c as i32)
-                    .unwrap_or(2),
+                    .map_or(2, |c| c as i32),
                 message: result
                     .get("message")
                     .and_then(Value::as_str)
@@ -360,12 +356,11 @@ fn reader_loop(
                 engines: v
                     .get("engines")
                     .and_then(Value::as_array)
-                    .map(|a| {
+                    .map_or_default(|a| {
                         a.iter()
                             .filter_map(|e| e.as_str().map(str::to_string))
                             .collect()
-                    })
-                    .unwrap_or_default(),
+                    }),
                 devices: v.get("devices").cloned().unwrap_or(Value::Array(vec![])),
             };
             if let Some(tx) = hello_tx.take() {

@@ -103,6 +103,71 @@ impl App {
                 ui,
                 t("Fast is good for checking a chapter; Best takes about three times longer."),
             );
+            let models = [
+                Entry::new("auto".to_string(), t("Automatic")),
+                Entry::new("base".to_string(), t("Base model")),
+                Entry::new("ru".to_string(), t("Russian model")),
+            ];
+            Field::new(t("Narration model"))
+                .layout(FieldLayout::Above)
+                .show(ui, |ui, _| {
+                    Select::new(
+                        t("Narration model"),
+                        Bind::bound(&mut self.set_tts_model),
+                        &models,
+                    )
+                    .show(ui);
+                });
+            kit::hint(
+                ui,
+                t("Automatic: Russian text uses the optional Russian model when it is installed, everything else the base model. A book can choose its own."),
+            );
+            Field::new(t("Pace"))
+                .layout(FieldLayout::Above)
+                .show(ui, |ui, _| {
+                    TextField::new(t("Pace"), Bind::bound(&mut self.set_pace))
+                        .sizing(Sizing::FillWidth)
+                        .show(ui);
+                });
+            kit::hint(
+                ui,
+                t("Speaking pace from 0.75 (slower) to 1.25 (faster); 1.0 is as generated."),
+            );
+            Field::new(t("Pause between sentences, ms"))
+                .layout(FieldLayout::Above)
+                .show(ui, |ui, _| {
+                    TextField::new(
+                        t("Pause between sentences, ms"),
+                        Bind::bound(&mut self.set_pause_sentence),
+                    )
+                    .sizing(Sizing::FillWidth)
+                    .show(ui);
+                });
+            kit::hint(
+                ui,
+                t("Silence from the end of one sentence to the start of the next. Shorter pauses after commas, colons and dashes follow from it."),
+            );
+            Field::new(t("Pause between paragraphs, ms"))
+                .layout(FieldLayout::Above)
+                .show(ui, |ui, _| {
+                    TextField::new(
+                        t("Pause between paragraphs, ms"),
+                        Bind::bound(&mut self.set_pause_paragraph),
+                    )
+                    .sizing(Sizing::FillWidth)
+                    .show(ui);
+                });
+            Field::new(t("Seed"))
+                .layout(FieldLayout::Above)
+                .show(ui, |ui, _| {
+                    TextField::new(t("Seed"), Bind::bound(&mut self.set_seed))
+                        .sizing(Sizing::FillWidth)
+                        .show(ui);
+                });
+            kit::hint(
+                ui,
+                t("Random gives a new take every time (the result shows the seed used); a number repeats the same take."),
+            );
             let engines: Vec<Entry<String>> = ENGINES
                 .iter()
                 .map(|e| Entry::new((*e).to_string(), *e))
@@ -213,13 +278,17 @@ impl App {
         let current = |key: &str| {
             self.settings
                 .get(key)
-                .map(String::as_str)
-                .unwrap_or_default()
+                .map_or_default(String::as_str)
                 .to_string()
         };
         let mut changed = Vec::new();
         for (key, edit) in [
             ("preset", &self.set_preset),
+            ("tts_model", &self.set_tts_model),
+            ("pace", &self.set_pace),
+            ("pause_sentence_ms", &self.set_pause_sentence),
+            ("pause_paragraph_ms", &self.set_pause_paragraph),
+            ("seed", &self.set_seed),
             ("engine", &self.set_engine),
             ("device", &self.set_device),
             ("gpu_backend", &self.set_gpu_backend),

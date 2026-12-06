@@ -1,7 +1,7 @@
 //! Voice training: config file, dry-run start, status.
 //!
 //! `start --dry-run` asks the worker to validate and plan; `start` runs a
-//! real LoRA training (worker op `train`, needs CUDA) into
+//! real `LoRA` training (worker op `train`, needs CUDA) into
 //! `<project>/trained/<voice id>/`.
 
 use std::path::{Path, PathBuf};

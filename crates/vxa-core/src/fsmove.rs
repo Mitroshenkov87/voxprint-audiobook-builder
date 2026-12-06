@@ -76,8 +76,7 @@ fn move_one(
     }
     let name = src
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|n| n.to_string_lossy().into_owned());
     if dst.exists() {
         report.skipped += 1;
         *done += size * 2;
@@ -183,8 +182,7 @@ fn copy_verify_delete(
 fn part_path(dst: &Path) -> PathBuf {
     let mut name = dst
         .file_name()
-        .map(|n| n.to_os_string())
-        .unwrap_or_default();
+        .map_or_default(std::ffi::OsStr::to_os_string);
     name.push(".part");
     dst.with_file_name(name)
 }
@@ -247,8 +245,7 @@ pub fn move_tree(
             let (source, target) = (from.join(relative), to.join(relative));
             let name = relative
                 .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|n| n.to_string_lossy().into_owned());
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;
             }
@@ -291,8 +288,10 @@ pub fn move_tree(
 }
 
 fn list_files(root: &Path, dir: &Path, out: &mut Vec<(PathBuf, u64)>) -> Result<()> {
-    let mut entries: Vec<_> = std::fs::read_dir(dir)?.filter_map(|e| e.ok()).collect();
-    entries.sort_by_key(|e| e.file_name());
+    let mut entries: Vec<_> = std::fs::read_dir(dir)?
+        .filter_map(std::result::Result::ok)
+        .collect();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
     for entry in entries {
         let path = entry.path();
         let meta = entry.metadata()?;
@@ -309,7 +308,7 @@ fn list_files(root: &Path, dir: &Path, out: &mut Vec<(PathBuf, u64)>) -> Result<
 /// Remove empty folders under `dir`, deepest first, and `dir` too when empty.
 fn prune_empty(dir: &Path) {
     if let Ok(entries) = std::fs::read_dir(dir) {
-        for entry in entries.filter_map(|e| e.ok()) {
+        for entry in entries.filter_map(std::result::Result::ok) {
             if entry.path().is_dir() {
                 prune_empty(&entry.path());
             }
@@ -355,8 +354,7 @@ pub fn copy_move_file(src: &Path, dst: &Path, cancel: &AtomicBool) -> Result<Mov
     let mut done = 0;
     let name = src
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|n| n.to_string_lossy().into_owned());
     copy_verify_delete(
         src,
         dst,

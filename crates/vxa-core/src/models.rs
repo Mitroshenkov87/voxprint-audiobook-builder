@@ -1,7 +1,7 @@
 //! Model catalog (`app/mdl.json`), install state from the blob store, and
 //! per-feature requirement resolution.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -86,7 +86,7 @@ impl Model {
         self.files.iter().map(|f| f.size).sum()
     }
 
-    /// Human-facing name (label, falling back to display_name, then id).
+    /// Human-facing name (label, falling back to `display_name`, then id).
     pub fn display(&self) -> &str {
         if !self.label.is_empty() {
             &self.label
@@ -198,6 +198,18 @@ pub fn needs_in(feature: &str, blobs: &Path) -> Result<Needs> {
 }
 
 fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
+    // `a+b`: the parts of both features, each model once.
+    if feature.contains('+') {
+        let mut ids: Vec<String> = Vec::new();
+        for part in feature.split('+') {
+            for id in feature_model_ids(part)? {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+        return Ok(ids);
+    }
     if let Some(voice_id) = feature
         .strip_prefix("narrate:")
         .or_else(|| feature.strip_prefix("voice:"))
@@ -221,6 +233,10 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
                 format!("llama-cpp-{backend}"),
             ])
         }
+        crate::tts_model::RU_FEATURE => Ok(vec![
+            crate::tts_model::RU_MODEL.to_string(),
+            crate::tts_model::STRESS_DATA.to_string(),
+        ]),
         "all-ready-voices" => {
             let mut ids = vec!["qwen3-tts-1.7b-base".to_string()];
             for voice in voices::catalog()? {
@@ -231,14 +247,9 @@ fn feature_model_ids(feature: &str) -> Result<Vec<String>> {
             Ok(ids)
         }
         other => Err(VxaError::usage(format!(
-            "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm, llm:<cuda|vulkan|cpu> or all-ready-voices)"
+            "unknown feature: {other} (expected narrate:<voice>, voice:<id>, llm, llm:<cuda|vulkan|cpu>, russian or all-ready-voices)"
         ))),
     }
-}
-
-/// Blob path of a file's sha (exposed for the worker-side symlink view).
-pub fn blob_path(sha256: &str) -> PathBuf {
-    paths::blobs_dir().join(sha256)
 }
 
 #[cfg(test)]
@@ -248,7 +259,7 @@ mod tests {
     #[test]
     fn catalog_loads() {
         let models = catalog().unwrap();
-        assert_eq!(models.len(), 11);
+        assert_eq!(models.len(), 13);
         let base = get("qwen3-tts-1.7b-base").unwrap();
         assert_eq!(base.license, "Apache-2.0");
         assert!(base.size() > 4_000_000_000);

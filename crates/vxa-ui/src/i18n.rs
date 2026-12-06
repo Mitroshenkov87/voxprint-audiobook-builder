@@ -110,8 +110,8 @@ const CORE_MESSAGES: &[&str] = &[
     "split into {} chapters",
     "picked voice {} ({})",
     "preview of {} written to {}",
-    "sample written to {} ({} s)",
-    "chapter {} narrated ({} chunks, {} cached, {} s)",
+    "sample written to {} ({} s, seed {})",
+    "chapter {} narrated ({} chunks, {} cached, {} s, seed {})",
     "book narrated: {} chapters, {} s total",
     "exported {} chapters to {} ({})",
     "{}: everything is installed",
@@ -166,6 +166,16 @@ const CORE_MESSAGES: &[&str] = &[
     "dataset_dir must not be empty",
     "voice_name must not be empty",
     "unknown setting key: {}",
+    "the Russian model is not installed (download it: voxprint-audiobook model download {} {})",
+    "Russian text, but the optional Russian model is not installed: using the base model (get it: voxprint-audiobook model download {} {})",
+    "no stress overrides",
+    "stress set: {} -> {}",
+    "removed stress word {}",
+    "{} is not in the stress dictionary",
+    "the word and its stressed form must not be empty",
+    "'+' must stand right before the stressed vowel",
+    "the acute mark must follow a vowel",
+    "the word has no vowel",
 ];
 
 /// Messages that are a count and a noun ("3 voices"): the first value is a number.
@@ -218,7 +228,7 @@ pub fn localize(message: &str) -> String {
         let Some(text) = ru(template) else { continue };
         let args: Vec<String> = if template == "cleared the cache ({} bytes)" {
             args.iter()
-                .map(|a| a.parse().map(bytes).unwrap_or_else(|_| (*a).to_string()))
+                .map(|a| a.parse().map_or_else(|_| (*a).to_string(), bytes))
                 .collect()
         } else {
             args.iter().map(|a| (*a).to_string()).collect()
@@ -256,8 +266,14 @@ include!("i18n_ru.rs");
 mod tests {
     use super::*;
 
+    /// The language is process-wide: tests that switch it run one at a time.
+    static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn placeholders_fill_in_order_and_missing_keys_fall_back_to_english() {
+        let _guard = LANG_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         set_lang(Lang::En);
         assert_eq!(tf("{} of {}", &[&1, &3]), "1 of 3");
         assert_eq!(t("no such key in the table"), "no such key in the table");
@@ -273,6 +289,9 @@ mod tests {
 
     #[test]
     fn core_messages_are_localized_and_unknown_ones_stay_english() {
+        let _guard = LANG_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         set_lang(Lang::Ru);
         assert_eq!(
             localize("split into 3 chapters"),

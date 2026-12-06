@@ -39,6 +39,26 @@
       "used": "downloaded"
     },
     {
+      "id": "qwen3-tts-ru-stress",
+      "name": "Qwen3-TTS-12Hz-1.7B Russian stress model (shib79/qwen3-tts-12hz-1.7b-ru-stress-cf)",
+      "group": "models",
+      "purpose": "Optional Russian narration model that follows stress marks. Downloaded on request through VOXPrint MDL (the app offers it for Russian books); never installed by default.",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/shib79/qwen3-tts-12hz-1.7b-ru-stress-cf",
+      "note": "A fine-tune of Qwen3-TTS-12Hz-1.7B-Base (Apache-2.0, Alibaba Cloud / Qwen team) by the model's author; the author's card also uses the id siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf. Used unmodified at commit 66338b83519a05e3d4f923e0f9b4cd2ce686f138; our own Hugging Face mirror is tried first. The author's card lists the training data: Russian LibriSpeech (CC-BY-4.0), phrases voiced with ESpeech-TTS-1 RL-V2 (Apache-2.0), and book texts from a dataset that declares no licence, and advises checking that before commercial use. Only the runtime files are used; the author's evaluation detector (trained with audio from a TTS under non-commercial terms) and scripts are not downloaded or shipped by this program.",
+      "used": "downloaded-on-demand"
+    },
+    {
+      "id": "ruaccent-data",
+      "name": "RUAccent stress data (ruaccent/accentuator, turbo2)",
+      "group": "models",
+      "purpose": "Optional data of the automatic Russian stress marker, downloaded together with the Russian model through VOXPrint MDL.",
+      "license": "MIT",
+      "url": "https://huggingface.co/ruaccent/accentuator",
+      "note": "Copyright Den4ik (Den4ikAI). Used unmodified at commit b78ae5ea1e62beaf138bed1865cd8c3b0b5ca855; our own Hugging Face mirror is tried first.",
+      "used": "downloaded-on-demand"
+    },
+    {
       "id": "gemma-huihui",
       "name": "Huihui Gemma 4 12B abliterated Q4_K_M (GGUF)",
       "group": "models",
@@ -125,6 +145,16 @@
       "purpose": "Qwen3-TTS model code used by the Python worker.",
       "license": "Apache-2.0",
       "url": "https://github.com/QwenLM/Qwen3-TTS",
+      "used": "bundled-with-worker"
+    },
+    {
+      "id": "ruaccent",
+      "name": "RUAccent 1.6.0 (with razdel)",
+      "group": "python",
+      "purpose": "Automatic Russian stress marking for the Russian narration model; runs in the worker on the CPU.",
+      "license": "MIT",
+      "url": "https://github.com/Den4ikAI/ruaccent",
+      "note": "Copyright Den4ik (Den4ikAI). Pulls in razdel (MIT, Natasha project) for sentence and word splitting. Its data comes from the MDL store, not from the package or the Hugging Face cache.",
       "used": "bundled-with-worker"
     },
     {

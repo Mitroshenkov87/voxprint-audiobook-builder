@@ -7,6 +7,8 @@
 use craft_theme::TypeRole;
 use craft_theme::variant::Tone;
 use craft_ui::buttons::Button;
+use craft_ui::choice::Checkbox;
+use craft_ui::contract::Bind;
 use craft_ui::contract::{Props as _, Show as _, ShowContainer as _};
 use craft_ui::display::Progress;
 use craft_ui::display::{Divider, Shade, Text};
@@ -28,6 +30,8 @@ const DISK_MARGIN: u64 = 2_000_000_000;
 /// What a model card asked for.
 enum ModelCmd {
     Download(String),
+    /// The optional Russian narration (model + stress data), both parts at once.
+    DownloadRussian,
     Cancel,
     Delete(String, String),
     Show(String),
@@ -38,6 +42,11 @@ enum ModelCmd {
 fn needed(row: &ModelRow, ready_voice_models: &[&str]) -> bool {
     row.id == vxa_core::training::DEFAULT_BASE_MODEL
         || ready_voice_models.contains(&row.id.as_str())
+}
+
+/// The two parts of the optional Russian narration.
+fn is_russian_part(id: &str) -> bool {
+    id == vxa_core::tts_model::RU_MODEL || id == vxa_core::tts_model::STRESS_DATA
 }
 
 impl App {
@@ -102,6 +111,8 @@ impl App {
             }
         }
 
+        self.download_list_card(ui, missing, queued);
+
         let mut show_store = false;
         card_stack("disk").show(ui, |ui, _| {
             kit::row(ui, |ui| {
@@ -157,7 +168,8 @@ impl App {
             }
             kit::section(ui, title);
             kit::grid(ui, &rows, 340.0, 2, |ui, _, row| {
-                if let Some(c) = model_card(ui, row, self.download.as_ref(), room) {
+                let optional = !needed(row, &ready_models);
+                if let Some(c) = model_card(ui, row, self.download.as_ref(), room, optional) {
                     cmd = Some(c);
                 }
             });
@@ -165,6 +177,9 @@ impl App {
         self.models = models;
         match cmd {
             Some(ModelCmd::Download(id)) => self.download_model(&id),
+            Some(ModelCmd::DownloadRussian) => {
+                self.queue_needs_dialog(vxa_core::tts_model::RU_FEATURE);
+            }
             Some(ModelCmd::Cancel) => self.dispatcher.cancel(),
             Some(ModelCmd::Delete(id, label)) => self.open_remove_dialog(ui.ctx(), id, label),
             Some(ModelCmd::Show(id)) => {
@@ -189,7 +204,15 @@ fn model_card(
     row: &ModelRow,
     download: Option<&DownloadTrack>,
     room: bool,
+    optional: bool,
 ) -> Option<ModelCmd> {
+    let download_cmd = |id: &str| {
+        if is_russian_part(id) {
+            ModelCmd::DownloadRussian
+        } else {
+            ModelCmd::Download(id.to_string())
+        }
+    };
     let mut cmd = None;
     let installed = row.state == "installed";
     let active = download.filter(|d| d.id == row.id);
@@ -201,7 +224,18 @@ fn model_card(
             .shade(Shade::Muted)
             .show(ui);
         kit::row(ui, |ui| {
-            kit::badge(ui, &fmt_bytes(row.size), Tone::Neutral);
+            if optional {
+                kit::badge(ui, t("Optional"), Tone::Accent);
+            }
+            kit::badge(
+                ui,
+                &fmt_bytes(if row.missing > 0 {
+                    row.missing
+                } else {
+                    row.size
+                }),
+                Tone::Neutral,
+            );
             kit::badge(
                 ui,
                 row.licence_tag.as_deref().unwrap_or(&row.license),
@@ -281,7 +315,7 @@ fn model_card(
                     .show(ui)
                     .clicked()
                 {
-                    cmd = Some(ModelCmd::Download(row.id.clone()));
+                    cmd = Some(download_cmd(&row.id));
                 }
             });
         } else {
@@ -297,7 +331,7 @@ fn model_card(
                     .show(ui)
                     .clicked()
                 {
-                    cmd = Some(ModelCmd::Download(row.id.clone()));
+                    cmd = Some(download_cmd(&row.id));
                 }
             });
         }
@@ -315,7 +349,7 @@ fn model_card(
             .show(ui)
             .ran
         {
-            cmd = Some(ModelCmd::Download(row.id.clone()));
+            cmd = Some(download_cmd(&row.id));
         }
         if active.is_some() && MenuItem::new(t("Cancel download")).show(ui).ran {
             cmd = Some(ModelCmd::Cancel);
@@ -339,4 +373,86 @@ fn model_card(
         }
     });
     cmd
+}
+
+impl App {
+    /// The download list: what narration needs (ticked, fixed) and the optional
+    /// Russian narration (unticked until chosen), with one button.
+    fn download_list_card(&mut self, ui: &mut Ui, missing_needed: u64, queued: bool) {
+        let russian_bytes: u64 = self
+            .models
+            .iter()
+            .filter(|m| is_russian_part(&m.id) && m.state != "installed")
+            .map(|m| m.missing)
+            .sum();
+        let russian_listed = self.models.iter().any(|m| is_russian_part(&m.id));
+        if !russian_listed || russian_bytes == 0 {
+            self.pick_russian = false;
+            return;
+        }
+        let mut go = false;
+        let mut pick = self.pick_russian;
+        let free = vxa_core::paths::free_space(&vxa_core::paths::models_dir());
+        let wanted = missing_needed + if pick { russian_bytes } else { 0 };
+        let fits = free.is_none_or(|free| free >= wanted + DISK_MARGIN);
+        card_stack("download-list").show(ui, |ui, _| {
+            kit::card_title(ui, t("What to download"));
+            kit::hint(
+                ui,
+                t("Tick the optional parts you want. You can also download them later, one by one, from the cards below."),
+            );
+            if missing_needed > 0 {
+                kit::row(ui, |ui| {
+                    let mut fixed = true;
+                    Checkbox::new(Bind::bound(&mut fixed))
+                        .label(t("Narrator and ready voices"))
+                        .enabled(false)
+                        .show(ui);
+                    kit::badge(ui, t("Needed"), Tone::Warn);
+                    kit::badge(ui, &fmt_bytes(missing_needed), Tone::Neutral);
+                });
+            }
+            kit::row(ui, |ui| {
+                Checkbox::new(Bind::bound(&mut pick))
+                    .label(t("Russian narration (follows stress marks)"))
+                    .show(ui);
+                kit::badge(ui, t("Optional"), Tone::Accent);
+                kit::badge(ui, &fmt_bytes(russian_bytes), Tone::Neutral);
+            });
+            kit::row(ui, |ui| {
+                go = Button::new(t("Download selected"))
+                    .icon(icon("arrow_down"))
+                    .variant(Variant::PRIMARY)
+                    .enabled(fits && !queued && (pick || missing_needed > 0))
+                    .tooltip(if fits {
+                        t("Download the ticked items")
+                    } else {
+                        t("Not enough free space")
+                    })
+                    .show(ui)
+                    .clicked();
+            });
+        });
+        self.pick_russian = pick;
+        if go {
+            let feature = match (missing_needed > 0, pick) {
+                (true, true) => "all-ready-voices+russian",
+                (true, false) => "all-ready-voices",
+                (false, _) => vxa_core::tts_model::RU_FEATURE,
+            };
+            self.queue_needs_dialog(feature);
+        }
+    }
+
+    /// Read what `feature` still needs and open the download confirmation.
+    pub(crate) fn queue_needs_dialog(&mut self, feature: &str) {
+        self.queue.push_back((
+            Action::ModelNeeds {
+                feature: feature.to_string(),
+            },
+            Purpose::ConfirmNeeds {
+                feature: feature.to_string(),
+            },
+        ));
+    }
 }
