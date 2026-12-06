@@ -70,12 +70,12 @@
     },
     {
       "id": "llama.cpp",
-      "name": "llama.cpp (build b11476, CUDA / Vulkan / CPU; Linux and Windows)",
+      "name": "llama.cpp (build b13028, CUDA / Vulkan / CPU; Linux and Windows)",
       "group": "runtimes",
       "purpose": "Runs the optional GGUF text model. The matching runtime (Linux tarball or Windows zip) is downloaded through MDL and unpacked into the app cache.",
       "license": "MIT",
       "url": "https://github.com/ggml-org/llama.cpp",
-      "note": "Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified. The Windows zips also carry the LLVM OpenMP runtime (Apache-2.0 WITH LLVM-exception, licence file inside the zip); the Windows CUDA runtime adds NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-13.4-x64.zip from the same llama.cpp release), redistributable under the NVIDIA CUDA Toolkit EULA, downloaded only on request.",
+      "note": "Copyright the ggml authors. Licence text: licenses/llama.cpp.txt. Official release binaries, used unmodified. The Windows zips also carry the LLVM OpenMP runtime (Apache-2.0 WITH LLVM-exception, licence file inside the zip); the Windows CUDA runtime adds NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-13.5-x64.zip from the same llama.cpp release), redistributable under the NVIDIA CUDA Toolkit EULA, downloaded only on request.",
       "used": "downloaded-on-demand"
     },
     {
