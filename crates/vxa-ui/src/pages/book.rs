@@ -437,10 +437,16 @@ impl App {
             .iter()
             .filter(|voice| voice.ready)
             .map(|voice| {
-                Entry::new(
-                    voice.id.clone(),
-                    format!("{} · {}", voice.name, gender_label(&voice.gender)),
-                )
+                let mut label = format!(
+                    "{} · {} · {}",
+                    voice.name,
+                    gender_label(&voice.gender),
+                    voice.language
+                );
+                if let Some(pace) = super::voices::pace_label(&voice.pace) {
+                    label = format!("{label} · {pace}");
+                }
+                Entry::new(voice.id.clone(), label)
             })
             .collect();
         let mut listen = false;
@@ -654,23 +660,27 @@ impl App {
                     );
                 }
             }
-            let before = self.set_tempo.clone();
-            Segmented::new(
-                t("Tempo"),
-                Bind::bound(&mut self.set_tempo),
-                &super::tempo_entries(),
-            )
-            .show(ui);
-            if self.set_tempo != before {
-                actions.push((
-                    Action::SettingsSet {
-                        key: "tempo".to_string(),
-                        value: self.set_tempo.clone(),
-                    },
-                    Purpose::AfterSettingsChange,
-                ));
+            // Tempo modes are experimental (VXA_TEMPO_MODES=1): voices read at
+            // their natural pace until the base model has rate control.
+            if vxa_core::settings::tempo_modes_enabled() {
+                let before = self.set_tempo.clone();
+                Segmented::new(
+                    t("Tempo"),
+                    Bind::bound(&mut self.set_tempo),
+                    &super::tempo_entries(),
+                )
+                .show(ui);
+                if self.set_tempo != before {
+                    actions.push((
+                        Action::SettingsSet {
+                            key: "tempo".to_string(),
+                            value: self.set_tempo.clone(),
+                        },
+                        Purpose::AfterSettingsChange,
+                    ));
+                }
+                kit::hint(ui, super::tempo_hint());
             }
-            kit::hint(ui, super::tempo_hint());
             kit::row(ui, |ui| {
                 let idle = narrating.is_none() && !self.chapters.is_empty();
                 let label = match n {

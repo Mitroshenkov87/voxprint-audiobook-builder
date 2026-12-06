@@ -19,7 +19,7 @@ try {
     $list = (& $cli --json model list | Select-Object -Last 1) | ConvertFrom-Json
     if (-not $list.ok) { throw "model list not ok: $list" }
     $text = 'Добрый день. Это проверка.'
-    $out = (& $cli --engine mock --json narrate sample --voice levi --text $text --out (Join-Path $tmp 'cli.wav') | Select-Object -Last 1)
+    $out = (& $cli --engine mock --json narrate sample --voice seremet --text $text --out (Join-Path $tmp 'cli.wav') | Select-Object -Last 1)
     Write-Host $out
     if ($LASTEXITCODE -ne 0) { throw 'CLI narrate sample failed' }
 
@@ -27,8 +27,8 @@ try {
     $uiWav = (Join-Path $tmp 'ui.wav') -replace '\\', '/'
     $steps = @(
         @{ cli = 'project create'; args = @{ dir = ($proj -replace '\\', '/'); title = 'Smoke' } },
-        @{ cli = 'voice pick'; args = @{ id = 'miriam' } },
-        @{ cli = 'narrate sample'; args = @{ voice = 'miriam'; text = $text; out = $uiWav } }
+        @{ cli = 'voice pick'; args = @{ id = 'solokha' } },
+        @{ cli = 'narrate sample'; args = @{ voice = 'solokha'; text = $text; out = $uiWav } }
     )
     $script = Join-Path $tmp 'script.json'
     [IO.File]::WriteAllText($script, ($steps | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))

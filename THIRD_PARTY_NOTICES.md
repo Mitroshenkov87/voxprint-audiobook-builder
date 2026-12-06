@@ -65,55 +65,103 @@ into `licenses/rust-crates.md`.
 * Status: downloaded on request
 * Note: Base model: Gemma 4 12B Instruct by Google DeepMind (https://huggingface.co/google/gemma-4-12B-it, also Apache-2.0; see https://ai.google.dev/gemma/docs/gemma_4_license). Abliteration: huihui-ai/Huihui-gemma-4-12B-it-abliterated. GGUF quantization: mradermacher, revision a1aefdaefe83e63588bab0d7850d968955e58b75. Used unmodified. This is not the official Unsloth GGUF of the stock instruct model.
 
-## Voices (CC0-1.0, from voxprint-voices-ru)
+## Voices (CC0-1.0, from voxprint-voices-ru and voxprint-voices-en)
 
-### Levi
-
-* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
-* Licence: CC0-1.0
-* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
-* Status: downloaded on request
-* Note: Reader: Виталий (LibriVox).
-
-### Natan
+### Seremet
 
 * Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
 * Status: downloaded on request
-* Note: Reader: Victor Seremet (LibriVox).
+* Note: Reader: Victor Seremet (LibriVox), public-domain recording https://librivox.org/childhood-2-by-leo-tolstoy/.
 
-### Miriam
+### Chulsky
+
+* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: Mark Chulsky (LibriVox), public-domain recording https://librivox.org/yuletide-stories-by-nikolai-leskov/.
+
+### Tovarisch
+
+* Purpose: Ready Russian male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
+* Status: downloaded on request
+* Note: Reader: tovarisch (LibriVox), public-domain recording https://librivox.org/zapiski-ohotnika-by-ivan-turgenev/.
+
+### Ponomarenko
 
 * Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
 * Status: downloaded on request
-* Note: Reader: Maya S (LibriVox).
+* Note: Reader: Hanna Ponomarenko (LibriVox), public-domain recording https://librivox.org/russian-fairy-tales-3-by-alexander-nikolayevich-afanasyev/.
 
-### Noa
+### Solokha
 
 * Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
 * Status: downloaded on request
-* Note: Reader: Hanna Ponomarenko (LibriVox).
+* Note: Reader: Anastasiia Solokha (LibriVox), public-domain recording https://librivox.org/stepnyia-skazki-by-grigory-danilevsky/.
 
-### Shimon
+### Xenium
 
-* Purpose: Russian male voice in the catalog (not marked ready).
+* Purpose: Ready Russian female voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
 * Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
-* Status: in the voice catalog
-* Note: Reader: Create (LibriVox). Listed in app/voices.json; not a ready voice yet.
+* Status: downloaded on request
+* Note: Reader: Xenium5 (LibriVox), public-domain recording https://librivox.org/belkin-tales-by-alexander-pushkin/.
 
-### Rivka
+### Chenevert
 
-* Purpose: Russian female voice in the catalog (not marked ready).
+* Purpose: Ready English male voice (LoRA on Qwen3-TTS).
 * Licence: CC0-1.0
-* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-ru>
-* Status: in the voice catalog
-* Note: Reader: Irina Grinberg (LibriVox). Listed in app/voices.json; not a ready voice yet.
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Phil Chenevert (LibriVox), public-domain recording https://librivox.org/the-scarecrow-of-oz-by-l-frank-baum/.
+
+### Gurzynski
+
+* Purpose: Ready English male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Dan Gurzynski (LibriVox), public-domain recording https://librivox.org/the-book-of-dreams-and-ghosts-by-andrew-lang/.
+
+### Tucker
+
+* Purpose: Ready English male voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Ben Tucker (LibriVox), public-domain recording https://librivox.org/incredible-adventures-by-algernon-blackwood/.
+
+### Neilson
+
+* Purpose: Ready English female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Lynda Marie Neilson (LibriVox), public-domain recording https://librivox.org/the-history-of-lady-barton-by-elizabeth-griffith/.
+
+### Carlyle
+
+* Purpose: Ready English female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: Rosslyn Carlyle (LibriVox), public-domain recording https://librivox.org/a-little-candy-book-for-a-little-girl-by-amy-lane-waterman/.
+
+### Smallheer
+
+* Purpose: Ready English female voice (LoRA on Qwen3-TTS).
+* Licence: CC0-1.0
+* Project: <https://huggingface.co/Mitroshenkov87/voxprint-voices-en>
+* Status: downloaded on request
+* Note: Reader: J. M. Smallheer (LibriVox), public-domain recording https://librivox.org/lady-molly-of-scotland-yard-by-baroness-orczy/.
 
 ## Runtimes (downloaded through MDL)
 

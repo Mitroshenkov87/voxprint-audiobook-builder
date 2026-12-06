@@ -1068,156 +1068,312 @@
       ]
     },
     {
-      "id": "voice-levi",
-      "display_name": "Levi",
-      "version": "1",
+      "id": "voice-seremet",
+      "display_name": "Seremet",
+      "version": "2",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "Levi",
-      "purpose": "Ready male Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "label": "Seremet",
+      "purpose": "Ready male Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
         {
-          "path": "voices/levi.zip",
-          "size": 53227088,
-          "sha256": "45d649f2665a0a98a7a69e6694e279745e2d9469245470f6681464fd02744ea3",
+          "path": "voices/seremet.zip",
+          "size": 54515646,
+          "sha256": "297ea5d1b2e71e588a37e89f99753e72746b67a44f81cd6fef8616f801e6003d",
           "mirrors": [
             {
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
-              "filename": "levi.zip",
-              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+              "filename": "seremet.zip",
+              "revision": "main"
             }
           ]
         }
       ]
     },
     {
-      "id": "voice-natan",
-      "display_name": "Natan",
-      "version": "1",
+      "id": "voice-chulsky",
+      "display_name": "Chulsky",
+      "version": "2",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "Natan",
-      "purpose": "Ready male Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "label": "Chulsky",
+      "purpose": "Ready male Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
         {
-          "path": "voices/natan.zip",
-          "size": 53227360,
-          "sha256": "b4f3bc838a8c5f690dbf29d98f954a59ad45d00ba2c1c8552bd129dcb7ded064",
+          "path": "voices/chulsky.zip",
+          "size": 54301659,
+          "sha256": "aa7a8ce267d20012e328681853874c3d8b87f56161cd88bbd39e720d22b30ec7",
           "mirrors": [
             {
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
-              "filename": "natan.zip",
-              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+              "filename": "chulsky.zip",
+              "revision": "main"
             }
           ]
         }
       ]
     },
     {
-      "id": "voice-shimon",
-      "display_name": "Shimon",
-      "version": "1",
+      "id": "voice-tovarisch",
+      "display_name": "Tovarisch",
+      "version": "2",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "Shimon",
-      "purpose": "Ready male Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "label": "Tovarisch",
+      "purpose": "Ready male Russian voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
         {
-          "path": "voices/shimon.zip",
-          "size": 53178740,
-          "sha256": "2470359629daadd3bbffaf813efe0e22d4782eb5431e9e1d33b6e683b2fadcee",
+          "path": "voices/tovarisch.zip",
+          "size": 54247267,
+          "sha256": "125e3d2f51025b08d0439b15ed7ae0e2ad676939419a4a94333edec03c7210a9",
           "mirrors": [
             {
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
-              "filename": "shimon.zip",
-              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+              "filename": "tovarisch.zip",
+              "revision": "main"
             }
           ]
         }
       ]
     },
     {
-      "id": "voice-miriam",
-      "display_name": "Miriam",
-      "version": "1",
+      "id": "voice-ponomarenko",
+      "display_name": "Ponomarenko",
+      "version": "2",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "Miriam",
-      "purpose": "Ready female Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "label": "Ponomarenko",
+      "purpose": "Ready female Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
         {
-          "path": "voices/miriam.zip",
-          "size": 53215075,
-          "sha256": "a43a0e7e834603086e3aac623760e28271990a69074db6d968d2b1d2f1e9ef0c",
+          "path": "voices/ponomarenko.zip",
+          "size": 54243818,
+          "sha256": "0fd01573412d7976e6dfbac65181e520cdd9357148d394928b07a176e1252e06",
           "mirrors": [
             {
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
-              "filename": "miriam.zip",
-              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+              "filename": "ponomarenko.zip",
+              "revision": "main"
             }
           ]
         }
       ]
     },
     {
-      "id": "voice-rivka",
-      "display_name": "Rivka",
-      "version": "1",
+      "id": "voice-solokha",
+      "display_name": "Solokha",
+      "version": "2",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "Rivka",
-      "purpose": "Ready female Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "label": "Solokha",
+      "purpose": "Ready female Russian voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
         {
-          "path": "voices/rivka.zip",
-          "size": 53221651,
-          "sha256": "2250b5cf44382a9834e877b6edb8a900866e56007142674f0684712d28c57caa",
+          "path": "voices/solokha.zip",
+          "size": 54487484,
+          "sha256": "2402639c17677209c6ebe2c816fee3b1993e30bda7a123f638586e0eb298a842",
           "mirrors": [
             {
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
-              "filename": "rivka.zip",
-              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+              "filename": "solokha.zip",
+              "revision": "main"
             }
           ]
         }
       ]
     },
     {
-      "id": "voice-noa",
-      "display_name": "Noa",
-      "version": "1",
+      "id": "voice-xenium5",
+      "display_name": "Xenium",
+      "version": "2",
       "vram_tier": "any",
       "on_demand": true,
-      "label": "Noa",
-      "purpose": "Ready female Russian voice (LoRA for Qwen3-TTS 1.7B Base).",
+      "label": "Xenium",
+      "purpose": "Ready female Russian voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
       "group": "voice",
       "license": "CC0-1.0",
       "files": [
         {
-          "path": "voices/noa.zip",
-          "size": 53197567,
-          "sha256": "755aeb47cc90a7bfb03d9349ed0fa8effbcc270fda22e5e9dc7b9539a462beed",
+          "path": "voices/xenium5.zip",
+          "size": 54133580,
+          "sha256": "e2f2ce544c487d4fa64e8fad558cfc54c8a7fd02a1fc08a9fca22e4b75568e2c",
           "mirrors": [
             {
               "source": "huggingface",
               "repo": "Mitroshenkov87/voxprint-voices-ru",
-              "filename": "noa.zip",
-              "revision": "6ba1e83f8cfdda4260fd4a17f11adc79fc98a540"
+              "filename": "xenium5.zip",
+              "revision": "main"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-chenevert",
+      "display_name": "Chenevert",
+      "version": "2",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Chenevert",
+      "purpose": "Ready male English voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/chenevert.zip",
+          "size": 54237338,
+          "sha256": "41f04091d7a2cf68122977099feb549ac16c5a0785266b1b4e3deafd2f9e3175",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-en",
+              "filename": "chenevert.zip",
+              "revision": "main"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-gurzynski",
+      "display_name": "Gurzynski",
+      "version": "2",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Gurzynski",
+      "purpose": "Ready male English voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/gurzynski.zip",
+          "size": 54280057,
+          "sha256": "60eb110f89f00d883bf00239833a3ac2bf37dc563d497114678f42f3da22c4e1",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-en",
+              "filename": "gurzynski.zip",
+              "revision": "main"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-tucker",
+      "display_name": "Tucker",
+      "version": "2",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Tucker",
+      "purpose": "Ready male English voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/tucker.zip",
+          "size": 54145827,
+          "sha256": "8b402131d80892405c95ad9424c426100a74c5c1b599a353777cb180a3fb72f4",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-en",
+              "filename": "tucker.zip",
+              "revision": "main"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-neilson",
+      "display_name": "Neilson",
+      "version": "2",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Neilson",
+      "purpose": "Ready female English voice, calm natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/neilson.zip",
+          "size": 54118425,
+          "sha256": "70563daaedc0032157876f9c58f86e1f46b21868bd7f042c53bf4ad751bbf2da",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-en",
+              "filename": "neilson.zip",
+              "revision": "main"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-carlyle",
+      "display_name": "Carlyle",
+      "version": "2",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Carlyle",
+      "purpose": "Ready female English voice, medium natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/carlyle.zip",
+          "size": 54158548,
+          "sha256": "a119f1614db2d6dd0d76bbf24fb7df5fc07691041832082e327b02e23e5f7fbe",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-en",
+              "filename": "carlyle.zip",
+              "revision": "main"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-smallheer",
+      "display_name": "Smallheer",
+      "version": "2",
+      "vram_tier": "any",
+      "on_demand": true,
+      "label": "Smallheer",
+      "purpose": "Ready female English voice, brisk natural pace (LoRA for Qwen3-TTS 1.7B Base).",
+      "group": "voice",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "path": "voices/smallheer.zip",
+          "size": 53938721,
+          "sha256": "095072e014e25f32c070f19186f7c62bc63c0009ceec25c2113c2cafb1267ccb",
+          "mirrors": [
+            {
+              "source": "huggingface",
+              "repo": "Mitroshenkov87/voxprint-voices-en",
+              "filename": "smallheer.zip",
+              "revision": "main"
             }
           ]
         }

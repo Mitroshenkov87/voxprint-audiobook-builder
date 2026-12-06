@@ -259,7 +259,7 @@ mod tests {
     #[test]
     fn catalog_loads() {
         let models = catalog().unwrap();
-        assert_eq!(models.len(), 13);
+        assert_eq!(models.len(), 19);
         let base = get("qwen3-tts-1.7b-base").unwrap();
         assert_eq!(base.license, "Apache-2.0");
         assert!(base.size() > 4_000_000_000);
@@ -273,7 +273,7 @@ mod tests {
     fn states_from_blob_dir() {
         let tmp = tempfile::tempdir().unwrap();
         let blobs = tmp.path();
-        let model = get("voice-levi").unwrap();
+        let model = get("voice-seremet").unwrap();
         assert_eq!(model.state(blobs), ModelState::Missing);
         // Blob without marker -> still missing.
         std::fs::write(blobs.join(&model.files[0].sha256), b"x").unwrap();
@@ -291,10 +291,10 @@ mod tests {
     #[test]
     fn needs_narrate_voice() {
         let tmp = tempfile::tempdir().unwrap();
-        let needs = needs_in("narrate:levi", tmp.path()).unwrap();
+        let needs = needs_in("narrate:seremet", tmp.path()).unwrap();
         assert_eq!(needs.parts.len(), 2);
         assert_eq!(needs.parts[0].id, "qwen3-tts-1.7b-base");
-        assert_eq!(needs.parts[1].id, "voice-levi");
+        assert_eq!(needs.parts[1].id, "voice-seremet");
         assert!(needs.total_bytes > 0);
         assert!(needs.parts.iter().all(|p| p.state == ModelState::Missing));
     }
@@ -303,12 +303,12 @@ mod tests {
     fn needs_skips_installed_parts() {
         let tmp = tempfile::tempdir().unwrap();
         let blobs = tmp.path();
-        let voice = get("voice-levi").unwrap();
+        let voice = get("voice-seremet").unwrap();
         for f in &voice.files {
             std::fs::write(blobs.join(&f.sha256), b"x").unwrap();
             std::fs::write(blobs.join(format!("{}.verified", f.sha256)), b"").unwrap();
         }
-        let needs = needs_in("voice:levi", blobs).unwrap();
+        let needs = needs_in("voice:seremet", blobs).unwrap();
         assert_eq!(needs.parts.len(), 1);
         assert_eq!(needs.parts[0].id, "qwen3-tts-1.7b-base");
     }
@@ -323,8 +323,8 @@ mod tests {
         assert_eq!(llm.parts[1].id, "llama-cpp-vulkan");
 
         let all = needs_in("all-ready-voices", tmp.path()).unwrap();
-        // base + 4 ready voices
-        assert_eq!(all.parts.len(), 5);
+        // base + 12 ready voices
+        assert_eq!(all.parts.len(), 13);
 
         assert_eq!(
             needs_in("narrate:nobody", tmp.path()).unwrap_err().code(),

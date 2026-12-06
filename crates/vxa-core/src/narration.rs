@@ -505,14 +505,17 @@ mod tests {
     #[test]
     fn hash_is_stable_and_distinct() {
         let preset = presets::named("balanced").unwrap();
-        let a = chunk_hash("Привет.", "levi", &preset, "");
-        let b = chunk_hash("Привет.", "levi", &preset, "");
+        let a = chunk_hash("Привет.", "seremet", &preset, "");
+        let b = chunk_hash("Привет.", "seremet", &preset, "");
         assert_eq!(a, b);
         assert_eq!(a.len(), 16);
-        assert_ne!(a, chunk_hash("Привет!", "levi", &preset, ""));
-        assert_ne!(a, chunk_hash("Привет.", "natan", &preset, ""));
+        assert_ne!(a, chunk_hash("Привет!", "seremet", &preset, ""));
+        assert_ne!(a, chunk_hash("Привет.", "chulsky", &preset, ""));
         let best = presets::named("best").unwrap();
-        assert_ne!(a, chunk_hash("Привет.", "levi", &best, ""));
-        assert_ne!(a, chunk_hash("Привет.", "levi", &preset, "ru|true|1.000"));
+        assert_ne!(a, chunk_hash("Привет.", "seremet", &best, ""));
+        assert_ne!(
+            a,
+            chunk_hash("Привет.", "seremet", &preset, "ru|true|1.000")
+        );
     }
 }

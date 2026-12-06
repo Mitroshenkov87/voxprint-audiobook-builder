@@ -80,6 +80,8 @@ pub(crate) struct VoiceRow {
     pub ready: bool,
     pub installed: bool,
     pub reader: String,
+    /// Natural reading pace: `calm`, `medium`, `brisk` or empty.
+    pub pace: String,
     /// Added (trained or imported) voices carry their package path.
     pub package: Option<String>,
     pub model_id: String,
@@ -979,6 +981,7 @@ impl App {
                                         .and_then(Value::as_bool)
                                         .unwrap_or(false),
                                     reader: known.map_or_default(|v| v.reader.clone()),
+                                    pace: str_field(row.get("pace")),
                                     package: known
                                         .map(|v| v.package.clone())
                                         .filter(|p| !p.is_empty()),

@@ -695,6 +695,8 @@ fn run_inner(action: &Action, sink: &mut dyn Sink, cancel: &AtomicBool) -> Resul
                         "licence_tag": v.licence_tag(),
                         "installed": v.installed(),
                         "reader": v.reader,
+                        "pace": v.pace,
+                        "pace_rate": v.pace_rate,
                     })
                 })
                 .collect();
@@ -1651,12 +1653,15 @@ fn run_training(
                     commercial_use: crate::voices::licence_tag(&config.license).is_none(),
                     source: config.source_url.clone(),
                     reader: config.speaker.clone(),
+                    reader_source: String::new(),
                     ready: true,
                     training_loss: v
                         .pointer("/meta/final_loss")
                         .and_then(Value::as_f64)
                         .unwrap_or(0.0),
                     preview_text,
+                    pace: String::new(),
+                    pace_rate: 0,
                     package: package.to_string(),
                 };
                 let entry = crate::voices::register_user_voice(&voice)?;
