@@ -11,8 +11,8 @@ are chosen for you.
 
 - A microphone: a USB microphone, a headset, or a modern phone's voice recorder.
 - A quiet room and about 40 minutes with breaks.
-- For training: a computer with an NVIDIA graphics card (GeForce RTX 3060 or newer). Training usually takes 30 to 90
-  minutes. You can record on any computer or phone and train on another one.
+- For training: a computer with an NVIDIA graphics card (GeForce RTX 3060 or newer). Training usually takes 5 to 20
+  minutes (a fast card needs only a few; an older one takes longer). You can record on any computer or phone and train on another one.
 
 ## Step 0. Record the reading script
 
