@@ -58,7 +58,7 @@ impl App {
             .count();
         kit::page_header(
             ui,
-            t("Models"),
+            t("Downloads"),
             &tf(
                 "{} of {} installed · shared by all VOXPrint apps",
                 &[&installed, &self.models.len()],
@@ -116,7 +116,9 @@ impl App {
         let mut show_store = false;
         card_stack("disk").show(ui, |ui, _| {
             kit::row(ui, |ui| {
-                Text::new(t("Model store")).role(TypeRole::Heading).show(ui);
+                Text::new(t("Download folder"))
+                    .role(TypeRole::Heading)
+                    .show(ui);
                 if let Some(free) = free {
                     kit::badge(
                         ui,

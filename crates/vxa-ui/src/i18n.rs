@@ -133,7 +133,7 @@ const CORE_MESSAGES: &[&str] = &[
     "models folder is now {} for every VOXPrint app; files already in {} were not moved",
     "not found: {}",
     "a project already exists in {}",
-    "no project.json in {} (not a project?)",
+    "there is no book in {} (choose the folder of a book you started)",
     "no imported text in {} (run text import first)",
     "the project has no chapters (run: chapters split)",
     "no voice picked for this project (run: voice pick <id>)",
