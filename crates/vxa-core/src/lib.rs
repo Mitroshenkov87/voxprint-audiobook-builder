@@ -17,6 +17,7 @@ pub mod models;
 pub mod narration;
 pub mod paths;
 pub mod presets;
+pub mod process;
 pub mod project;
 pub mod recording;
 pub mod settings;
