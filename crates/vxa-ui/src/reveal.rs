@@ -3,6 +3,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// A file the project recorded by its relative path (a chapter's audio is
+/// `audio/chapter-001.wav`), as a path that works from any working folder.
+/// An absolute path stays as it is.
+pub fn in_project(project: &Path, recorded: &str) -> PathBuf {
+    project.join(recorded)
+}
+
 /// The folder to open for `path`: itself when it is a folder, else its parent;
 /// a missing path walks up to the nearest folder that exists.
 pub fn folder_for(path: &Path) -> Option<PathBuf> {
@@ -76,6 +83,19 @@ fn reap(mut child: std::process::Child) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_recorded_chapter_path_is_resolved_against_the_project_not_the_working_folder() {
+        let dir = std::env::temp_dir().join(format!("vxa-inproj-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("audio")).unwrap();
+        std::fs::write(dir.join("audio/chapter-001.wav"), b"x").unwrap();
+        let full = in_project(&dir, "audio/chapter-001.wav");
+        assert!(full.is_file());
+        assert!(!Path::new("audio/chapter-001.wav").is_file());
+        let absolute = dir.join("audio/chapter-001.wav");
+        assert_eq!(in_project(&dir, &absolute.to_string_lossy()), absolute);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_file_opens_its_folder_and_a_missing_path_its_nearest_existing_parent() {
