@@ -79,7 +79,8 @@ def test_tempo_tags_off_ignores_tempo_csv(tmp_path):
     rows = dataset_rows(root)
     tempo_analysis(root, rows, script_tags=False)
     assert all(row["tempo_source"] == "auto" for row in rows)
-    assert all(t["script_clips"] == 0 for t in tempo_analysis(root, dataset_rows(root), script_tags=False)["tags"].values())
+    off = tempo_analysis(root, dataset_rows(root), script_tags=False)
+    assert all(t["script_clips"] == 0 for t in off["tags"].values())
     on = tempo_analysis(root, dataset_rows(root))
     assert on["tags"]["slow"]["script_clips"] == 14
 
