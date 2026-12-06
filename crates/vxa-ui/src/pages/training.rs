@@ -5,9 +5,12 @@
 //!
 //! 1. Your recording: one long file, several files, or a folder.
 //! 2. About the voice: name, gender, language.
-//! 3. Check: level, noise, missing lines and the three tempo blocks, in plain words.
+//! 3. Check: level, noise and missing lines, in plain words.
 //! 4. Train: one button, a progress bar with elapsed time and time left, Stop.
-//! 5. Listen in the three tempo modes, then Done.
+//! 5. Listen to the new voice, then Done.
+//!
+//! Tempo modes are experimental (`VXA_TEMPO_MODES=1`): only then does the
+//! check judge the tempo blocks and step 5 play three tempos.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -37,7 +40,17 @@ use crate::kit;
 use crate::picker::PickFor;
 
 /// The tempo modes a finished voice is played in, slowest first.
-pub(crate) const SAMPLE_MODES: [&str; 3] = ["unhurried", "thoughtful", "standard"];
+const TEMPO_SAMPLE_MODES: [&str; 3] = ["unhurried", "thoughtful", "standard"];
+
+/// The samples step 5 plays: the voice's natural pace, or the three
+/// experimental tempo modes when they are on.
+pub(crate) fn sample_modes() -> &'static [&'static str] {
+    if vxa_core::settings::tempo_modes_enabled() {
+        &TEMPO_SAMPLE_MODES
+    } else {
+        &TEMPO_SAMPLE_MODES[1..2]
+    }
+}
 
 /// State of the training guide.
 #[derive(Clone, Debug)]
@@ -496,13 +509,21 @@ impl App {
     }
 
     fn step_listen(&mut self, ui: &mut Ui) {
+        let modes = sample_modes();
         kit::hint(
             ui,
-            t("Your voice is ready and saved in Voices. Listen to it in the three reading tempos."),
+            if modes.len() > 1 {
+                t(
+                    "Your voice is ready and saved in Voices. Listen to it in the three reading tempos.",
+                )
+            } else {
+                t("Your voice is ready and saved in Voices. Listen to how it reads.")
+            },
         );
         let mut play: Option<PathBuf> = None;
-        for mode in SAMPLE_MODES {
+        for &mode in modes {
             let label = match mode {
+                _ if modes.len() == 1 => t("Your new voice"),
                 "unhurried" => t("Unhurried"),
                 "standard" => t("Standard"),
                 _ => t("Thoughtful"),
@@ -587,7 +608,7 @@ impl App {
             "Good afternoon. This is my new voice. It reads calmly, clearly and with pleasure."
         };
         let dir = vxa_core::paths::cache_dir().join("training-samples");
-        for mode in SAMPLE_MODES {
+        for &mode in sample_modes() {
             self.queue.push_back((
                 Action::NarrateSample {
                     voice: voice.to_string(),
@@ -720,6 +741,13 @@ pub(crate) fn reading_script_pdf(lang: &str) -> Option<PathBuf> {
 
 /// The recording check in plain sentences, each with its tone.
 pub(crate) fn check_lines(check: Option<&Value>) -> Vec<(Tone, String)> {
+    check_lines_when(check, vxa_core::settings::tempo_modes_enabled())
+}
+
+/// [`check_lines`]; the tempo blocks are judged only when `tempo` (the
+/// experimental modes) is on. Otherwise they are ordinary script lines and
+/// nobody is asked to read them again.
+fn check_lines_when(check: Option<&Value>, tempo: bool) -> Vec<(Tone, String)> {
     let Some(check) = check else {
         return Vec::new();
     };
@@ -744,7 +772,11 @@ pub(crate) fn check_lines(check: Option<&Value>) -> Vec<(Tone, String)> {
             Tone::Warn
         };
         let value = issue.get("value").and_then(Value::as_f64).unwrap_or(0.0);
-        let text = match issue.get("code").and_then(Value::as_str).unwrap_or("") {
+        let code = issue.get("code").and_then(Value::as_str).unwrap_or("");
+        if !tempo && code.starts_with("tempo_") {
+            continue;
+        }
+        let text = match code {
             "empty" => t("The file is empty or silent. Check that the microphone was on and record again.").to_string(),
             "short" => tf("Only {} minutes of speech were found. Read the whole script: about 25 minutes of speech are needed.", &[&value]),
             "noisy" if level == "bad" => t("There is a lot of background noise. Record again in a quieter room: close the window, switch off fans and music.").to_string(),
@@ -782,7 +814,12 @@ pub(crate) fn check_lines(check: Option<&Value>) -> Vec<(Tone, String)> {
             ),
         );
     }
-    if found > 0.0 && !has("tempo_blocks_missing") && !has("tempo_reread") && !has("not_script") {
+    if tempo
+        && found > 0.0
+        && !has("tempo_blocks_missing")
+        && !has("tempo_reread")
+        && !has("not_script")
+    {
         out.push((Tone::Good, t("All three tempos are read clearly differently: the voice will learn to read unhurried, thoughtful and brisk.").to_string()));
     }
     if !issues
@@ -829,7 +866,7 @@ mod tests {
     fn check_lines_speak_plainly() {
         let check = json!({"clips": 400, "report": {"lines": 420, "lines_found": 400, "speech_minutes": 52.0,
             "quality": {"issues": [{"code": "tempo_reread", "level": "warn", "block": "brisk", "value": 3}]}}});
-        let lines = check_lines(Some(&check));
+        let lines = check_lines_when(Some(&check), true);
         assert!(lines[0].1.contains("400") && lines[0].1.contains("420"));
         assert!(
             lines
@@ -838,9 +875,19 @@ mod tests {
         );
         assert!(!lines.iter().any(|(_, l)| l.contains("All three tempos")));
         let clean = json!({"clips": 400, "report": {"lines": 420, "lines_found": 410, "speech_minutes": 55.0, "quality": {"issues": []}}});
-        let lines = check_lines(Some(&clean));
+        let lines = check_lines_when(Some(&clean), true);
         assert!(lines.iter().all(|(tone, _)| *tone == Tone::Good));
         assert_eq!(lines.len(), 3);
+        // Tempo modes off (the default): no tempo talk at all.
+        let lines = check_lines_when(Some(&check), false);
+        assert!(
+            lines
+                .iter()
+                .all(|(_, l)| !l.contains('%') && !l.contains("tempo"))
+        );
+        let lines = check_lines_when(Some(&clean), false);
+        assert!(lines.iter().all(|(tone, _)| *tone == Tone::Good));
+        assert_eq!(lines.len(), 2);
     }
 
     #[test]
