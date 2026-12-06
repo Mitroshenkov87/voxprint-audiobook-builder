@@ -80,7 +80,7 @@ impl Page {
             Page::Book => t("Book"),
             Page::Voices => t("Voices"),
             Page::Training => t("Training"),
-            Page::Models => t("Models"),
+            Page::Models => t("Downloads"),
             Page::Settings => t("Settings"),
         }
     }
@@ -274,7 +274,7 @@ impl App {
                 t("Open project"),
                 t("Open"),
                 t("Project folder"),
-                t("A folder with project.json inside."),
+                t("The folder of a book you started before."),
             ),
             PathDialog::ImportText => (
                 t("Import text"),

@@ -88,7 +88,7 @@ impl Project {
         let file = dir.join("project.json");
         let text = std::fs::read_to_string(&file).map_err(|_| {
             VxaError::usage(format!(
-                "no project.json in {} (not a project?)",
+                "there is no book in {} (choose the folder of a book you started)",
                 dir.display()
             ))
         })?;
