@@ -633,7 +633,8 @@ impl App {
                 first.to_uppercase().collect::<String>() + chars.as_str()
             })
         };
-        if !matches!(purpose, Purpose::Probe) {
+        // Background reads (probes, the book's model check) keep the status bar quiet.
+        if !matches!(purpose, Purpose::Probe | Purpose::RussianOffer) {
             self.last_message = Some((outcome.ok, message.clone()));
         }
         self.log_line(format!("{cli}: {}", outcome.message));
